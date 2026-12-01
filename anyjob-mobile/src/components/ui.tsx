@@ -27,6 +27,17 @@ import { ChevronLeft, ChevronRight, Inbox, Star } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { shadow, type AppColors } from "@/theme/tokens";
 import { useAppTheme } from "@/providers/theme-provider";
+import { useAppContent } from "@/lib/content";
+
+function contentSlug(value: string) {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80) || "default";
+}
 
 const KeyboardScrollContext = createContext<(input: TextInputInstance | null) => void>(
   () => undefined,
@@ -101,25 +112,31 @@ export function Header({
   subtitle,
   action,
   back = true,
+  onBack,
 }: {
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
   back?: boolean;
+  onBack?: () => void;
 }) {
   const router = useRouter();
   const { colors, styles } = useStyles();
-  const showBack = back && router.canGoBack();
+  const { copy } = useAppContent();
+  const showBack = back && (Boolean(onBack) || router.canGoBack());
+  const contentKey = `ui.header.${contentSlug(title)}`;
+  const resolvedTitle = copy(`${contentKey}.title`, title);
+  const resolvedSubtitle = subtitle ? copy(`${contentKey}.subtitle`, subtitle) : subtitle;
   return (
     <View style={styles.header}>
       {showBack ? (
-        <IconButton label="Go back" onPress={() => router.back()}>
+        <IconButton label="Go back" onPress={onBack ?? (() => router.back())}>
           <ChevronLeft color={colors.ink} size={23} />
         </IconButton>
       ) : null}
       <View style={styles.headerCopy}>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <Text style={styles.title}>{resolvedTitle}</Text>
+        {resolvedSubtitle ? <Text style={styles.subtitle}>{resolvedSubtitle}</Text> : null}
       </View>
       {action}
     </View>
@@ -154,9 +171,11 @@ export function SectionHeader({
   action?: React.ReactNode;
 }) {
   const { styles } = useStyles();
+  const { copy } = useAppContent();
+  const resolvedTitle = copy(`ui.section.${contentSlug(title)}.title`, title);
   return (
     <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text style={styles.sectionTitle}>{resolvedTitle}</Text>
       {action}
     </View>
   );
@@ -199,6 +218,8 @@ export function Button({
   icon?: React.ReactNode;
 }) {
   const { colors, styles } = useStyles();
+  const { copy } = useAppContent();
+  const resolvedTitle = copy(`ui.action.${contentSlug(title)}.label`, title);
   return (
     <Pressable
       accessibilityRole="button"
@@ -219,7 +240,7 @@ export function Button({
         icon
       )}
       <Text style={[styles.buttonText, styles[`buttonText_${variant}`]]}>
-        {title}
+        {resolvedTitle}
       </Text>
     </Pressable>
   );
@@ -232,12 +253,13 @@ export function Field({
   ...props
 }: TextInputProps & { label: string; error?: string }) {
   const { styles } = useStyles();
+  const { copy } = useAppContent();
   const inputRef = useRef<TextInputInstance>(null);
   const scrollToInput = useContext(KeyboardScrollContext);
   const onFocus = props.onFocus;
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>{copy(`ui.field.${contentSlug(label)}.label`, label)}</Text>
       <TextInput
         ref={inputRef}
         placeholderTextColor={styles.placeholder.color}
@@ -248,6 +270,7 @@ export function Field({
           error && styles.inputError,
         ]}
         {...props}
+        placeholder={props.placeholder ? copy(`ui.field.${contentSlug(label)}.placeholder`, props.placeholder) : props.placeholder}
         onFocus={(event) => {
           onFocus?.(event);
           scrollToInput(inputRef.current);
@@ -285,6 +308,10 @@ export function RowLink({
   trailing?: React.ReactNode;
 }) {
   const { colors, styles } = useStyles();
+  const { copy } = useAppContent();
+  const contentKey = `ui.row.${contentSlug(title)}`;
+  const resolvedTitle = copy(`${contentKey}.title`, title);
+  const resolvedSubtitle = subtitle ? copy(`${contentKey}.subtitle`, subtitle) : subtitle;
   return (
     <Pressable
       accessibilityRole="button"
@@ -293,10 +320,10 @@ export function RowLink({
     >
       {icon ? <View style={styles.rowIcon}>{icon}</View> : null}
       <View style={styles.rowCopy}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        {subtitle ? (
+        <Text style={styles.rowTitle}>{resolvedTitle}</Text>
+        {resolvedSubtitle ? (
           <Text numberOfLines={2} style={styles.rowSubtitle}>
-            {subtitle}
+            {resolvedSubtitle}
           </Text>
         ) : null}
       </View>
@@ -363,10 +390,11 @@ export function Rating({
 }
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   const { colors, styles } = useStyles();
+  const { copy } = useAppContent();
   return (
     <View style={styles.center}>
       <ActivityIndicator color={colors.brand} />
-      <Text style={styles.muted}>{label}</Text>
+      <Text style={styles.muted}>{copy(`ui.loading.${contentSlug(label)}.label`, label)}</Text>
     </View>
   );
 }
@@ -380,11 +408,13 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   const { colors, styles } = useStyles();
+  const { copy } = useAppContent();
+  const contentKey = `ui.empty.${contentSlug(title)}`;
   return (
     <View style={styles.empty}>
       <Inbox color={colors.subtle} size={34} />
-      <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptyBody}>{body}</Text>
+      <Text style={styles.emptyTitle}>{copy(`${contentKey}.title`, title)}</Text>
+      <Text style={styles.emptyBody}>{copy(`${contentKey}.body`, body)}</Text>
       {action}
     </View>
   );
@@ -397,9 +427,10 @@ export function ErrorState({
   retry?: () => void;
 }) {
   const { styles } = useStyles();
+  const { copy } = useAppContent();
   return (
     <Card>
-      <Text style={styles.errorTitle}>Something went wrong</Text>
+      <Text style={styles.errorTitle}>{copy("ui.error.generic.title", "Something went wrong")}</Text>
       <Text style={styles.emptyBody}>{message}</Text>
       {retry ? (
         <Button title="Try again" variant="secondary" onPress={retry} />

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button, Field, Screen } from "@/components/ui";
 import { fetchApiResponse } from "@/lib/api";
+import { useAppContent } from "@/lib/content";
 import { colors } from "@/theme/tokens";
 import { useMarketLocation } from "@/providers/market-location-provider";
 
@@ -20,6 +21,7 @@ const workChoiceLabels: Record<WorkChoice, string> = {
 };
 
 export default function RegisterScreen() {
+  const { copy } = useAppContent();
   const router = useRouter();
   const { redirectTo } = useLocalSearchParams<{ redirectTo?: string }>();
   const [kind, setKind] = useState<Kind>("buyer");
@@ -150,9 +152,9 @@ export default function RegisterScreen() {
         <ChevronLeft color={colors.ink} size={22} />
       </Pressable>
       <View style={styles.header}>
-        <Text style={styles.title}>Create your AnyJob account</Text>
+        <Text style={styles.title}>{copy("auth.register.title", "Create your AnyJob account")}</Text>
         <Text style={styles.body}>
-          Use the same account for web and mobile.
+          {copy("auth.register.subtitle", "Use the same account for web and mobile.")}
         </Text>
       </View>
       <View style={styles.segment}>
@@ -161,7 +163,7 @@ export default function RegisterScreen() {
           style={[styles.segmentButton, kind === "buyer" && styles.active]}
         >
           <Text style={[styles.segmentText, kind === "buyer" && styles.activeText]}>
-            Hire services
+            {copy("auth.register.buyer_tab", "Hire services")}
           </Text>
         </Pressable>
         <Pressable
@@ -169,7 +171,7 @@ export default function RegisterScreen() {
           style={[styles.segmentButton, kind === "seller" && styles.active]}
         >
           <Text style={[styles.segmentText, kind === "seller" && styles.activeText]}>
-            Find work
+            {copy("auth.register.seller_tab", "Find work")}
           </Text>
         </Pressable>
       </View>
@@ -265,7 +267,7 @@ export default function RegisterScreen() {
         onChangeText={set("password")}
       />
       <Text style={styles.terms}>
-        By creating an account you accept AnyJob’s terms and privacy policy.
+        {copy("auth.register.terms", "By creating an account you accept AnyJob's terms and privacy policy.")}
       </Text>
       {errorMessage ? (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -273,13 +275,13 @@ export default function RegisterScreen() {
         </Text>
       ) : null}
       <Button
-        title={kind === "buyer" ? "Create customer account" : "Become a Jobber"}
+        title={kind === "buyer" ? copy("auth.register.buyer_action", "Create customer account") : copy("auth.register.seller_action", "Become a Jobber")}
         onPress={submit}
         loading={busy}
         disabled={!complete}
       />
       <Link href="/(auth)/sign-in" replace style={styles.link}>
-        Already have an account? Sign in
+        {copy("auth.register.sign_in_action", "Already have an account? Sign in")}
       </Link>
     </Screen>
   );

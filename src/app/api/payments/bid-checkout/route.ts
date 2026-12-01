@@ -5,6 +5,7 @@ import { getBuyerKycStatus } from "@/lib/kyc/buyer-kyc";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
 
 export async function POST(request: NextRequest) {
   try {
@@ -54,7 +55,10 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createAdminSupabaseClient() as never as { from(table: string): any };
-    const buyerKyc = await getBuyerKycStatus(admin, user.id);
+    const runtimeSettings = await getMarketplaceRuntimeSettings(admin);
+    const buyerKyc = runtimeSettings.buyerKycRequiredBeforeQuoteAcceptance
+      ? await getBuyerKycStatus(admin, user.id)
+      : { isComplete: true, missing: [] as string[] };
     if (!buyerKyc.isComplete) {
       return NextResponse.json(
         {

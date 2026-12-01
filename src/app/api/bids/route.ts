@@ -9,6 +9,7 @@ import { getBuyerKycStatus } from "@/lib/kyc/buyer-kyc";
 import { getProviderApplicationEntitlement } from "@/lib/plans/provider-plan-server";
 import { getProviderStatsMap } from "@/lib/provider-stats";
 import { viewerCountryCode } from "@/lib/location/market-location";
+import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
 
 async function hasSellerKycForQuoting(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
@@ -192,8 +193,9 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createAdminSupabaseClient() as never as { from(table: string): any };
+    const runtimeSettings = await getMarketplaceRuntimeSettings(admin);
     const isAnyJobSelect = isAnyJobSelectInquiry(inquiry);
-    const buyerKyc = isAnyJobSelect || isPrivateDirectedRequest
+    const buyerKyc = isAnyJobSelect || isPrivateDirectedRequest || !runtimeSettings.buyerKycRequiredBeforeProviderQuotes
       ? { isComplete: true, missing: [] as string[] }
       : await getBuyerKycStatus(admin, inquiry.user_id);
     if (!buyerKyc.isComplete) {
@@ -217,7 +219,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Only registered providers can place bids" }, { status: 403 });
     }
 
-    const sellerKycComplete = await hasSellerKycForQuoting(supabase, user.id);
+    const sellerKycComplete = !runtimeSettings.providerKycRequiredBeforeQuoting
+      || await hasSellerKycForQuoting(supabase, user.id);
     if (!sellerKycComplete) {
       return NextResponse.json(
         { error: "Seller account limited. Complete and approve KYC before sending quotes." },
@@ -488,11 +491,30 @@ export async function GET(request: NextRequest) {
       .order("created_at", { ascending: false });
 
     if (inquiryId) {
+      if (role !== "provider") {
+        const { data: inquiry } = await supabase
+          .from("service_inquiries")
+          .select("user_id")
+          .eq("id", inquiryId)
+          .maybeSingle();
+        if (!inquiry || inquiry.user_id !== user.id) {
+          return NextResponse.json({ error: "Only the buyer can view all quotes for this job." }, { status: 403 });
+        }
+      }
       query = query.eq("inquiry_id", inquiryId);
     }
 
     if (role === "provider") {
       query = query.eq("provider_id", user.id);
+    } else if (!inquiryId) {
+      const { data: ownedInquiries, error: ownedInquiryError } = await supabase
+        .from("service_inquiries")
+        .select("id")
+        .eq("user_id", user.id);
+      if (ownedInquiryError) throw ownedInquiryError;
+      const ownedIds = (ownedInquiries || []).map((inquiry) => inquiry.id);
+      if (!ownedIds.length) return NextResponse.json({ bids: [] });
+      query = query.in("inquiry_id", ownedIds);
     }
 
     const { data: bids, error: bidsError } = await query;

@@ -55,16 +55,15 @@ export default function SignInScreen() {
       <View style={styles.header}>
         <Text style={styles.logo}>AnyJob</Text>
         <Text style={styles.title}>{copy("auth.sign_in.title", "Welcome back")}</Text>
-        <Text style={styles.body}>Sign in with your AnyJob account.</Text>
+        <Text style={styles.body}>{copy("auth.sign_in.subtitle", "Sign in with your AnyJob account.")}</Text>
       </View>
       {registered === "1" ? (
         <Text accessibilityRole="alert" style={styles.success}>
-          Account created. Check your email if verification is required, then
-          sign in.
+          {copy("auth.sign_in.success", "Account created. Check your email if verification is required, then sign in.")}
         </Text>
       ) : null}
       <Field
-        label="Email"
+        label={copy("auth.sign_in.email_label", "Email")}
         value={email}
         autoCapitalize="none"
         keyboardType="email-address"
@@ -74,7 +73,7 @@ export default function SignInScreen() {
         }}
       />
       <Field
-        label="Password"
+        label={copy("auth.sign_in.password_label", "Password")}
         value={password}
         secureTextEntry
         onChangeText={(value) => {
@@ -88,13 +87,13 @@ export default function SignInScreen() {
         </Text>
       ) : null}
       <Button
-        title="Sign in"
+        title={copy("auth.sign_in.action", "Sign in")}
         onPress={submit}
         loading={busy}
         disabled={!validEmail || !password}
       />
       <Link href="/(auth)/forgot-password" style={styles.link}>
-        Forgot password?
+        {copy("auth.sign_in.forgot_action", "Forgot password?")}
       </Link>
       <Link
         href={{
@@ -103,7 +102,7 @@ export default function SignInScreen() {
         }}
         style={styles.link}
       >
-        Create an account
+        {copy("auth.sign_in.register_action", "Create an account")}
       </Link>
     </Screen>
   );

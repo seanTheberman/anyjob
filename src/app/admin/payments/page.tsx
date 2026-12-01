@@ -1,20 +1,40 @@
 import { Suspense } from "react";
 import { Banknote, Download } from "lucide-react";
-import { AdminActionButton } from "../_components/AdminActionButton";
 import { AdminShell } from "../_components/AdminShell";
-import { AdminButtonLink, AdminTable, Toolbar } from "../_components/AdminPrimitives";
-import { getAdminPayments } from "../_lib/admin-live-data";
+import Link from "next/link";
+import { AdminButtonLink } from "../_components/AdminPrimitives";
+import { getAdminPaymentTransactions } from "../_lib/admin-live-data";
 
 export const dynamic = "force-dynamic";
 
 async function PaymentsContent() {
-  const payments = await getAdminPayments();
+  const payments = await getAdminPaymentTransactions();
 
   return payments.length ? (
-    <AdminTable columns={["Reference", "Type", "Amount", "Status"]} rows={payments} actionLabel="Open" />
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr><th className="px-4 py-3">Reference</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Refunded</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {payments.map((payment) => (
+              <tr key={payment.id}>
+                <td className="px-4 py-3 font-mono text-xs text-slate-600">{payment.reference.slice(0, 24)}</td>
+                <td className="px-4 py-3 font-medium text-slate-900">{payment.kind.replaceAll("_", " ")}</td>
+                <td className="px-4 py-3">{new Intl.NumberFormat("en-GB", { style: "currency", currency: payment.currency }).format(payment.amount)}</td>
+                <td className="px-4 py-3">{new Intl.NumberFormat("en-GB", { style: "currency", currency: payment.currency }).format(payment.refundedAmount)}</td>
+                <td className="px-4 py-3 capitalize">{payment.status.replaceAll("_", " ")}</td>
+                <td className="px-4 py-3"><Link href={`/admin/payments/${payment.id}`} className="font-semibold text-red-700 hover:text-red-800">Open</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   ) : (
     <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">
-      No test payment ledger entries found yet. Accepted bids, shift escrow payments, and plan subscriptions will appear here.
+      No Stripe transaction ledger entries found yet. New booking tokens, shift escrow payments, and plan subscriptions will appear here after successful checkout.
     </div>
   );
 }
@@ -37,10 +57,9 @@ export default function AdminPaymentsPage() {
         </>
       }
     >
-      <Toolbar>
-        <AdminActionButton label="Reconcile token" context="visible payments" />
-        <AdminActionButton label="Issue refund" context="visible payments" />
-      </Toolbar>
+      <div className="mb-4 border-l-4 border-amber-400 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
+        Refunds and reconciliation must target a specific Stripe transaction. Bulk controls are hidden until transaction-level actions and confirmation are available.
+      </div>
       <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">Loading payments...</div>}>
         <PaymentsContent />
       </Suspense>

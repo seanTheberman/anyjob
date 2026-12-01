@@ -5,6 +5,7 @@ import {
   DEFAULT_PROVIDER_PLAN_RULES,
   PROVIDER_PLAN_RULES_SETTING_KEY,
   type BuyerPlanConfig,
+  type BusinessPlanConfig,
   type ProviderPlanConfig,
   type ProviderPlanRules,
   parseProviderPlanRules,
@@ -42,11 +43,15 @@ export async function getProviderPlanRules(admin: AdminClient = createAdminSupab
 }
 
 export function getPlanById(rules: ProviderPlanRules, planId?: string | null) {
-  return rules.plans.find((plan) => plan.id === planId) || rules.plans[0] || DEFAULT_PROVIDER_PLAN_RULES.plans[0];
+  return rules.plans.find((plan) => plan.id === planId && !plan.archived) || rules.plans.find((plan) => !plan.archived) || DEFAULT_PROVIDER_PLAN_RULES.plans[0];
 }
 
 export function getBuyerPlanById(rules: ProviderPlanRules, planId?: string | null): BuyerPlanConfig {
-  return rules.buyerPlans.find((plan) => plan.id === planId) || rules.buyerPlans[0] || DEFAULT_PROVIDER_PLAN_RULES.buyerPlans[0];
+  return rules.buyerPlans.find((plan) => plan.id === planId && !plan.archived) || rules.buyerPlans.find((plan) => !plan.archived) || DEFAULT_PROVIDER_PLAN_RULES.buyerPlans[0];
+}
+
+export function getBusinessPlanById(rules: ProviderPlanRules, planId?: string | null): BusinessPlanConfig {
+  return rules.businessPlans.find((plan) => plan.id === planId && !plan.archived) || rules.businessPlans.find((plan) => !plan.archived) || DEFAULT_PROVIDER_PLAN_RULES.businessPlans[0];
 }
 
 export async function getProviderActivePlan(

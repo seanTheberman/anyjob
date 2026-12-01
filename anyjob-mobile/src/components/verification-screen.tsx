@@ -26,6 +26,7 @@ import {
 import { api, jsonBody } from "@/lib/api";
 import { uploadDocumentFile, uploadMarketplaceFile } from "@/lib/uploads";
 import { useAppTheme } from "@/providers/theme-provider";
+import { useAuth } from "@/providers/auth-provider";
 
 type VerificationStatus = {
   approved?: boolean;
@@ -39,12 +40,15 @@ type VerificationStatus = {
 
 export default function VerificationScreen() {
   const { colors } = useAppTheme();
+  const { user } = useAuth();
   const client = useQueryClient();
   const [uploading, setUploading] = useState<string | null>(null);
   const query = useQuery({
-    queryKey: ["verification"],
+    queryKey: ["verification", user?.id],
     queryFn: () =>
       api<{ verification: VerificationStatus }>("/api/mobile/verification"),
+    enabled: Boolean(user?.id),
+    retry: 1,
   });
 
   const chooseDocument = () =>
@@ -183,7 +187,10 @@ export default function VerificationScreen() {
   if (query.isError)
     return (
       <Screen>
-        <ErrorState message={(query.error as Error).message} />
+        <ErrorState
+          message={(query.error as Error).message}
+          retry={() => void query.refetch()}
+        />
       </Screen>
     );
 

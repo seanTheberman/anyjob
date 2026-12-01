@@ -226,6 +226,59 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
     });
   }
 
+  function addProviderPlan() {
+    setPlanRules((current) => ({
+      ...current,
+      plans: [...current.plans, {
+        id: `provider-${Date.now()}`,
+        name: "New provider plan",
+        description: "Describe who this plan is for.",
+        priceMonthly: 0,
+        currency: current.plans[0]?.currency || "EUR",
+        applicationLimit: 5,
+        perks: ["Add the first plan benefit"],
+        cta: "Choose plan",
+        sortOrder: current.plans.length,
+      }],
+    }));
+  }
+
+  function addBuyerPlan() {
+    setPlanRules((current) => ({
+      ...current,
+      buyerPlans: [...current.buyerPlans, {
+        id: `buyer-${Date.now()}`,
+        name: "New buyer plan",
+        description: "Describe who this plan is for.",
+        priceMonthly: 0,
+        currency: current.buyerPlans[0]?.currency || "EUR",
+        requestLimit: 3,
+        perks: ["Add the first plan benefit"],
+        cta: "Choose plan",
+        sortOrder: current.buyerPlans.length,
+      }],
+    }));
+  }
+
+  function addBusinessPlan() {
+    setPlanRules((current) => ({
+      ...current,
+      businessPlans: [...current.businessPlans, {
+        id: `business-${Date.now()}`,
+        name: "New business plan",
+        description: "Describe who this plan is for.",
+        priceMonthly: 0,
+        currency: current.businessPlans[0]?.currency || "EUR",
+        jobPostLimit: 2,
+        workerShortlistLimit: 5,
+        perks: ["Add the first plan benefit"],
+        cta: "Choose plan",
+        href: "/register-business",
+        sortOrder: current.businessPlans.length,
+      }],
+    }));
+  }
+
   function updateWarning(index: number, changes: Partial<PlatformWarningMessage>) {
     setWarningMessages((current) => current.map((warning, currentIndex) => (
       currentIndex === index ? { ...warning, ...changes } : warning
@@ -345,6 +398,9 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
       </div>
       {activeSection === "rules" ? (
       <div className="grid gap-5 xl:grid-cols-2" role="tabpanel" aria-label="Rules settings">
+        <div className="xl:col-span-2 border-l-4 border-blue-400 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-950">
+          These fields publish policy wording for administrators. They do not change runtime limits or automated enforcement; operational controls must use validated numeric or toggle settings wired to the relevant service.
+        </div>
         {settingsGroups.map((group) => (
           <details key={group.title} open className="rounded-lg border border-slate-200 bg-white shadow-sm">
             <summary className="cursor-pointer list-none px-5 py-4">
@@ -385,6 +441,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                         />
                       ) : (
                         <input
+                          type={item.type === "number" ? "number" : "text"}
                           className="mt-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
                           value={value}
                           placeholder={item.placeholder}
@@ -461,9 +518,10 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
           />
         </label>
 
-        <div className="mt-5 border-t border-slate-100 pt-5">
-          <h3 className="text-base font-bold text-slate-950">Provider application plans</h3>
-          <p className="mt-1 text-sm text-slate-500">Controls provider quote and shift application allowances.</p>
+        <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-start sm:justify-between">
+          <div><h3 className="text-base font-bold text-slate-950">Provider application plans</h3>
+          <p className="mt-1 text-sm text-slate-500">Controls provider quote and shift application allowances.</p></div>
+          <button type="button" onClick={addProviderPlan} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Plus className="h-4 w-4" />Add provider plan</button>
         </div>
 
         <div className="mt-4 space-y-4">
@@ -476,7 +534,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                     {hasPlanDiscount(plan) ? `${formatDiscountedPlanPrice(plan)} discounted from ${formatPlanPrice(plan)}` : formatPlanPrice(plan)} / month · {applicationLimitLabel(plan, planRules.usageWindowDays)}
                   </p>
                 </div>
-                <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <div className="flex flex-wrap items-center gap-3"><label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
                   <input
                     type="checkbox"
                     className="h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-200"
@@ -484,7 +542,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                     onChange={(event) => updatePlan(index, { featured: event.target.checked })}
                   />
                   Featured
-                </label>
+                </label><label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-red-600" checked={Boolean(plan.archived)} onChange={(event) => updatePlan(index, { archived: event.target.checked })} />Archived</label><label className="text-xs font-semibold text-slate-600">Order <input type="number" value={plan.sortOrder ?? index} onChange={(event) => updatePlan(index, { sortOrder: Number(event.target.value) || 0 })} className="ml-1 h-8 w-16 rounded border border-slate-200 px-2" /></label></div>
               </div>
 
               <div className="mt-4 grid gap-4 lg:grid-cols-4">
@@ -604,9 +662,10 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
           ))}
         </div>
 
-        <div className="mt-6 border-t border-slate-100 pt-5">
-          <h3 className="text-base font-bold text-slate-950">Buyer service request plans</h3>
-          <p className="mt-1 text-sm text-slate-500">Plans shown to buyers who post service requests and compare quotes.</p>
+        <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-start sm:justify-between">
+          <div><h3 className="text-base font-bold text-slate-950">Buyer service request plans</h3>
+          <p className="mt-1 text-sm text-slate-500">Plans shown to buyers who post service requests and compare quotes.</p></div>
+          <button type="button" onClick={addBuyerPlan} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Plus className="h-4 w-4" />Add buyer plan</button>
         </div>
 
         <div className="mt-4 space-y-4">
@@ -638,6 +697,8 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                     />
                     Featured
                   </label>
+                  <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-red-600" checked={Boolean(plan.archived)} onChange={(event) => updateBuyerPlan(index, { archived: event.target.checked })} />Archived</label>
+                  <label className="text-xs font-semibold text-slate-600">Order <input type="number" value={plan.sortOrder ?? index} onChange={(event) => updateBuyerPlan(index, { sortOrder: Number(event.target.value) || 0 })} className="ml-1 h-8 w-16 rounded border border-slate-200 px-2" /></label>
                 </div>
               </div>
 
@@ -758,9 +819,10 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
           ))}
         </div>
 
-        <div className="mt-6 border-t border-slate-100 pt-5">
-          <h3 className="text-base font-bold text-slate-950">Business hiring plans</h3>
-          <p className="mt-1 text-sm text-slate-500">Plans shown to businesses that hire providers or shift workers.</p>
+        <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-start sm:justify-between">
+          <div><h3 className="text-base font-bold text-slate-950">Business hiring plans</h3>
+          <p className="mt-1 text-sm text-slate-500">Plans shown to businesses that hire providers or shift workers.</p></div>
+          <button type="button" onClick={addBusinessPlan} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Plus className="h-4 w-4" />Add business plan</button>
         </div>
 
         <div className="mt-4 space-y-4">
@@ -773,7 +835,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                     {hasPlanDiscount(plan) ? `${formatDiscountedPlanPrice(plan)} discounted from ${formatPlanPrice(plan)}` : formatPlanPrice(plan)} / month · {businessLimitLabel(plan, planRules.usageWindowDays)}
                   </p>
                 </div>
-                <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <div className="flex flex-wrap items-center gap-3"><label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
                   <input
                     type="checkbox"
                     className="h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-200"
@@ -781,7 +843,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                     onChange={(event) => updateBusinessPlan(index, { featured: event.target.checked })}
                   />
                   Featured
-                </label>
+                </label><label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-red-600" checked={Boolean(plan.archived)} onChange={(event) => updateBusinessPlan(index, { archived: event.target.checked })} />Archived</label><label className="text-xs font-semibold text-slate-600">Order <input type="number" value={plan.sortOrder ?? index} onChange={(event) => updateBusinessPlan(index, { sortOrder: Number(event.target.value) || 0 })} className="ml-1 h-8 w-16 rounded border border-slate-200 px-2" /></label></div>
               </div>
 
               <div className="mt-4 grid gap-4 lg:grid-cols-5">
@@ -885,6 +947,17 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                     onChange={(event) => updateBusinessPlan(index, { stripePriceId: event.target.value })}
                   />
                 </label>
+                {plan.priceMonthly > 0 ? (
+                  <label className="block">
+                    <span className="text-sm font-medium text-slate-700">Stripe coupon ID</span>
+                    <input
+                      className="mt-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                      value={plan.stripeCouponId || ""}
+                      placeholder="promo_..."
+                      onChange={(event) => updateBusinessPlan(index, { stripeCouponId: event.target.value })}
+                    />
+                  </label>
+                ) : null}
                 <label className="block">
                   <span className="text-sm font-medium text-slate-700">Button label</span>
                   <input

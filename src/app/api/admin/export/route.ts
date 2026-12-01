@@ -12,7 +12,7 @@ const exportMap: Record<string, { table: string; columns: string }> = {
   jobs: { table: "service_inquiries", columns: "id,email,phone,first_name,last_name,category_slug,subcategory_slug,status,created_at" },
   bookings: { table: "eloo_bookings", columns: "id,client_id,provider_id,status,total_price,is_paid,created_at,updated_at" },
   businesses: { table: "business_profiles", columns: "id,business_name,registration_number,industry,contact_email,city,status,created_at,updated_at" },
-  payments: { table: "eloo_bookings", columns: "id,client_id,provider_id,status,total_price,is_paid,created_at,updated_at" },
+  payments: { table: "payment_transactions", columns: "id,kind,source_id,user_id,counterparty_user_id,amount,currency,status,stripe_checkout_session_id,stripe_payment_intent_id,stripe_subscription_id,stripe_refund_id,refunded_amount,created_at,updated_at" },
   reviews: { table: "eloo_reviews", columns: "id,booking_id,reviewer_id,reviewee_id,rating,is_public,created_at" },
   history: { table: "admin_action_logs", columns: "id,actor_id,action,target_type,target_id,metadata,created_at" },
   actions: { table: "admin_action_logs", columns: "id,actor_id,action,target_type,target_id,metadata,created_at" },

@@ -12,9 +12,10 @@ export function useAppContent() {
   const query = useQuery({
     queryKey: ["app-content"],
     queryFn: () => api<AppContentResponse>("/api/mobile/content"),
-    staleTime: 5 * 60_000,
+    staleTime: 60_000,
     gcTime: 60 * 60_000,
-    retry: 1,
+    retry: 2,
+    refetchOnMount: "always",
   });
   const copy = useCallback(
     (key: string, fallback: string) => {

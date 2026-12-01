@@ -6,6 +6,7 @@ import { StyleSheet, Text } from "react-native";
 import { AuthBackButton } from "@/components/auth-navigation";
 import { Button, Field, Screen } from "@/components/ui";
 import { api, jsonBody } from "@/lib/api";
+import { useAppContent } from "@/lib/content";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/theme/tokens";
 
@@ -25,6 +26,7 @@ function paramValue(value: string | string[] | undefined) {
 }
 
 export default function ResetPasswordScreen() {
+  const { copy } = useAppContent();
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string; token?: string }>();
   const incomingUrl = Linking.useURL();
@@ -98,7 +100,7 @@ export default function ResetPasswordScreen() {
     }
   };
 
-  return <Screen style={styles.screen}><AuthBackButton /><Text style={styles.title}>Choose a new password</Text><Text style={styles.body}>Use at least eight characters, then sign in with your new password.</Text><Field label="New password" value={password} secureTextEntry onChangeText={(value) => { setPassword(value); setMessage(""); }} /><Field label="Confirm password" value={confirmation} secureTextEntry onChangeText={(value) => { setConfirmation(value); setMessage(""); }} />{confirmation && password !== confirmation ? <Text accessibilityRole="alert" style={styles.error}>Passwords do not match.</Text> : null}{message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}<Button title="Update password" onPress={submit} loading={busy} disabled={!ready || !valid} /><Link href="/(auth)/sign-in" replace style={styles.link}>Back to sign in</Link></Screen>;
+  return <Screen style={styles.screen}><AuthBackButton /><Text style={styles.title}>{copy("auth.reset.title", "Choose a new password")}</Text><Text style={styles.body}>{copy("auth.reset.subtitle", "Use at least eight characters, then sign in with your new password.")}</Text><Field label={copy("auth.reset.password_label", "New password")} value={password} secureTextEntry onChangeText={(value) => { setPassword(value); setMessage(""); }} /><Field label={copy("auth.reset.confirm_label", "Confirm password")} value={confirmation} secureTextEntry onChangeText={(value) => { setConfirmation(value); setMessage(""); }} />{confirmation && password !== confirmation ? <Text accessibilityRole="alert" style={styles.error}>{copy("auth.reset.mismatch", "Passwords do not match.")}</Text> : null}{message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}<Button title={copy("auth.reset.action", "Update password")} onPress={submit} loading={busy} disabled={!ready || !valid} /><Link href="/(auth)/sign-in" replace style={styles.link}>{copy("auth.reset.back_action", "Back to sign in")}</Link></Screen>;
 }
 
 const styles = StyleSheet.create({ screen: { justifyContent: "center", minHeight: 620 }, title: { color: colors.ink, fontSize: 28, fontWeight: "800" }, body: { color: colors.muted, lineHeight: 21 }, error: { color: colors.danger, fontWeight: "700" }, link: { color: colors.brand, fontWeight: "700", textAlign: "center", padding: 8 } });

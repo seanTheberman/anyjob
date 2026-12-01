@@ -193,6 +193,11 @@ export function AdminSupportTickets({ tickets: initialTickets }: { tickets: Supp
                       <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${requesterClass(ticket.requesterType)}`}>{supportLabel(ticket.requesterType)}</span>
                       <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${priorityClass(ticket.priority)}`}>{supportLabel(ticket.priority)}</span>
                       <StatusBadge value={supportLabel(ticket.status)} />
+                      {ticket.slaBreached ? (
+                        <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">
+                          SLA breached ({ticket.slaHours}h)
+                        </span>
+                      ) : null}
                     </div>
                     <h2 className="mt-2 truncate text-base font-semibold text-slate-950">{ticket.title}</h2>
                     <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-600">{ticket.description}</p>

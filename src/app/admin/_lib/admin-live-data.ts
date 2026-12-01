@@ -5,6 +5,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
 import { mapSupportTicketRow, type SupportTicket } from "@/lib/support/tickets";
 import type { AdminBusiness, AdminLiveJob, AdminProvider, AdminUser, KycReview } from "../_components/admin-data";
+import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -896,6 +897,65 @@ export async function getAdminPayments() {
   ].slice(0, 100);
 }
 
+export type AdminPaymentTransaction = {
+  id: string;
+  reference: string;
+  kind: string;
+  sourceId: string | null;
+  userId: string | null;
+  counterpartyUserId: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  description: string;
+  checkoutSessionId: string | null;
+  paymentIntentId: string | null;
+  chargeId: string | null;
+  subscriptionId: string | null;
+  refundId: string | null;
+  refundedAmount: number;
+  metadata: Record<string, unknown>;
+  reconciledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function mapPaymentTransaction(row: AnyRecord): AdminPaymentTransaction {
+  return {
+    id: String(row.id || ""),
+    reference: String(row.stripe_payment_intent_id || row.stripe_checkout_session_id || row.id || ""),
+    kind: String(row.kind || "payment"),
+    sourceId: row.source_id ? String(row.source_id) : null,
+    userId: row.user_id ? String(row.user_id) : null,
+    counterpartyUserId: row.counterparty_user_id ? String(row.counterparty_user_id) : null,
+    amount: Number(row.amount || 0),
+    currency: String(row.currency || "EUR").toUpperCase(),
+    status: String(row.status || "pending"),
+    description: String(row.description || ""),
+    checkoutSessionId: row.stripe_checkout_session_id ? String(row.stripe_checkout_session_id) : null,
+    paymentIntentId: row.stripe_payment_intent_id ? String(row.stripe_payment_intent_id) : null,
+    chargeId: row.stripe_charge_id ? String(row.stripe_charge_id) : null,
+    subscriptionId: row.stripe_subscription_id ? String(row.stripe_subscription_id) : null,
+    refundId: row.stripe_refund_id ? String(row.stripe_refund_id) : null,
+    refundedAmount: Number(row.refunded_amount || 0),
+    metadata: row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {},
+    reconciledAt: row.reconciled_at ? String(row.reconciled_at) : null,
+    createdAt: String(row.created_at || ""),
+    updatedAt: String(row.updated_at || ""),
+  };
+}
+
+export async function getAdminPaymentTransactions(limit = 100): Promise<AdminPaymentTransaction[]> {
+  const rows = await maybeRows<AnyRecord>("payment_transactions", "*", limit);
+  return rows.map(mapPaymentTransaction);
+}
+
+export async function getAdminPaymentTransaction(id: string): Promise<AdminPaymentTransaction | null> {
+  const admin = createAdminSupabaseClient() as any;
+  const { data, error } = await admin.from("payment_transactions").select("*").eq("id", id).maybeSingle();
+  return error || !data ? null : mapPaymentTransaction(data);
+}
+
 export async function getAdminSupport(): Promise<SupportTicket[]> {
   const supabase = createAdminSupabaseClient() as never as {
     from(table: string): {
@@ -926,8 +986,21 @@ export async function getAdminSupport(): Promise<SupportTicket[]> {
 
     if (error) return [];
 
+    const runtimeSettings = await getMarketplaceRuntimeSettings(supabase);
     return (data || [])
       .map(mapSupportTicketRow)
+      .map((ticket) => {
+        const waitingAt = ticket.lastAdminResponseAt || ticket.lastUserResponseAt || ticket.createdAt;
+        const waitingHours = Math.max((Date.now() - new Date(waitingAt).getTime()) / 3_600_000, 0);
+        const slaBreached = !["resolved", "closed", "waiting_user"].includes(ticket.status)
+          && waitingHours >= runtimeSettings.disputeEscalationHours;
+        return {
+          ...ticket,
+          slaBreached,
+          slaHours: runtimeSettings.disputeEscalationHours,
+          priorityScore: ticket.priorityScore + (slaBreached ? 200 : 0),
+        };
+      })
       .sort((left, right) => right.priorityScore - left.priorityScore || new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
   } catch {
     return [];

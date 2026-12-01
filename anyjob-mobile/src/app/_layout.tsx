@@ -7,6 +7,7 @@ import { AppQueryProvider } from "@/providers/query-provider";
 import { AuthProvider } from "@/providers/auth-provider";
 import { ThemeProvider, useAppTheme } from "@/providers/theme-provider";
 import { MarketLocationProvider } from "@/providers/market-location-provider";
+import { PushNotificationProvider } from "@/providers/push-notification-provider";
 
 LogBox.ignoreLogs(["Unknown event handler property"]);
 
@@ -16,7 +17,7 @@ function NavigationRoot() {
 }
 
 export default function RootLayout() {
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ThemeProvider><AppQueryProvider><AuthProvider><MarketLocationProvider>
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ThemeProvider><AppQueryProvider><AuthProvider><PushNotificationProvider><MarketLocationProvider>
     <NavigationRoot />
-  </MarketLocationProvider></AuthProvider></AppQueryProvider></ThemeProvider></SafeAreaProvider></GestureHandlerRootView>;
+  </MarketLocationProvider></PushNotificationProvider></AuthProvider></AppQueryProvider></ThemeProvider></SafeAreaProvider></GestureHandlerRootView>;
 }

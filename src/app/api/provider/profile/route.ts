@@ -107,7 +107,7 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json().catch(() => ({})) as ProviderProfilePayload;
   const firstName = text(body.firstName);
   const lastName = text(body.lastName);
-  const email = text(body.email).toLowerCase();
+  const email = String(user.email || "").trim().toLowerCase();
   const phone = text(body.phone);
   const availabilityMode = availabilityOptions.includes(text(body.availabilityMode)) ? text(body.availabilityMode) : "This week";
   const hourlyRate = Number(body.hourlyRate);

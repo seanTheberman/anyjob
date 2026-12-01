@@ -142,6 +142,7 @@ export function distanceKm(
 export function serviceAreaMatches(
   areas: ServiceArea[],
   viewer: { countryCode?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null },
+  maximumRadiusKm = Number.POSITIVE_INFINITY,
 ) {
   const countryCode = cleanText(viewer.countryCode, 2).toUpperCase();
   const city = cleanText(viewer.city, 120).toLocaleLowerCase();
@@ -154,7 +155,7 @@ export function serviceAreaMatches(
       return distanceKm(
         { latitude: viewer.latitude, longitude: viewer.longitude },
         { latitude: area.latitude, longitude: area.longitude },
-      ) <= area.radiusKm;
+      ) <= Math.min(area.radiusKm, maximumRadiusKm);
     }
     return Boolean(city && area.locality.toLocaleLowerCase() === city);
   });

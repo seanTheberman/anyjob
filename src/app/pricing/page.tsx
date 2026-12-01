@@ -48,7 +48,7 @@ export default async function PricingPage() {
           </p>
         </div>
         <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-3">
-          {rules.buyerPlans.map((plan) => (
+          {rules.buyerPlans.filter((plan) => !plan.archived).map((plan) => (
             <BuyerPlanCard key={plan.id} plan={plan} usageWindowDays={rules.usageWindowDays} />
           ))}
         </div>
@@ -61,7 +61,7 @@ export default async function PricingPage() {
           </p>
         </div>
         <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-3">
-          {rules.plans.map((plan) => (
+          {rules.plans.filter((plan) => !plan.archived).map((plan) => (
             <ProviderPlanCard key={plan.id} plan={plan} usageWindowDays={rules.usageWindowDays} />
           ))}
         </div>
@@ -73,7 +73,7 @@ export default async function PricingPage() {
           </p>
         </div>
         <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-3">
-          {rules.businessPlans.map((plan) => (
+          {rules.businessPlans.filter((plan) => !plan.archived).map((plan) => (
             <BusinessPlanCard key={plan.id} plan={plan} usageWindowDays={rules.usageWindowDays} />
           ))}
         </div>

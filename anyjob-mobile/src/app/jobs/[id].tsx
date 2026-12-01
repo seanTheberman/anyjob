@@ -107,6 +107,7 @@ type JobDetails = {
   adminPosted?: boolean;
   bid_count?: number;
   my_bid?: {
+    id: string;
     amount: number;
     status: string;
     visit_verification_code?: string | null;
@@ -185,6 +186,70 @@ function displayDate(value: string) {
   });
 }
 
+function cachedJobDetails(row: Record<string, any>): JobDetails {
+  const rawDescription = String(row.job_description || "").trim();
+  const blocks = rawDescription
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  const title =
+    blocks[0]?.replace(/^Title:\s*/i, "").slice(0, 90) ||
+    String(row.subcategory_slug || row.category_slug || "Service request");
+  const description = blocks.length > 1 ? blocks.slice(1).join("\n\n") : rawDescription;
+  const coarseLabel =
+    row.coarse_location_label ||
+    [row.city, row.postal_code].filter(Boolean).join(", ");
+
+  return {
+    id: String(row.id),
+    title,
+    description: description || "No description provided",
+    budget: {
+      min: Number(row.budget_range_min || 0),
+      max: Number(row.budget_range_max || 0),
+      currency: "€",
+    },
+    location: {
+      address: coarseLabel || "Approximate location only",
+      city: row.city || "",
+      postalCode: row.postal_code || "",
+      coarseLabel,
+      exactAddressVisible: false,
+    },
+    category: row.category_slug,
+    customTags: row.custom_tags || [],
+    serviceType: row.service_type,
+    urgency: row.job_urgency,
+    duration: row.estimated_duration_hours
+      ? `${row.estimated_duration_hours} hours`
+      : "Not specified",
+    peopleNeeded: row.number_of_people_needed || 1,
+    date: row.preferred_date
+      ? new Date(`${row.preferred_date}T12:00:00`).toLocaleDateString()
+      : "Flexible",
+    startTime: row.preferred_time_start?.slice(0, 5),
+    endTime: row.preferred_time_end?.slice(0, 5),
+    materials: row.materials_provided
+      ? "Client provides materials"
+      : "Provider should bring materials",
+    equipment: row.equipment_needed || "No specific equipment needed",
+    postedAt: row.submitted_at
+      ? new Date(row.submitted_at).toLocaleDateString()
+      : undefined,
+    status: row.status,
+    requestVisibility: row.request_visibility || "public",
+    providerDecisionStatus: row.provider_decision_status || "not_required",
+    targetProviderId: row.target_provider_id || null,
+    anyjobSelect: row.anyjob_select === true,
+    adminPosted: row.admin_posted === true,
+    bid_count: Number(row.bid_count || 0),
+    my_bid: row.my_bid || null,
+    work_image_count: Number(row.work_image_count || 0),
+    work_images: row.work_images || [],
+    buyerTrust: row.buyerTrust || null,
+  };
+}
+
 export default function JobDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -203,7 +268,7 @@ export default function JobDetailScreen() {
     placeholderData: () => {
       const cached = client.getQueryData<{ jobs?: JobDetails[] }>(["jobs"]);
       const job = cached?.jobs?.find((row) => String(row.id) === String(id));
-      return job ? { job } : undefined;
+      return job ? { job: cachedJobDetails(job as Record<string, any>) } : undefined;
     },
   });
 
@@ -271,6 +336,22 @@ export default function JobDetailScreen() {
       ]);
     },
     onError: (error: Error) => Alert.alert("Could not decline request", error.message),
+  });
+  const withdraw = useMutation({
+    mutationFn: (bidId: string) =>
+      api("/api/bids", {
+        method: "PATCH",
+        ...jsonBody({ bid_id: bidId, action: "withdraw" }),
+      }),
+    onSuccess: () => {
+      Alert.alert("Offer withdrawn", "You can submit a new offer while the job remains open.");
+      void Promise.all([
+        client.invalidateQueries({ queryKey: ["jobs"] }),
+        client.invalidateQueries({ queryKey: ["job", id] }),
+        client.invalidateQueries({ queryKey: ["provider-bids"] }),
+      ]);
+    },
+    onError: (error: Error) => Alert.alert("Could not withdraw offer", error.message),
   });
 
   if (query.isLoading)
@@ -558,6 +639,23 @@ export default function JobDetailScreen() {
                   Show this code to the buyer when you arrive.
                 </Text>
               </View>
+            ) : null}
+            {existingBid.status === "pending" ? (
+              <Button
+                title="Withdraw offer"
+                variant="secondary"
+                loading={withdraw.isPending}
+                onPress={() =>
+                  Alert.alert(
+                    "Withdraw this offer?",
+                    "The buyer will no longer be able to accept it.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "Withdraw", style: "destructive", onPress: () => withdraw.mutate(existingBid.id) },
+                    ],
+                  )
+                }
+              />
             ) : null}
           </View>
         </Card>

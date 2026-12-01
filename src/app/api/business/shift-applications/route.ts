@@ -239,6 +239,16 @@ export async function POST(request: NextRequest) {
       }
 
       if (process.env.STRIPE_ENABLED !== "true" || !getStripeSecretKey()) {
+        const dummyPaymentsAllowed =
+          process.env.NODE_ENV !== "production" && process.env.PAYMENTS_DUMMY_MODE === "true";
+
+        if (!dummyPaymentsAllowed) {
+          return NextResponse.json(
+            { error: "Shift payment is temporarily unavailable. Please try again later." },
+            { status: 503 },
+          );
+        }
+
         const reference = `ANYJOB-SHIFT-LOCAL-${String(payment.id).slice(0, 8).toUpperCase()}`;
         const [paymentResult, walletResult] = await Promise.all([
           admin

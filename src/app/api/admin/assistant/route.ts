@@ -42,7 +42,7 @@ Current AnyJob admin context:
 - Admin badges support uploaded badge icons, editable badge rules, manual awards, random awards, buyer trust badges, and provider achievement badges.
 - Admin settings manage CMS policies, warning messages, marketplace rules, tenant URLs, email settings, and pricing plans.
 - Pricing rules live under pricing_provider_plan_rules and include provider plans, business plans, and buyer plans. The free plan has no discount.
-- Test payments are shown as a dummy ledger from paid bookings, accepted bid booking tokens, shift escrow payments, provider plan subscriptions, and buyer plan subscriptions. Empty payments usually means no accepted/paid test flow has produced a ledger item yet.
+- Payments are shown from verified bookings, accepted-bid booking tokens, shift escrow payments, and provider, buyer, or business subscriptions. Empty payments means no confirmed payment flow has produced a ledger item yet.
 - Shift/business payments use shift applications and shift escrow payments. Accepted shift applications can create escrow records.
 - Support tickets are priority sorted. Older unresolved/high-priority tickets should surface first.
 - Tenant email settings drive SMTP and app URLs; password reset links use the configured tenant app URL.
@@ -315,7 +315,7 @@ const tableConfigs = {
       "created_at",
       "updated_at",
     ],
-    write: ["status", "proposed_hourly_rate", "proposed_day_rate", "message", "accepted_at", "completed_at"],
+    write: ["proposed_hourly_rate", "proposed_day_rate", "message"],
     search: ["status", "message"],
     allowedValues: {
       status: ["applied", "accepted", "rejected", "withdrawn", "completed", "cancelled"],
@@ -323,7 +323,7 @@ const tableConfigs = {
   },
   shift_escrow_payments: {
     label: "Shift Escrow Payments",
-    description: "Business shift payment records for accepted shift applications. In test mode these are payment ledger entries for shift work.",
+    description: "Read-only business shift payment records for accepted shift applications. Payment state changes must use the guarded payment workflow.",
     idColumn: "id",
     read: [
       "id",
@@ -343,7 +343,7 @@ const tableConfigs = {
       "created_at",
       "updated_at",
     ],
-    write: ["status", "payment_reference", "paid_at", "released_at"],
+    write: [],
     search: ["status", "payment_reference", "currency"],
     allowedValues: {
       status: ["requires_payment", "held", "released", "refunded", "cancelled"],
@@ -354,7 +354,7 @@ const tableConfigs = {
     description: "Provider wallet ledger entries created from completed shift or marketplace payment flows.",
     idColumn: "id",
     read: ["id", "provider_user_id", "source_type", "source_id", "amount", "currency", "status", "description", "available_at", "paid_out_at", "created_at", "updated_at"],
-    write: ["status", "description", "available_at", "paid_out_at"],
+    write: [],
     search: ["source_type", "status", "description"],
     allowedValues: {
       status: ["pending", "available", "paid_out", "cancelled"],
@@ -428,7 +428,7 @@ const tableConfigs = {
       "created_at",
       "updated_at",
     ],
-    write: ["scheduled_date", "scheduled_time_start", "scheduled_time_end", "estimated_hours", "total_price", "status", "is_paid"],
+    write: ["scheduled_date", "scheduled_time_start", "scheduled_time_end", "estimated_hours"],
     search: ["city", "status"],
   },
   eloo_reviews: {
@@ -468,7 +468,7 @@ const tableConfigs = {
     description: "Provider subscription state for free and paid provider application plans.",
     idColumn: "user_id",
     read: ["user_id", "plan_id", "status", "current_period_start", "current_period_end", "started_at", "updated_at"],
-    write: ["plan_id", "status", "current_period_start", "current_period_end", "updated_at"],
+    write: [],
     search: ["plan_id", "status"],
     allowedValues: {
       status: ["active", "trialing", "past_due", "cancelled", "expired", "paused"],
@@ -479,11 +479,19 @@ const tableConfigs = {
     description: "Buyer subscription state for free and paid buyer/client plans.",
     idColumn: "user_id",
     read: ["user_id", "plan_id", "status", "current_period_start", "current_period_end", "started_at", "updated_at"],
-    write: ["plan_id", "status", "current_period_start", "current_period_end", "updated_at"],
+    write: [],
     search: ["plan_id", "status"],
     allowedValues: {
       status: ["active", "trialing", "past_due", "cancelled", "expired", "paused"],
     },
+  },
+  business_plan_subscriptions: {
+    label: "Business Plans",
+    description: "Read-only business subscription state maintained by confirmed checkout results.",
+    idColumn: "user_id",
+    read: ["user_id", "business_id", "plan_id", "status", "current_period_start", "current_period_end", "created_at", "updated_at"],
+    write: [],
+    search: ["plan_id", "status"],
   },
   admin_settings: {
     label: "Admin Settings",
@@ -762,7 +770,7 @@ Rules:
 - Speak to a non-technical admin. Do not mention databases, SQL, rows, enums, JSON, or Supabase in user-facing messages.
 - Never invent status values. For providers, use only pending, approved, rejected, or suspended. There is no pending_kyc provider status.
 - "Live jobs" means currently open work from buyer requests and business work posts. "Quotes" can mean bids on buyer jobs. "Applications" means shift applications on business work posts.
-- For payment questions, check bookings, accepted bids, shift escrow payments, provider plan subscriptions, and buyer plan subscriptions.
+- For payment questions, check bookings, accepted bids, shift escrow payments, and provider, buyer, and business plan subscriptions.
 - For plan questions, inspect admin_settings key pricing_provider_plan_rules first. It includes provider, business, and buyer plan rules.
 - For business questions, separate hiring businesses from agencies/contractors using business_type.
 - For KYC review, providers with status pending and uploaded documents are waiting for admin action.
@@ -1112,7 +1120,7 @@ async function answerPaymentsQuestion(text: string) {
 
   const totalLabel = failedOnly ? "problem payment" : planOnly ? "plan payment" : shiftOnly ? "shift escrow payment" : tokenOnly ? "booking token payment" : "payment entry";
   return {
-    message: `${plural(filtered.length, totalLabel)} found. The payment tab is currently a test ledger, so accepted bids, paid bookings, shift escrow, and plan subscriptions can appear here.`,
+    message: `${plural(filtered.length, totalLabel)} found. The payment ledger combines confirmed accepted-bid fees, paid bookings, shift escrow, and plan subscriptions.`,
     rows: filtered.slice(0, 10),
     count: filtered.length,
   };

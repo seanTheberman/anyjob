@@ -51,6 +51,8 @@ export type SupportTicket = {
   priorityScore: number;
   ageLabel: string;
   waitingLabel: string;
+  slaBreached: boolean;
+  slaHours: number;
   messages: SupportTicketMessage[];
 };
 
@@ -156,6 +158,8 @@ export function mapSupportTicketRow(row: Record<string, unknown>): SupportTicket
     }),
     ageLabel: supportAgeLabel(createdAt),
     waitingLabel: supportAgeLabel(lastAdminResponseAt || lastUserResponseAt || createdAt),
+    slaBreached: false,
+    slaHours: 0,
     messages: rawMessages.map((message) => ({
       id: String((message as Record<string, unknown>).id || ""),
       ticketId: String((message as Record<string, unknown>).ticket_id || row.id || ""),

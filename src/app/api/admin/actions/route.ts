@@ -47,18 +47,6 @@ export async function POST(request: Request) {
       message = `Report recipients: ${recipients.join(", ")}.`;
     }
 
-    if (key.includes("refund") || key.includes("reconcile")) {
-      const [{ count: bookingCount }, { count: subscriptionCount }] = await Promise.all([
-        supabase.from("eloo_bookings").select("*", { count: "exact", head: true }) as Promise<{ count: number | null; error: { message: string } | null }>,
-        supabase.from("eloo_subscriptions").select("*", { count: "exact", head: true }) as Promise<{ count: number | null; error: { message: string } | null }>,
-      ]);
-      const total = Number(bookingCount || 0) + Number(subscriptionCount || 0);
-      metadata.paymentRecordCount = total;
-      message = total
-        ? `${label} review opened for ${total} payment record${total === 1 ? "" : "s"}.`
-        : "No payment records are available for this action.";
-    }
-
     if (key.includes("support") || key.includes("macro") || key.includes("assign")) {
       const { count } = await (supabase.from("eloo_conversations").select("*", { count: "exact", head: true }) as Promise<{ count: number | null; error: { message: string } | null }>);
       metadata.supportRecordCount = count || 0;

@@ -1,4 +1,5 @@
 import { getStripe } from "@/lib/stripe/server";
+import { recordCheckoutTransaction } from "@/lib/payments/transactions";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -91,6 +92,18 @@ export async function GET(request: NextRequest) {
     if (paymentResult.error || walletResult.error) {
       throw paymentResult.error || walletResult.error;
     }
+
+    await recordCheckoutTransaction({
+      session,
+      kind: "shift_escrow",
+      sourceId: payment.id,
+      userId: user.id,
+      counterpartyUserId: payment.provider_user_id,
+      amount: Number(payment.total_charged || payment.agreed_amount || 0),
+      currency: payment.currency || "EUR",
+      description: `${post?.role_title || "Shift work"} escrow payment`,
+      metadata: { shift_application_id: applicationId },
+    });
 
     fallbackUrl.searchParams.set("payment", "success");
     fallbackUrl.searchParams.set("application", applicationId);

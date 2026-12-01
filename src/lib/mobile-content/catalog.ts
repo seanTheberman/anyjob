@@ -1,7 +1,7 @@
 import { SERVICE_CATEGORY_CONTENT } from "./service-categories";
 
 export type MobileContentType = "text" | "textarea" | "url";
-export type MobileContentControl = "icon";
+export type MobileContentControl = "icon" | "toggle" | "number";
 
 export type MobileContentDefinition = {
   key: string;
@@ -30,10 +30,13 @@ export const MOBILE_CONTENT_CATALOG: MobileContentDefinition[] = [
   entry("home.hero.search", "Home banner", "Search prompt", "What do you need help with?", "Placeholder in the banner job search control."),
   entry("home.hero.image_url", "Home banner", "Banner image URL", "", "Optional HTTPS image URL. Leave blank to use the bundled image.", "url"),
   entry("home.services.title", "Home sections", "Services heading", "Popular services", "Heading above service categories."),
-  ...SERVICE_CATEGORY_CONTENT.flatMap((category) => [
+  ...SERVICE_CATEGORY_CONTENT.flatMap((category, index) => [
     entry(`home.services.${category.key}.name`, "Popular services", `${category.defaultName} name`, category.defaultName, "Display name used for this service on both the website and mobile app."),
     entry(`home.services.${category.key}.icon`, "Popular services", `${category.defaultName} icon`, category.defaultIcon, "Icon used for this service on both the website and mobile app.", "text", "icon"),
+    entry(`home.services.${category.key}.enabled`, "Popular services", `${category.defaultName} visible`, "true", "Show this service in the website and mobile popular-services lists.", "text", "toggle"),
+    entry(`home.services.${category.key}.order`, "Popular services", `${category.defaultName} order`, String(index + 1), "Display order in the website and mobile popular-services lists.", "text", "number"),
   ]),
+  entry("home.shifts.title", "Home sections", "Work shifts heading", "Work shifts", "Heading above the work-shifts callout."),
   entry("home.nearby.title", "Home sections", "Nearby heading", "Popular near you", "Heading above nearby service cards."),
   entry("home.activity.title", "Home sections", "Activity heading", "Your activity", "Heading above the latest request."),
   entry("home.providers.title", "Home sections", "Jobbers heading", "Recommended Jobbers", "Heading above recommended Jobbers."),
@@ -90,8 +93,74 @@ export const MOBILE_CONTENT_CATALOG: MobileContentDefinition[] = [
   entry("account.title", "Account", "Account title", "Account", "Account screen title."),
   entry("account.subtitle", "Account", "Account subtitle", "Your identity, preferences and marketplace settings.", "Signed-in account screen supporting copy.", "textarea"),
   entry("auth.sign_in.title", "Authentication", "Sign-in title", "Welcome back", "Sign-in screen heading."),
+  entry("auth.sign_in.subtitle", "Authentication", "Sign-in subtitle", "Sign in with your AnyJob account.", "Sign-in screen supporting copy.", "textarea"),
+  entry("auth.sign_in.success", "Authentication", "Registration success", "Account created. Check your email if verification is required, then sign in.", "Message shown after account registration.", "textarea"),
+  entry("auth.sign_in.email_label", "Authentication", "Email label", "Email", "Sign-in email field label."),
+  entry("auth.sign_in.password_label", "Authentication", "Password label", "Password", "Sign-in password field label."),
+  entry("auth.sign_in.action", "Authentication", "Sign-in button", "Sign in", "Sign-in primary action."),
+  entry("auth.sign_in.forgot_action", "Authentication", "Forgot-password link", "Forgot password?", "Sign-in forgot-password link."),
+  entry("auth.sign_in.register_action", "Authentication", "Registration link", "Create an account", "Sign-in registration link."),
   entry("auth.forgot.title", "Authentication", "Forgot password title", "Reset password", "Forgot password screen heading."),
   entry("auth.forgot.subtitle", "Authentication", "Forgot password subtitle", "We will email a secure reset link to your account.", "Forgot password screen supporting copy.", "textarea"),
+  entry("auth.forgot.email_label", "Authentication", "Reset email label", "Email", "Forgot-password email field label."),
+  entry("auth.forgot.action", "Authentication", "Send reset link button", "Send reset link", "Forgot-password primary action."),
+  entry("auth.forgot.back_action", "Authentication", "Back to sign in link", "Back to sign in", "Forgot-password return link."),
+  entry("auth.reset.title", "Authentication", "New-password title", "Choose a new password", "Reset-password screen heading."),
+  entry("auth.reset.subtitle", "Authentication", "New-password subtitle", "Use at least eight characters, then sign in with your new password.", "Reset-password screen supporting copy.", "textarea"),
+  entry("auth.reset.password_label", "Authentication", "New password label", "New password", "New-password field label."),
+  entry("auth.reset.confirm_label", "Authentication", "Confirm password label", "Confirm password", "Password confirmation field label."),
+  entry("auth.reset.mismatch", "Authentication", "Password mismatch message", "Passwords do not match.", "Validation message shown when passwords differ."),
+  entry("auth.reset.action", "Authentication", "Update password button", "Update password", "Reset-password primary action."),
+  entry("auth.reset.back_action", "Authentication", "Reset return link", "Back to sign in", "Reset-password return link."),
+  entry("auth.welcome.headline", "Welcome", "Welcome headline", "What do you need help with?", "Welcome-screen primary heading."),
+  entry("auth.welcome.lead", "Welcome", "Welcome introduction", "Post a job, find the right Jobber, and get it done - or hire extra people for a work shift.", "Welcome-screen supporting copy.", "textarea"),
+  ...[
+    ["help", "Find trusted help", "Compare Jobbers, quotes, and genuine reviews."],
+    ["work", "Find flexible work", "Service jobs, business shifts, and clear earnings."],
+    ["trust", "Build marketplace trust", "One verified profile across every AnyJob role."],
+  ].flatMap(([key, title, body]) => [
+    entry(`auth.welcome.${key}.title`, "Welcome", `${title} title`, title, "Welcome benefit heading."),
+    entry(`auth.welcome.${key}.body`, "Welcome", `${title} description`, body, "Welcome benefit supporting copy.", "textarea"),
+  ]),
+  entry("auth.welcome.sign_in_action", "Welcome", "Sign-in button", "Sign in", "Welcome-screen sign-in action."),
+  entry("auth.welcome.register_action", "Welcome", "Create account button", "Create account", "Welcome-screen registration action."),
+  entry("auth.register.title", "Registration", "Registration title", "Create your AnyJob account", "Registration screen heading."),
+  entry("auth.register.subtitle", "Registration", "Registration subtitle", "Use the same account for web and mobile.", "Registration screen supporting copy.", "textarea"),
+  entry("auth.register.buyer_tab", "Registration", "Buyer tab", "Hire services", "Buyer account mode label."),
+  entry("auth.register.seller_tab", "Registration", "Seller tab", "Find work", "Seller account mode label."),
+  entry("auth.register.terms", "Registration", "Terms acknowledgement", "By creating an account you accept AnyJob's terms and privacy policy.", "Registration terms acknowledgement.", "textarea"),
+  entry("auth.register.buyer_action", "Registration", "Create customer button", "Create customer account", "Buyer registration action."),
+  entry("auth.register.seller_action", "Registration", "Become a Jobber button", "Become a Jobber", "Seller registration action."),
+  entry("auth.register.sign_in_action", "Registration", "Existing account link", "Already have an account? Sign in", "Registration return link."),
+  entry("plans.title", "Plans", "Plans title", "Plans", "Plans screen heading."),
+  entry("plans.subtitle", "Plans", "Plans subtitle", "Choose the marketplace access that fits your work.", "Plans screen supporting copy.", "textarea"),
+  entry("plans.intro.title", "Plans", "Plans introduction title", "Simple monthly plans", "Plans introduction heading."),
+  entry("plans.intro.body", "Plans", "Plans introduction body", "Upgrade or keep the free plan. Your active plan is always clearly marked.", "Plans introduction supporting copy.", "textarea"),
+  entry("plans.current_badge", "Plans", "Current plan badge", "Current", "Badge shown on the active plan."),
+  entry("plans.popular_badge", "Plans", "Popular plan badge", "Popular", "Badge shown on a featured plan."),
+  entry("plans.free_label", "Plans", "Free price label", "Free", "Price label for free plans."),
+  entry("plans.period_label", "Plans", "Billing period label", "/ month", "Monthly billing period label."),
+  entry("plans.terms_title", "Plans", "Payment terms title", "Payment terms", "Heading above configured payment terms."),
+  entry("plans.current_action", "Plans", "Current plan button", "Current plan", "Button label for the active plan."),
+  entry("plans.included_action", "Plans", "Free plan button", "Included by default", "Button label for free plans."),
+  entry("ui.error.generic.title", "Shared app states", "Generic error title", "Something went wrong", "Fallback title shown by shared mobile error states."),
 ];
 
 export const MOBILE_CONTENT_KEYS = new Set(MOBILE_CONTENT_CATALOG.map((item) => item.key));
+
+export const CUSTOM_MOBILE_CONTENT_KEY_PATTERN = /^ui\.(header|section|empty|action|field|row|loading|error)\.[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
+
+export function isCustomMobileContentKey(key: string) {
+  return CUSTOM_MOBILE_CONTENT_KEY_PATTERN.test(key);
+}
+
+export function customMobileContentDefinition(key: string): MobileContentDefinition {
+  return {
+    key,
+    section: "Custom app copy",
+    label: key.split(".").slice(2).join(" ").replaceAll("-", " "),
+    defaultValue: "",
+    description: "Custom copy consumed automatically by shared mobile UI components.",
+    type: key.endsWith(".body") || key.endsWith(".subtitle") ? "textarea" : "text",
+  };
+}

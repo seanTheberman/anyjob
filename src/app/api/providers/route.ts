@@ -5,6 +5,7 @@ import { getSellerServiceAreas, serviceAreaMatches, serviceAreasForDisplay, view
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { blockedParticipantIds } from "@/lib/safety/blocks";
+import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
   const viewer = await getFastAuthUser(auth);
   const marketCountry = await viewerCountryCode(request, viewer?.id);
   const viewerLocation = await viewerServiceLocation(request, viewer?.id);
+  const runtimeSettings = await getMarketplaceRuntimeSettings();
   const allProviders = await getMarketplaceProviders();
   const blockedIds = viewer
     ? await blockedParticipantIds(viewer.id, allProviders.map((provider) => provider.id))
@@ -27,13 +29,14 @@ export async function GET(request: Request) {
   const areas = await getSellerServiceAreas(visibleProviders.map((provider) => provider.id));
   const providers = visibleProviders.map((provider) => {
     const serviceAreas = areas.get(provider.id) || [];
+    const worksInViewerArea = serviceAreaMatches(serviceAreas, viewerLocation, runtimeSettings.autoMatchRadiusKm);
     return {
       ...provider,
       serviceAreas: serviceAreasForDisplay(serviceAreas),
-      worksInViewerArea: serviceAreaMatches(serviceAreas, viewerLocation),
+      worksInViewerArea,
       searchText: `${provider.searchText} ${serviceAreas.map((area) => area.label).join(" ")}`.toLowerCase(),
     };
-  });
+  }).sort((left, right) => Number(right.worksInViewerArea) - Number(left.worksInViewerArea));
 
   return NextResponse.json({ providers });
 }

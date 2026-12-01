@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
-import { getProviderActivePlan, getProviderPlanRules } from "@/lib/plans/provider-plan-server";
+import {
+  getBusinessPlanById,
+  getBuyerPlanById,
+  getProviderActivePlan,
+  getProviderPlanRules,
+} from "@/lib/plans/provider-plan-server";
 
 export async function GET() {
   const auth = await createServerSupabaseClient();
@@ -18,14 +23,25 @@ export async function GET() {
   ]);
   const role = seller.data ? "provider" : String(profile.data?.role || "buyer").toLowerCase();
   const activeProviderPlan = role === "provider" ? await getProviderActivePlan(admin, user.id, rules) : null;
-  const buyerSubscription = role !== "provider"
-    ? await admin.from("buyer_plan_subscriptions").select("plan_id,status,current_period_end").eq("user_id", user.id).in("status", ["active", "trialing"]).maybeSingle()
-    : { data: null };
+  const hasBusiness = Boolean(business.data || profile.data?.has_business_profile);
+  const [buyerSubscription, businessSubscription] = await Promise.all([
+    role !== "provider" && !hasBusiness
+      ? admin.from("buyer_plan_subscriptions").select("plan_id,status,current_period_end").eq("user_id", user.id).in("status", ["active", "trialing"]).maybeSingle()
+      : Promise.resolve({ data: null }),
+    role !== "provider" && hasBusiness
+      ? admin.from("business_plan_subscriptions").select("plan_id,status,current_period_end").eq("user_id", user.id).in("status", ["active", "trialing"]).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const activePlanId = activeProviderPlan?.id
+    || (hasBusiness
+      ? getBusinessPlanById(rules, businessSubscription.data?.plan_id || "business-free").id
+      : getBuyerPlanById(rules, buyerSubscription.data?.plan_id || "buyer-free").id);
+
   return NextResponse.json({
     role,
-    hasBusiness: Boolean(business.data || profile.data?.has_business_profile),
+    hasBusiness,
     businessStatus: business.data?.status || null,
-    activePlanId: activeProviderPlan?.id || buyerSubscription.data?.plan_id || (role === "provider" ? "free" : "buyer-free"),
+    activePlanId,
     rules,
   });
 }

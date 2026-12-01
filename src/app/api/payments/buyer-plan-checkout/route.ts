@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Sign in as a buyer before upgrading" }, { status: 401 });
     }
 
-    const { planId } = await request.json();
+    const { planId, client } = await request.json();
     const admin = createAdminSupabaseClient();
     const rules = await getProviderPlanRules(admin as never);
     const plan = getBuyerPlanById(rules, String(planId || ""));
@@ -28,22 +28,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!getStripeSecretKey()) {
-      const now = new Date();
-      const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      const { error } = await (admin as never as { from(table: string): any }).from("buyer_plan_subscriptions").upsert({
-        user_id: user.id,
-        plan_id: plan.id,
-        status: "active",
-        stripe_customer_id: null,
-        stripe_checkout_session_id: `dummy_buyer_${Date.now()}`,
-        stripe_subscription_id: null,
-        current_period_start: now.toISOString(),
-        current_period_end: periodEnd.toISOString(),
-        started_at: now.toISOString(),
-        updated_at: now.toISOString(),
-      }, { onConflict: "user_id" });
-      if (error) throw error;
-      return NextResponse.json({ dummyPayment: true, activePlanId: plan.id });
+      return NextResponse.json({ error: "Paid plan checkout is temporarily unavailable." }, { status: 503 });
     }
 
     const origin = request.nextUrl.origin;
@@ -82,6 +67,7 @@ export async function POST(request: NextRequest) {
         price_monthly: String(plan.priceMonthly),
         discounted_price_monthly: String(checkoutPrice),
         discount_percent: String(plan.discountPercent || 0),
+        client: client === "mobile" ? "mobile" : "web",
       },
       subscription_data: {
         metadata: {
@@ -92,7 +78,9 @@ export async function POST(request: NextRequest) {
         },
       },
       success_url: `${origin}/api/payments/buyer-plan-checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/pricing?subscription=cancelled`,
+      cancel_url: client === "mobile"
+        ? `${origin}/api/payments/plan-checkout/return?subscription=cancelled`
+        : `${origin}/pricing?subscription=cancelled`,
     });
 
     return NextResponse.json({ checkoutUrl: session.url, sessionId: session.id });

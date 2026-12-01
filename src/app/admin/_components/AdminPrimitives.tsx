@@ -50,9 +50,10 @@ interface AdminTableProps {
   rows: string[][];
   actionLabel?: string;
   rowHrefs?: Array<string | null | undefined>;
+  hideActions?: boolean;
 }
 
-export function AdminTable({ columns, rows, actionLabel = "Action", rowHrefs = [] }: AdminTableProps) {
+export function AdminTable({ columns, rows, actionLabel = "Action", rowHrefs = [], hideActions = false }: AdminTableProps) {
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
       <div className="overflow-x-auto">
@@ -64,9 +65,11 @@ export function AdminTable({ columns, rows, actionLabel = "Action", rowHrefs = [
                   {column}
                 </th>
               ))}
-              <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {actionLabel}
-              </th>
+              {!hideActions ? (
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {actionLabel}
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -77,7 +80,7 @@ export function AdminTable({ columns, rows, actionLabel = "Action", rowHrefs = [
                     {index === row.length - 2 ? <StatusBadge value={cell} /> : cell}
                   </td>
                 ))}
-                <td className="px-4 py-4 text-right">
+                {!hideActions ? <td className="px-4 py-4 text-right">
                   {rowHrefs[rowIndex] ? (
                     <Link href={rowHrefs[rowIndex] || "#"} className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
                       {row[row.length - 1]}
@@ -85,7 +88,7 @@ export function AdminTable({ columns, rows, actionLabel = "Action", rowHrefs = [
                   ) : (
                     <AdminActionButton label={row[row.length - 1]} context={row[0] || "selected row"} />
                   )}
-                </td>
+                </td> : null}
               </tr>
             ))}
           </tbody>

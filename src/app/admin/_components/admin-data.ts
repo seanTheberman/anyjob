@@ -165,7 +165,7 @@ export type AdminSettingField = {
   key: string;
   label: string;
   defaultValue: string;
-  type?: "text" | "textarea" | "toggle";
+  type?: "text" | "textarea" | "toggle" | "number";
   help?: string;
   placeholder?: string;
   rows?: number;
@@ -178,6 +178,22 @@ export type AdminSettingGroup = {
 };
 
 export const settingsGroups: AdminSettingGroup[] = [
+  {
+    title: "Runtime controls",
+    description: "Validated values that directly change marketplace enforcement and notification behavior.",
+    items: [
+      { key: "runtime_provider_response_sla_hours", label: "Provider response SLA (hours)", defaultValue: "24", type: "number", help: "Used by reminder and escalation workflows. Allowed range: 1-168." },
+      { key: "runtime_auto_match_radius_km", label: "Maximum automatic match radius (km)", defaultValue: "50", type: "number", help: "Upper bound for automatic location expansion. Allowed range: 1-250." },
+      { key: "runtime_dispute_escalation_hours", label: "Dispute escalation window (hours)", defaultValue: "72", type: "number", help: "Marks unresolved disputes as overdue. Allowed range: 1-720." },
+      { key: "runtime_provider_kyc_required_before_quoting", label: "Require provider KYC before quoting", defaultValue: "true", type: "toggle" },
+      { key: "runtime_buyer_kyc_required_before_provider_quotes", label: "Require buyer KYC before providers can quote", defaultValue: "true", type: "toggle" },
+      { key: "runtime_buyer_kyc_required_before_quote_acceptance", label: "Require buyer KYC before quote payment", defaultValue: "true", type: "toggle" },
+      { key: "runtime_client_booking_reminders_enabled", label: "Buyer and business live-job reminders", defaultValue: "true", type: "toggle" },
+      { key: "runtime_provider_job_alerts_enabled", label: "Provider matching-job alerts", defaultValue: "true", type: "toggle" },
+      { key: "runtime_admin_risk_digest_enabled", label: "Admin risk digest", defaultValue: "true", type: "toggle" },
+      { key: "runtime_support_sla_alerts_enabled", label: "Support SLA breach alerts", defaultValue: "true", type: "toggle" },
+    ],
+  },
   {
     title: "Marketplace rules",
     description: "Core marketplace limits and matching behavior.",

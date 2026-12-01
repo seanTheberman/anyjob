@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
 import { CATEGORIES as GLOBAL_CATEGORIES, getUserLanguageAndCountry } from "@/lib/categories";
 import { SERVICE_CATEGORY_CONTENT } from "@/lib/mobile-content/service-categories";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const CATEGORIES = [
     { slug: "hiver", contentKey: "work_shifts", color: "#60A5FA" },
@@ -63,12 +63,20 @@ export function CategoryBar() {
         return slug;
     };
 
+    const visibleCategories = useMemo(() => CATEGORIES
+        .map((category, index) => ({
+            ...category,
+            order: Number(content[`home.services.${category.contentKey}.order`]) || index + 1,
+        }))
+        .filter((category) => content[`home.services.${category.contentKey}.enabled`]?.trim().toLowerCase() !== "false")
+        .sort((left, right) => left.order - right.order), [content]);
+
     return (
         <section className="relative -mt-10 sm:-mt-14 z-20 px-4 sm:px-6 lg:px-8">
             <div className="max-w-5xl mx-auto">
                 <div className="bg-white dark:bg-gray-900 rounded-2xl sm:rounded-3xl shadow-xl shadow-black/5 dark:shadow-black/20 border border-gray-100 dark:border-gray-800 p-4 sm:p-6 lg:p-8">
                     <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-3">
-                        {CATEGORIES.map((cat) => {
+                        {visibleCategories.map((cat) => {
                             const definition = SERVICE_CATEGORY_CONTENT.find((item) => item.key === cat.contentKey);
                             return (
                             <Link

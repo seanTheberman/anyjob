@@ -1226,7 +1226,7 @@ export default function NewRequestScreen() {
 
   return (
     <Screen>
-      <Header title="Post a task" />
+      <Header title="Post a task" onBack={goBack} />
       {restoredDraft ? (
         <View
           style={[

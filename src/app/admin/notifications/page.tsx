@@ -20,6 +20,9 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
   const sentCount = firstParam(params, "broadcast_sent", "");
   const sentAudience = firstParam(params, "audience", "");
   const broadcastError = firstParam(params, "broadcast_error", "");
+  const emailSent = firstParam(params, "email_sent", "");
+  const pushSent = firstParam(params, "push_sent", "");
+  const pushFailed = firstParam(params, "push_failed", "");
   const { notifications, unreadCount } = await getAdminNotifications();
 
   return (
@@ -40,7 +43,8 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
     >
       {sentCount ? (
         <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          Sent notification to {sentCount} {sentCount === "1" ? "recipient" : "recipients"}{sentAudience ? ` (${sentAudience})` : ""}.
+          Sent in-app notification to {sentCount} {sentCount === "1" ? "recipient" : "recipients"}{sentAudience ? ` (${sentAudience})` : ""}.
+          {emailSent ? ` Email delivered: ${emailSent}.` : ""}{pushSent ? ` Push delivered: ${pushSent}.` : ""}{pushFailed && pushFailed !== "0" ? ` Push failed: ${pushFailed}.` : ""}
         </div>
       ) : null}
       {broadcastError ? (
@@ -104,7 +108,11 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
                 className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
               />
               <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-500">This sends an in-app notification. It does not send an email broadcast.</p>
+                <div className="flex flex-wrap gap-4 text-sm font-semibold text-slate-700">
+                  <span>In-app always enabled</span>
+                  <label className="inline-flex items-center gap-2"><input type="checkbox" name="send_email" className="h-4 w-4 rounded border-slate-300 text-red-600" />Also email</label>
+                  <label className="inline-flex items-center gap-2"><input type="checkbox" name="send_push" className="h-4 w-4 rounded border-slate-300 text-red-600" />Also push</label>
+                </div>
                 <button
                   type="submit"
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-red-700"

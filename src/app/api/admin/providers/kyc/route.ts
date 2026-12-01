@@ -172,6 +172,15 @@ export async function POST(request: Request) {
     const supabase = createAdminSupabaseClient();
     const now = new Date().toISOString();
     const adminDb = supabase as never as AdminClient;
+    const flagStatus = action === "suspend" ? "blocked" : action === "approve" ? "active" : null;
+    const authProviderIdsPromise = flagStatus
+      ? Promise.all(
+          providerIds.map(async (providerId) => {
+            const { data } = await supabase.auth.admin.getUserById(providerId);
+            return data.user ? providerId : null;
+          }),
+        ).then((ids) => ids.filter((providerId): providerId is string => Boolean(providerId)))
+      : Promise.resolve([] as string[]);
 
     if (action === "approve" || action === "reject") {
       const [submittedResult, idDocumentResult] = await Promise.all([
@@ -230,15 +239,7 @@ export async function POST(request: Request) {
         ? { is_verified: true, kyc_status: "approved", updated_at: now }
         : { is_verified: false, kyc_status: action === "reject" ? "rejected" : action === "suspend" ? "suspended" : "submitted", updated_at: now };
 
-    const flagStatus = action === "suspend" ? "blocked" : action === "approve" ? "active" : null;
-    const authProviderIds = flagStatus
-      ? (await Promise.all(
-          providerIds.map(async (providerId) => {
-            const { data } = await supabase.auth.admin.getUserById(providerId);
-            return data.user ? providerId : null;
-          })
-        )).filter((providerId): providerId is string => Boolean(providerId))
-      : [];
+    const authProviderIds = await authProviderIdsPromise;
     const flagRows = flagStatus
       ? authProviderIds.map((providerId) => ({
           user_id: providerId,

@@ -14,6 +14,8 @@ export type ProviderPlanConfig = {
   perks: string[];
   featured?: boolean;
   cta?: string;
+  archived?: boolean;
+  sortOrder?: number;
 };
 
 export type BusinessPlanConfig = {
@@ -32,6 +34,8 @@ export type BusinessPlanConfig = {
   featured?: boolean;
   cta?: string;
   href?: string;
+  archived?: boolean;
+  sortOrder?: number;
 };
 
 export type BuyerPlanConfig = {
@@ -49,6 +53,8 @@ export type BuyerPlanConfig = {
   perks: string[];
   featured?: boolean;
   cta?: string;
+  archived?: boolean;
+  sortOrder?: number;
 };
 
 export type ProviderPlanRules = {
@@ -260,6 +266,8 @@ function normalizePlan(plan: Partial<ProviderPlanConfig>, fallback: ProviderPlan
       : fallback.perks,
     featured: Boolean(plan.featured),
     cta: String(plan.cta || fallback.cta || "").trim() || fallback.cta,
+    archived: Boolean(plan.archived),
+    sortOrder: Number.isFinite(Number(plan.sortOrder)) ? Number(plan.sortOrder) : fallback.sortOrder,
   };
 }
 
@@ -293,6 +301,8 @@ function normalizeBusinessPlan(plan: Partial<BusinessPlanConfig>, fallback: Busi
     featured: Boolean(plan.featured),
     cta: String(plan.cta || fallback.cta || "").trim() || fallback.cta,
     href: String(plan.href || fallback.href || "/register-business").trim() || "/register-business",
+    archived: Boolean(plan.archived),
+    sortOrder: Number.isFinite(Number(plan.sortOrder)) ? Number(plan.sortOrder) : fallback.sortOrder,
   };
 }
 
@@ -322,19 +332,25 @@ function normalizeBuyerPlan(plan: Partial<BuyerPlanConfig>, fallback: BuyerPlanC
       : fallback.perks,
     featured: Boolean(plan.featured),
     cta: String(plan.cta || fallback.cta || "").trim() || fallback.cta,
+    archived: Boolean(plan.archived),
+    sortOrder: Number.isFinite(Number(plan.sortOrder)) ? Number(plan.sortOrder) : fallback.sortOrder,
   };
 }
 
 export function normalizeProviderPlanRules(input: Partial<ProviderPlanRules> | null | undefined): ProviderPlanRules {
   const defaults = DEFAULT_PROVIDER_PLAN_RULES;
   const incomingPlans = Array.isArray(input?.plans) ? input?.plans || [] : [];
-  const plans = defaults.plans.map((fallback, index) => normalizePlan(incomingPlans[index] || {}, fallback));
+  const plans = (incomingPlans.length ? incomingPlans : defaults.plans)
+    .map((plan, index) => normalizePlan(plan, defaults.plans.find((fallback) => fallback.id === plan.id) || defaults.plans[Math.min(index, defaults.plans.length - 1)]))
+    .sort((left, right) => Number(left.sortOrder ?? 999) - Number(right.sortOrder ?? 999));
   const incomingBusinessPlans = Array.isArray(input?.businessPlans) ? input?.businessPlans || [] : [];
-  const businessPlans = defaults.businessPlans.map((fallback, index) =>
-    normalizeBusinessPlan(incomingBusinessPlans[index] || {}, fallback)
-  );
+  const businessPlans = (incomingBusinessPlans.length ? incomingBusinessPlans : defaults.businessPlans)
+    .map((plan, index) => normalizeBusinessPlan(plan, defaults.businessPlans.find((fallback) => fallback.id === plan.id) || defaults.businessPlans[Math.min(index, defaults.businessPlans.length - 1)]))
+    .sort((left, right) => Number(left.sortOrder ?? 999) - Number(right.sortOrder ?? 999));
   const incomingBuyerPlans = Array.isArray(input?.buyerPlans) ? input?.buyerPlans || [] : [];
-  const buyerPlans = defaults.buyerPlans.map((fallback, index) => normalizeBuyerPlan(incomingBuyerPlans[index] || {}, fallback));
+  const buyerPlans = (incomingBuyerPlans.length ? incomingBuyerPlans : defaults.buyerPlans)
+    .map((plan, index) => normalizeBuyerPlan(plan, defaults.buyerPlans.find((fallback) => fallback.id === plan.id) || defaults.buyerPlans[Math.min(index, defaults.buyerPlans.length - 1)]))
+    .sort((left, right) => Number(left.sortOrder ?? 999) - Number(right.sortOrder ?? 999));
 
   return {
     version: 1,

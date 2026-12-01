@@ -17,6 +17,7 @@ import {
 import { api, jsonBody } from "@/lib/api";
 import { uploadMarketplaceFile } from "@/lib/uploads";
 import { useAuth } from "@/providers/auth-provider";
+import { useMarketLocation } from "@/providers/market-location-provider";
 import { useAppTheme } from "@/providers/theme-provider";
 
 type BuyerForm = {
@@ -70,6 +71,7 @@ export default function ProfileScreen() {
 
 function BuyerProfileForm({ initial }: { initial: BuyerForm }) {
   const { refreshUser } = useAuth();
+  const marketLocation = useMarketLocation();
   const { colors } = useAppTheme();
   const client = useQueryClient();
   const [form, setForm] = useState(initial);
@@ -174,9 +176,9 @@ function BuyerProfileForm({ initial }: { initial: BuyerForm }) {
         <Field
           label="Email"
           value={form.email}
-          onChangeText={set("email")}
           keyboardType="email-address"
           autoCapitalize="none"
+          editable={false}
         />
         <Field label="Phone" value={form.phone} onChangeText={set("phone")} />
       </Card>
@@ -196,11 +198,26 @@ function BuyerProfileForm({ initial }: { initial: BuyerForm }) {
           value={form.address}
           onChangeText={set("address")}
         />
-        <Field label="City" value={form.city} onChangeText={set("city")} />
         <Field
-          label="Eircode"
-          value={form.postalCode}
-          onChangeText={set("postalCode")}
+          label="City"
+          value={marketLocation.location?.city || form.city}
+          editable={false}
+        />
+        <Field
+          label="Postal code"
+          value={marketLocation.location?.postalCode || form.postalCode}
+          editable={false}
+        />
+        <Field
+          label="Country"
+          value={marketLocation.location?.country || "Verified from your device location"}
+          editable={false}
+        />
+        <Button
+          title="Refresh verified location"
+          variant="secondary"
+          loading={marketLocation.loading}
+          onPress={() => void marketLocation.refresh()}
         />
       </Card>
       <Button

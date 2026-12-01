@@ -231,7 +231,7 @@ function FocusedFindJobberPage({ providers }: { providers: ProviderCardData[] })
     );
 }
 
-export function OriginalFindProviderPage({ providers }: { providers: ProviderCardData[] }) {
+function OriginalFindProviderPage({ providers }: { providers: ProviderCardData[] }) {
     return (
         <div className="pt-20 pb-20 min-h-screen bg-white dark:bg-gray-950">
             {/* Hero Container - Wider than the rest, but constrained */}

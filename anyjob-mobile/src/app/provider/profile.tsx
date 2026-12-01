@@ -248,7 +248,7 @@ export default function ProviderProfileScreen() {
           value={form.email}
           keyboardType="email-address"
           autoCapitalize="none"
-          onChangeText={set("email")}
+          editable={false}
         />
         <Field label="Phone" value={form.phone} onChangeText={set("phone")} />
       </Card>

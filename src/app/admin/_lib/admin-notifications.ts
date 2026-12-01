@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { logAdminAction } from "@/lib/auth/admin-api";
 import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { sendExpoPushNotifications } from "@/lib/notifications/expo-push";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export type AdminNotification = {
@@ -209,6 +210,8 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
   const rawAudience = String(formData.get("audience") || "all");
   const audience = (broadcastAudiences.has(rawAudience) ? rawAudience : "all") as BroadcastAudience;
   const actionUrl = normalizeActionUrl(String(formData.get("action_url") || ""));
+  const sendEmail = formData.get("send_email") === "on";
+  const sendPush = formData.get("send_push") === "on";
 
   if (!title || !message) {
     redirect("/admin/notifications?broadcast_error=missing_fields");
@@ -250,8 +253,8 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
     .select("id,email")
     .in("id", recipientIds);
 
-  await Promise.allSettled(
-    (recipientProfiles || []).map((profile: { id: string; email?: string | null }) =>
+  const emailResults = sendEmail ? await Promise.allSettled(
+    (recipientProfiles || []).filter((profile: { email?: string | null }) => Boolean(profile.email)).map((profile: { id: string; email?: string | null }) =>
       notifyJobEvent({
         action: "admin_broadcast_email",
         tenantSlug: "default",
@@ -266,21 +269,32 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
         actionPath: actionUrl || "/",
       })
     )
-  );
+  ) : [];
+  const emailDelivered = emailResults.filter((result) => result.status === "fulfilled").length;
+  const emailFailed = emailResults.length - emailDelivered;
+  const pushResult = sendPush
+    ? await sendExpoPushNotifications({ userIds: recipientIds, title, body: message, actionUrl, broadcastId })
+    : { requested: 0, delivered: 0, failed: 0 };
 
   await logAdminAction({
     actorId: admin.id,
     action: "notifications.broadcast",
     targetType: "notification_broadcast",
     targetId: broadcastId,
-    metadata: { audience, recipientCount: recipientIds.length, title, actionUrl },
+    metadata: {
+      audience,
+      recipientCount: recipientIds.length,
+      title,
+      actionUrl,
+      channels: { inApp: recipientIds.length, emailDelivered, emailFailed, push: pushResult },
+    },
   });
 
   revalidatePath("/admin");
   revalidatePath("/admin/notifications");
   revalidatePath("/dashboard/notifications");
   revalidatePath("/pro/notifications");
-  redirect(`/admin/notifications?broadcast_sent=${recipientIds.length}&audience=${encodeURIComponent(audience)}`);
+  redirect(`/admin/notifications?broadcast_sent=${recipientIds.length}&audience=${encodeURIComponent(audience)}&email_sent=${emailDelivered}&push_sent=${pushResult.delivered}&push_failed=${pushResult.failed}`);
 }
 
 export async function markAdminNotificationRead(formData: FormData) {

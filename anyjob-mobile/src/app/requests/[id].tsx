@@ -113,6 +113,18 @@ export default function RequestDetailScreen() {
     },
     onError: (error: Error) => Alert.alert("Could not accept quote", error.message),
   });
+  const decline = useMutation({
+    mutationFn: (bidId: string) =>
+      api("/api/bids", {
+        method: "PATCH",
+        ...jsonBody({ bid_id: bidId, action: "reject" }),
+      }),
+    onSuccess: async () => {
+      await refresh();
+      Alert.alert("Quote declined", "The quote is no longer active for this job.");
+    },
+    onError: (error: Error) => Alert.alert("Could not decline quote", error.message),
+  });
 
   if (detail.isLoading) return <Screen><LoadingState /></Screen>;
   if (detail.isError) {
@@ -207,6 +219,9 @@ export default function RequestDetailScreen() {
           const name = [bid.provider?.first_name, bid.provider?.last_name]
             .filter(Boolean)
             .join(" ") || "Provider";
+          const sellerQuote = Number(bid.amount || 0);
+          const bookingPayment = sellerQuote > 0 ? Math.max(sellerQuote * 0.2, 20) : 0;
+          const buyerTotal = sellerQuote + bookingPayment;
           return (
             <Card key={bid.id}>
               <View style={styles.provider}>
@@ -219,16 +234,47 @@ export default function RequestDetailScreen() {
                 <Text style={styles.quote}>€{Number(bid.amount).toFixed(2)}</Text>
               </View>
               {bid.message ? <Text style={styles.body}>{bid.message}</Text> : null}
+              <View style={styles.paymentBreakdown}>
+                <View style={styles.paymentRow}>
+                  <Text style={styles.muted}>Provider quote</Text>
+                  <Text style={styles.paymentValue}>€{sellerQuote.toFixed(2)}</Text>
+                </View>
+                <View style={styles.paymentRow}>
+                  <Text style={styles.muted}>Booking payment due now</Text>
+                  <Text style={styles.paymentValue}>€{bookingPayment.toFixed(2)}</Text>
+                </View>
+                <View style={styles.paymentRow}>
+                  <Text style={styles.heading}>Total job cost</Text>
+                  <Text style={styles.quote}>€{buyerTotal.toFixed(2)}</Text>
+                </View>
+              </View>
               <Pill text={bid.status} tone={bid.status === "accepted" ? "success" : "info"} />
               {bid.status === "accepted" && bid.visit_verification_code ? (
                 <VisitCodeCard code={bid.visit_verification_code} audience="buyer" />
               ) : null}
               {bid.status === "pending" && paymentUnlocked ? (
-                <Button
-                  title="Accept quote and pay"
-                  loading={accept.isPending}
-                  onPress={() => accept.mutate(bid.id)}
-                />
+                <View style={styles.quoteActions}>
+                  <Button
+                    title={`Pay €${bookingPayment.toFixed(2)} and accept`}
+                    loading={accept.isPending}
+                    onPress={() => accept.mutate(bid.id)}
+                  />
+                  <Button
+                    title="Decline quote"
+                    variant="secondary"
+                    loading={decline.isPending && decline.variables === bid.id}
+                    onPress={() =>
+                      Alert.alert(
+                        "Decline this quote?",
+                        "You can still accept another provider's quote.",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Decline", style: "destructive", onPress: () => decline.mutate(bid.id) },
+                        ],
+                      )
+                    }
+                  />
+                </View>
               ) : bid.status === "accepted" && item.conversation_id ? (
                 <RowLink
                   title="Message provider"
@@ -267,6 +313,10 @@ const styles = StyleSheet.create({
   amount: { color: colors.success, fontSize: 20, fontWeight: "900" },
   section: { fontSize: 20, fontWeight: "800", color: colors.ink, marginTop: 8 },
   provider: { flexDirection: "row", alignItems: "center", gap: 10 },
+  paymentBreakdown: { gap: 7, padding: 12, borderRadius: 12, backgroundColor: "#f8fafc" },
+  paymentRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  paymentValue: { color: colors.ink, fontSize: 15, fontWeight: "800" },
+  quoteActions: { gap: 8 },
   quote: { color: colors.ink, fontWeight: "900", fontSize: 20 },
   privateCard: { backgroundColor: "#fff7ed", borderColor: "#fed7aa" },
   acceptedCard: { backgroundColor: "#ecfdf5", borderColor: "#a7f3d0" },

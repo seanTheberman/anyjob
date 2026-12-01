@@ -5,10 +5,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "@/lib/api";
 import { Avatar } from "@/components/ui";
 import { useAuth } from "@/providers/auth-provider";
+import { useMarketLocation } from "@/providers/market-location-provider";
 import { useAppTheme } from "@/providers/theme-provider";
 
 export function AppHeader({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth();
+  const marketLocation = useMarketLocation();
   const { colors } = useAppTheme();
   const router = useRouter();
   const account = useQuery({
@@ -19,8 +21,11 @@ export function AppHeader({ compact = false }: { compact?: boolean }) {
   });
   const row =
     account.data?.buyer || account.data?.seller || account.data?.profile || {};
-  const area = row.city
-    ? `${row.city}${row.postal_code ? ` · ${String(row.postal_code).slice(0, 3)} area` : ""}`
+  const resolvedArea = marketLocation.location || row;
+  const city = resolvedArea.city || row.city;
+  const postalCode = resolvedArea.postalCode || resolvedArea.postal_code || row.postal_code;
+  const area = city
+    ? `${city}${postalCode ? ` · ${String(postalCode).slice(0, 4)} area` : ""}`
     : "Set your area";
   return (
     <View style={styles.bar}>
@@ -28,15 +33,9 @@ export function AppHeader({ compact = false }: { compact?: boolean }) {
         accessibilityRole="button"
         accessibilityLabel={`Current area ${area}`}
         onPress={() =>
-          router.push(
-            !user
-              ? "/(auth)/sign-in"
-              : user.role === "seller" ||
-              user?.role === "provider" ||
-              user?.role === "contractor"
-              ? "/provider/profile"
-              : "/profile",
-          )
+          void (marketLocation.needsSettings
+            ? marketLocation.openSettings()
+            : marketLocation.refresh())
         }
         style={styles.location}
       >

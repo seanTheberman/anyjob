@@ -1,4 +1,5 @@
 import type { Session } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as LocalAuthentication from "expo-local-authentication";
 import { SplashScreen, useRouter, useSegments } from "expo-router";
@@ -77,6 +78,7 @@ function isPublicRoute(segments: string[]) {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -101,15 +103,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       await SplashScreen.hideAsync();
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
-      if (!next) setUser(null);
+      if (!next) {
+        setUser(null);
+        if (event === "SIGNED_OUT") queryClient.clear();
+      }
       else setTimeout(() => {
         void refreshUser().catch(() => setUser(null));
       }, 0);
     });
     return () => listener.subscription.unsubscribe();
-  }, [refreshUser]);
+  }, [queryClient, refreshUser]);
 
   useEffect(() => {
     if (Platform.OS === "web" || !session) return;
@@ -140,6 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     refreshUser,
     signIn: async (email, password) => {
+      queryClient.clear();
       setUser(null);
       const response = await fetchApiResponse("/api/auth/login", {
         method: "POST",
@@ -173,8 +179,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!nextUser) throw new Error("Your AnyJob profile could not be loaded.");
       setUser(nextUser);
     },
-    signOut: async () => { await supabase.auth.signOut(); router.replace("/(auth)/welcome"); },
-  }), [loading, refreshUser, router, session, user]);
+    signOut: async () => {
+      await supabase.auth.signOut();
+      queryClient.clear();
+      router.replace("/(auth)/welcome");
+    },
+  }), [loading, queryClient, refreshUser, router, session, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

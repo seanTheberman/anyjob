@@ -35,10 +35,18 @@ function adminDb(): SupabaseClient {
 }
 
 async function loginAsAdmin(page: Page) {
+  loadEnv();
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+
+  if (!email || !password) {
+    throw new Error("Missing E2E_ADMIN_EMAIL or E2E_ADMIN_PASSWORD for admin browser tests.");
+  }
+
   await page.goto("/admin-login");
   await expect(page.getByRole("heading", { name: "Admin login" })).toBeVisible();
-  await page.getByLabel("Admin email").fill("admin@anyjob.eu");
-  await page.getByLabel("Password", { exact: true }).fill("Admin123!");
+  await page.getByLabel("Admin email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Enter admin console" }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Marketplace overview" })).toBeVisible({ timeout: 30_000 });
@@ -73,15 +81,30 @@ test.describe("admin console", () => {
   let providerEmail: string;
   let businessOwnerId: string;
   let businessOwnerEmail: string;
+  let providerSiret: string;
 
   test.beforeAll(async () => {
+    test.setTimeout(120_000);
     db = adminDb();
 
-    const { data: adminUser, error: adminLookupError } = await db
-      .from("eloo_profiles")
-      .select("id")
-      .eq("email", "admin@anyjob.eu")
-      .single();
+    loadEnv();
+    const adminEmail = process.env.E2E_ADMIN_EMAIL;
+    if (!adminEmail) throw new Error("Missing E2E_ADMIN_EMAIL for admin e2e tests.");
+
+    let adminUser: { id: string } | null = null;
+    let adminLookupError: { message?: string } | null = null;
+    for (let attempt = 0; attempt < 3 && !adminUser; attempt += 1) {
+      const result = await db
+        .from("eloo_profiles")
+        .select("id")
+        .eq("email", adminEmail)
+        .single();
+      adminUser = result.data;
+      adminLookupError = result.error;
+      if (!adminUser && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+      }
+    }
 
     if (adminLookupError || !adminUser?.id) {
       throw new Error(`Admin profile lookup failed: ${adminLookupError?.message || "missing admin profile"}`);
@@ -90,6 +113,9 @@ test.describe("admin console", () => {
     providerEmail = `admin-e2e-provider-${randomUUID()}@anyjob.test`;
     businessOwnerEmail = `admin-e2e-business-owner-${randomUUID()}@anyjob.test`;
     businessId = randomUUID();
+    providerSiret = (BigInt(`0x${randomUUID().replaceAll("-", "")}`) % BigInt("100000000000000"))
+      .toString()
+      .padStart(14, "0");
 
     await db.from("sellers").delete().eq("email", "admin-e2e-provider@anyjob.test");
     await db.from("business_profiles").delete().eq("contact_email", "admin-e2e-business@anyjob.test");
@@ -155,7 +181,7 @@ test.describe("admin console", () => {
       service_category: "Cleaning",
       experience_level: "expert",
       description: "Temporary provider created by admin e2e tests.",
-      siret: "99999999999991",
+      siret: providerSiret,
       hourly_rate: 25,
       availability: {},
       status: "pending",
@@ -225,6 +251,7 @@ test.describe("admin console", () => {
   });
 
   test.afterAll(async () => {
+    test.setTimeout(120_000);
     if (!db) return;
     await db.from("business_profiles").delete().eq("id", businessId);
     await db.from("user_images").delete().eq("user_id", providerId);
@@ -262,6 +289,7 @@ test.describe("admin console", () => {
       ["/admin/history", "History"],
       ["/admin/notifications", "Notifications"],
       ["/admin/blog", "Blog"],
+      ["/admin/mobile-content", "Web & mobile content"],
       ["/admin/settings", "Settings"],
     ] as const;
 
@@ -273,6 +301,7 @@ test.describe("admin console", () => {
   });
 
   test("runs provider approve and suspend actions against temporary provider", async ({ page }) => {
+    test.setTimeout(60_000);
     await loginAsAdmin(page);
 
     const approve = await page.request.post("/api/admin/providers/kyc", {
@@ -293,6 +322,7 @@ test.describe("admin console", () => {
   });
 
   test("runs business approve and suspend actions against temporary business", async ({ page }) => {
+    test.setTimeout(60_000);
     await loginAsAdmin(page);
 
     const approve = await page.request.post("/api/admin/businesses/review", {

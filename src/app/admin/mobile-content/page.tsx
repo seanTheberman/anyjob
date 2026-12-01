@@ -24,8 +24,32 @@ async function getSavedEntries() {
   }));
 }
 
+async function getRevisionBatches() {
+  const supabase = createAdminSupabaseClient() as any;
+  const { data, error } = await supabase
+    .from("app_content_revisions")
+    .select("batch_id,status,created_at")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error || !data) return [];
+  const batches = new Map<string, { batchId: string; status: "draft" | "published" | "rolled_back"; createdAt: string; itemCount: number }>();
+  for (const row of data) {
+    const batchId = String(row.batch_id || "");
+    if (!batchId) continue;
+    const existing = batches.get(batchId);
+    if (existing) existing.itemCount += 1;
+    else batches.set(batchId, {
+      batchId,
+      status: row.status === "draft" || row.status === "rolled_back" ? row.status : "published",
+      createdAt: String(row.created_at || ""),
+      itemCount: 1,
+    });
+  }
+  return [...batches.values()].slice(0, 12);
+}
+
 export default async function AdminMobileContentPage() {
-  const savedEntries = await getSavedEntries();
+  const [savedEntries, revisionBatches] = await Promise.all([getSavedEntries(), getRevisionBatches()]);
   return (
     <AdminShell
       title="Web & mobile content"
@@ -37,7 +61,7 @@ export default async function AdminMobileContentPage() {
         </AdminButtonLink>
       }
     >
-      <AdminMobileContentPanel catalog={MOBILE_CONTENT_CATALOG} savedEntries={savedEntries} />
+      <AdminMobileContentPanel catalog={MOBILE_CONTENT_CATALOG} savedEntries={savedEntries} revisionBatches={revisionBatches} />
     </AdminShell>
   );
 }

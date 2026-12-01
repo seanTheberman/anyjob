@@ -69,6 +69,14 @@ export async function GET(request: NextRequest) {
     }
 
     if (process.env.ANYJOB_SELECT_STRIPE_ENABLED !== "true" || !getStripeSecretKey()) {
+      const dummyPaymentsAllowed =
+        process.env.NODE_ENV !== "production" && process.env.PAYMENTS_DUMMY_MODE === "true";
+
+      if (!dummyPaymentsAllowed) {
+        fallbackUrl.searchParams.set("status", "payment_unavailable");
+        return NextResponse.redirect(fallbackUrl);
+      }
+
       const supabase = createAdminSupabaseClient() as any;
       await acceptBidAndUnlockChat(supabase, { ...bid, inquiry });
       if (!selection.signedTokenFallback) {

@@ -8,7 +8,7 @@ import {
   Plus,
   Users,
 } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { ChipPicker, OptionCards } from "@/components/form-options";
 import {
@@ -34,6 +34,7 @@ import {
 } from "@/lib/shift-work";
 import { uploadDocumentFile } from "@/lib/uploads";
 import { useAuth } from "@/providers/auth-provider";
+import { useMarketLocation } from "@/providers/market-location-provider";
 import { useAppTheme } from "@/providers/theme-provider";
 
 const TOTAL_STEPS = 5;
@@ -73,6 +74,7 @@ type BusinessForm = {
 export default function BusinessScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
+  const marketLocation = useMarketLocation();
   const { colors } = useAppTheme();
   const profile = useQuery({
     queryKey: ["business-profile"],
@@ -97,7 +99,7 @@ export default function BusinessScreen() {
     address: "",
     city: "",
     postalCode: "",
-    country: "Ireland",
+    country: "",
     typicalWorkTypes: ["part_time_day_wage", "long_duration_shift"],
     typicalRolesNeeded: SHIFT_NICHES[0].roles.slice(0, 2),
     customRoleInput: "",
@@ -113,6 +115,15 @@ export default function BusinessScreen() {
       SHIFT_NICHES[0],
     [form.industry],
   );
+  useEffect(() => {
+    if (!marketLocation.location) return;
+    setForm((current) => ({
+      ...current,
+      city: marketLocation.location?.city || "",
+      postalCode: marketLocation.location?.postalCode || "",
+      country: marketLocation.location?.country || "",
+    }));
+  }, [marketLocation.location]);
   const toggleArray = (
     key: "typicalWorkTypes" | "typicalRolesNeeded",
     value: string,
@@ -177,6 +188,7 @@ export default function BusinessScreen() {
         method: "POST",
         ...jsonBody({
           ...form,
+          locationToken: marketLocation.token,
           documents: BUSINESS_DOCUMENTS.map(([key, label]) => ({
             type: key,
             label,
@@ -213,9 +225,11 @@ export default function BusinessScreen() {
         !form.contactEmail.trim() ||
         !form.contactPhone.trim() ||
         !form.address.trim() ||
-        !form.city.trim())
+        !form.city.trim() ||
+        !form.country.trim() ||
+        !marketLocation.token)
     )
-      return "Complete the required business, contact, and address fields.";
+      return "Complete the required business and contact fields, then verify your current location.";
     if (step === 4 && !form.documents.registration?.url)
       return "Upload the company registration or CRO document.";
     return null;
@@ -386,14 +400,25 @@ export default function BusinessScreen() {
               <Field
                 label="City"
                 value={form.city}
-                onChangeText={set("city")}
+                editable={false}
               />
               <Field
-                label="Eircode"
+                label="Postal code"
                 value={form.postalCode}
-                onChangeText={set("postalCode")}
+                editable={false}
               />
-              <Field label="Country" value="Ireland" editable={false} />
+              <Field label="Country" value={form.country} editable={false} />
+              <Button
+                title={marketLocation.loading ? "Verifying location" : "Refresh verified location"}
+                variant="secondary"
+                loading={marketLocation.loading}
+                onPress={() => void marketLocation.refresh()}
+              />
+              {marketLocation.error ? (
+                <Text style={[styles.fieldLabel, { color: colors.danger }]}>
+                  {marketLocation.error}
+                </Text>
+              ) : null}
             </Card>
           </View>
         ) : null}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1066457725498",
+    "project_id": "anyjob-mobile-6824039305",
+    "storage_bucket": "anyjob-mobile-6824039305.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1066457725498:android:6f16cfa810ac1a443b1303",
+        "android_client_info": {
+          "package_name": "ie.anyjob.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAMTYXNSyw71sEpsgpj_KzM9rtLJKMhCIc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -51,10 +51,8 @@ export async function PATCH(request: NextRequest) {
   >;
   const firstName = text(body.firstName);
   const lastName = text(body.lastName);
-  const email = text(body.email) || user.email || "";
+  const email = user.email || "";
   const phone = text(body.phone);
-  const city = text(body.city);
-  const postalCode = text(body.postalCode);
   const address = text(body.address);
   const profileImageUrl = text(body.profileImageUrl);
   if (!firstName || !lastName)
@@ -65,6 +63,22 @@ export async function PATCH(request: NextRequest) {
   const admin = createAdminSupabaseClient() as never as {
     from(table: string): any;
   };
+  const { data: verifiedProfile, error: verifiedProfileError } = await admin
+    .from("eloo_profiles")
+    .select("city,postal_code,country,country_code,region,location_verified_at")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (verifiedProfileError) {
+    return NextResponse.json({ error: verifiedProfileError.message }, { status: 500 });
+  }
+  if (!verifiedProfile?.country_code || !verifiedProfile?.location_verified_at) {
+    return NextResponse.json(
+      { error: "Refresh your verified location before saving your profile." },
+      { status: 409 },
+    );
+  }
+  const city = text(verifiedProfile.city);
+  const postalCode = text(verifiedProfile.postal_code);
   const now = new Date().toISOString();
   const results = await Promise.all([
     admin
@@ -76,6 +90,10 @@ export async function PATCH(request: NextRequest) {
         phone,
         city,
         postal_code: postalCode,
+        country: verifiedProfile.country,
+        country_code: verifiedProfile.country_code,
+        region: verifiedProfile.region,
+        location_verified_at: verifiedProfile.location_verified_at,
         avatar_url: profileImageUrl || null,
         updated_at: now,
       })

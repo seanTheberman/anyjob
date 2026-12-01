@@ -362,6 +362,30 @@ function ProviderActionCard({
   );
 }
 
+type PlatformNoticeData = {
+  id: string;
+  surface: "provider_workspace" | "buyer_dashboard" | "public_marketplace";
+  severity: "info" | "warning" | "critical";
+  title: string;
+  message: string;
+};
+
+function PlatformNotice({ notice }: { notice: PlatformNoticeData }) {
+  const { colors } = useAppTheme();
+  const critical = notice.severity === "critical";
+  const tint = critical ? colors.danger : notice.severity === "warning" ? colors.warning : colors.info;
+  const background = critical ? `${colors.danger}18` : notice.severity === "warning" ? colors.warningSoft : colors.infoSoft;
+  return (
+    <View style={[styles.platformNotice, { backgroundColor: background, borderColor: `${tint}55` }] }>
+      <ShieldAlert color={tint} size={20} />
+      <View style={styles.platformNoticeCopy}>
+        <Text style={[styles.platformNoticeTitle, { color: colors.ink }] }>{notice.title}</Text>
+        <Text style={[styles.platformNoticeBody, { color: colors.muted }] }>{notice.message}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function Dashboard() {
   const router = useRouter();
   const { user } = useAuth();
@@ -372,11 +396,15 @@ export function Dashboard() {
   const [searchFocused, setSearchFocused] = useState(false);
   const name = user?.displayName?.split(" ")[0] || "there";
   const configuredCategoryItems = useMemo(
-    () => categoryItems.map((item) => ({
-      ...item,
-      title: copy(`home.services.${item.key}.name`, item.title),
-      Icon: serviceIcons[content[`home.services.${item.key}.icon`]] || item.Icon,
-    })),
+    () => categoryItems
+      .map((item, index) => ({
+        ...item,
+        title: copy(`home.services.${item.key}.name`, item.title),
+        Icon: serviceIcons[content[`home.services.${item.key}.icon`]] || item.Icon,
+        order: Number(content[`home.services.${item.key}.order`]) || index + 1,
+      }))
+      .filter((item) => content[`home.services.${item.key}.enabled`]?.trim().toLowerCase() !== "false")
+      .sort((left, right) => left.order - right.order),
     [content, copy],
   );
   const searchableServices = useMemo(() => Array.from(
@@ -440,6 +468,13 @@ export function Dashboard() {
     enabled: Boolean(user) && !provider,
     staleTime: 60_000,
   });
+  const notices = useQuery({
+    queryKey: ["platform-notices"],
+    queryFn: () => api<{ notices: PlatformNoticeData[] }>("/api/mobile/notices"),
+    staleTime: 60_000,
+  });
+  const providerNotices = (notices.data?.notices || []).filter((notice) => notice.surface === "provider_workspace");
+  const buyerNotices = (notices.data?.notices || []).filter((notice) => notice.surface === "buyer_dashboard");
 
   if (provider) {
     const providerJobs = jobs.data?.jobs || [];
@@ -456,6 +491,7 @@ export function Dashboard() {
     return (
       <Screen>
         <AppHeader />
+        {providerNotices.map((notice) => <PlatformNotice key={notice.id} notice={notice} />)}
         <View style={styles.welcome}>
           <Text style={[styles.eyebrow, { color: colors.brand }]}>
             GOOD TO SEE YOU, {name.toUpperCase()}
@@ -764,6 +800,7 @@ export function Dashboard() {
   return (
     <Screen>
       <AppHeader />
+      {buyerNotices.map((notice) => <PlatformNotice key={notice.id} notice={notice} />)}
       <View
         style={[
           styles.hero,
@@ -1519,5 +1556,16 @@ const styles = StyleSheet.create({
   },
   growthTitle: { fontSize: 12.5, lineHeight: 16, fontWeight: "900" },
   growthBody: { fontSize: 10.5, lineHeight: 13 },
+  platformNotice: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  platformNoticeCopy: { flex: 1, gap: 3 },
+  platformNoticeTitle: { fontSize: 13, lineHeight: 17, fontWeight: "900" },
+  platformNoticeBody: { fontSize: 11.5, lineHeight: 17 },
   pressed: { opacity: 0.78, transform: [{ scale: 0.98 }] },
 });

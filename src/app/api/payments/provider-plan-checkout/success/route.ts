@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { recordCheckoutTransaction } from "@/lib/payments/transactions";
 import { getPlanById, getProviderPlanRules } from "@/lib/plans/provider-plan-server";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     const userId = session.metadata?.user_id;
     const planId = session.metadata?.plan_id;
+    const client = session.metadata?.client === "mobile" ? "mobile" : "web";
 
     if (
       session.metadata?.type !== "provider_plan_subscription" ||
@@ -44,11 +46,8 @@ export async function GET(request: NextRequest) {
     }
 
     const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user || user.id !== userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (client === "web" && (!user || user.id !== userId)) {
       fallbackUrl.searchParams.set("subscription", "auth_required");
       return NextResponse.redirect(fallbackUrl);
     }
@@ -74,7 +73,7 @@ export async function GET(request: NextRequest) {
       .from("provider_plan_subscriptions")
       .upsert(
         {
-          user_id: user.id,
+          user_id: userId,
           plan_id: plan.id,
           status: ["active", "trialing"].includes(stripeStatus) ? stripeStatus : "active",
           stripe_customer_id: typeof session.customer === "string" ? session.customer : session.customer?.id || null,
@@ -91,11 +90,20 @@ export async function GET(request: NextRequest) {
       throw subscriptionError;
     }
 
+    await recordCheckoutTransaction({
+      session,
+      kind: "provider_subscription",
+      sourceId: plan.id,
+      userId,
+      amount: Number(session.amount_total || 0) / 100,
+      description: `${plan.name} provider subscription`,
+    });
+
     await notifyJobEvent({
       action: "provider_plan_subscription_success",
       tenantSlug: "default",
-      userId: user.id,
-      email: user.email,
+      userId,
+      email: user?.email || session.customer_details?.email || null,
       sessionId: session.id,
       planId: plan.id,
       planName: plan.name,
@@ -104,6 +112,9 @@ export async function GET(request: NextRequest) {
       currentPeriodEnd,
     });
 
+    if (client === "mobile") {
+      return new NextResponse(null, { status: 302, headers: { Location: `anyjob://plans?subscription=success&plan=${encodeURIComponent(plan.id)}` } });
+    }
     fallbackUrl.searchParams.set("subscription", "success");
     fallbackUrl.searchParams.set("plan", plan.id);
     return NextResponse.redirect(fallbackUrl);

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
+import {
+  MARKETPLACE_RUNTIME_KEYS,
+  validateMarketplaceRuntimeSetting,
+} from "@/lib/settings/marketplace-runtime-config";
 
 export async function POST(request: Request) {
   try {
@@ -27,6 +31,17 @@ export async function POST(request: Request) {
 
     if (!rows.length) {
       return NextResponse.json({ error: "No settings provided" }, { status: 400 });
+    }
+    for (const row of rows) {
+      if (String(row.value).length > 100_000) {
+        return NextResponse.json({ error: `${row.key} is too large` }, { status: 400 });
+      }
+      if (MARKETPLACE_RUNTIME_KEYS.has(row.key)) {
+        const validationError = validateMarketplaceRuntimeSetting(row.key, row.value);
+        if (validationError) {
+          return NextResponse.json({ error: `${row.key} ${validationError}` }, { status: 400 });
+        }
+      }
     }
 
     const supabase = createAdminSupabaseClient() as never as {

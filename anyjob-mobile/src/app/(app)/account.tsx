@@ -1,9 +1,11 @@
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import {
   Award,
   Bell,
   Building2,
   CreditCard,
+  FileText,
   FileCheck2,
   LifeBuoy,
   LockKeyhole,
@@ -29,6 +31,7 @@ import {
 } from "@/components/ui";
 import { isProviderRole, useAuth } from "@/providers/auth-provider";
 import { useAppContent } from "@/lib/content";
+import { API_URL } from "@/lib/api";
 import { useAppTheme, type ThemePreference } from "@/providers/theme-provider";
 import { radius } from "@/theme/tokens";
 
@@ -278,6 +281,28 @@ export default function AccountScreen() {
           subtitle="Open and track support tickets"
           icon={<LifeBuoy color="#e45b52" size={19} />}
           onPress={() => router.push("/support")}
+        />
+      </ListGroup>
+
+      <SettingsHeading title="Legal" />
+      <ListGroup>
+        <RowLink
+          title="Privacy policy"
+          subtitle="How AnyJob handles account and marketplace data"
+          icon={<FileText color="#2f88df" size={19} />}
+          onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/privacy-policy`)}
+        />
+        <RowLink
+          title="Terms of use"
+          subtitle="Rules for using AnyJob services"
+          icon={<FileText color="#14966b" size={19} />}
+          onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/terms-of-use`)}
+        />
+        <RowLink
+          title="Refund policy"
+          subtitle="Booking tokens, cancellations and refunds"
+          icon={<FileText color="#e45b52" size={19} />}
+          onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/refund-policy`)}
         />
       </ListGroup>
 

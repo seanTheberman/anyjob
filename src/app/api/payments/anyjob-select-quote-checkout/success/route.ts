@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { acceptBidAndUnlockChat } from "@/lib/bids/accept-bid";
+import { recordCheckoutTransaction } from "@/lib/payments/transactions";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
@@ -63,6 +64,16 @@ export async function GET(request: NextRequest) {
         updated_at: paidAt,
       })
       .eq("id", inquiry.id);
+
+    await recordCheckoutTransaction({
+      session,
+      kind: "anyjob_select_booking_token",
+      sourceId: String(bid.id),
+      userId: inquiry.user_id || null,
+      counterpartyUserId: bid.provider_id || null,
+      description: `AnyJob Select booking token for request ${inquiry.id}`,
+      metadata: { inquiry_id: inquiry.id, selection_id: selection.id, recipient_email: selection.recipient_email },
+    });
 
     if (inquiry.admin_posted_by) {
       await supabase.from("eloo_notifications").insert({

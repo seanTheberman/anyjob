@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
 import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
 
 const actions = ["refresh", "approve", "request_info", "mark_live", "start", "complete", "reject", "cancel", "expire"] as const;
 type JobAction = (typeof actions)[number];
@@ -177,7 +178,13 @@ export async function POST(request: Request) {
       }
     }
 
-    if (["approve", "mark_live"].includes(action) && nextStatus && ["approved", "submitted"].includes(nextStatus)) {
+    const runtimeSettings = await getMarketplaceRuntimeSettings(supabase);
+    if (
+      runtimeSettings.providerJobAlertsEnabled
+      && ["approve", "mark_live"].includes(action)
+      && nextStatus
+      && ["approved", "submitted"].includes(nextStatus)
+    ) {
       await notifyJobEvent({
         action: "job_marked_live",
         source,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getBuyerPlanById, getProviderPlanRules } from "@/lib/plans/provider-plan-server";
+import { recordCheckoutTransaction } from "@/lib/payments/transactions";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     const userId = session.metadata?.user_id;
     const planId = session.metadata?.plan_id;
+    const client = session.metadata?.client === "mobile" ? "mobile" : "web";
 
     if (
       session.metadata?.type !== "buyer_plan_subscription" ||
@@ -47,7 +49,7 @@ export async function GET(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user || user.id !== userId) {
+    if (client === "web" && (!user || user.id !== userId)) {
       fallbackUrl.searchParams.set("subscription", "auth_required");
       return NextResponse.redirect(fallbackUrl);
     }
@@ -73,7 +75,7 @@ export async function GET(request: NextRequest) {
       .from("buyer_plan_subscriptions")
       .upsert(
         {
-          user_id: user.id,
+          user_id: userId,
           plan_id: plan.id,
           status: ["active", "trialing"].includes(stripeStatus) ? stripeStatus : "active",
           stripe_customer_id: typeof session.customer === "string" ? session.customer : session.customer?.id || null,
@@ -90,6 +92,18 @@ export async function GET(request: NextRequest) {
       throw subscriptionError;
     }
 
+    await recordCheckoutTransaction({
+      session,
+      kind: "buyer_subscription",
+      sourceId: plan.id,
+      userId,
+      amount: Number(session.amount_total || 0) / 100,
+      description: `${plan.name} buyer subscription`,
+    });
+
+    if (client === "mobile") {
+      return new NextResponse(null, { status: 302, headers: { Location: `anyjob://plans?subscription=success&plan=${encodeURIComponent(plan.id)}` } });
+    }
     fallbackUrl.searchParams.set("subscription", "success");
     fallbackUrl.searchParams.set("plan", plan.id);
     return NextResponse.redirect(fallbackUrl);
