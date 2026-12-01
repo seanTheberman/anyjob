@@ -88,14 +88,16 @@ Database content and supported runtime settings can change without a native rele
 - A signed Android `1.0.5` APK was built, signature-verified, installed on a physical Redmi Note 10 Pro, and cold-started without a fatal native or Firebase initialization error.
 - A live role smoke test passed customer verification/account access, provider wallet/bids, business shift posting and application review, country-scoped request creation, and cleanup across the dedicated review accounts. No real payment was executed.
 
-## Remaining release gap found during device verification
+## Production release verification
 
-- After repairing the dedicated business review account to `business-pro`, the latest local `/api/mobile/plans` returns `business-pro` correctly. The current live API still returns `buyer-free`, confirming that the live backend is not yet running this role-aware plan implementation.
+- Deployed commit `03ef326` to the existing `the-berman/anyjob` Vercel production project through the linked GitHub `main` branch.
+- The live `/api/mobile/plans` route now returns the correct role-specific plans for the dedicated review identities: buyer `buyer-premium`, provider `pro`, and business `business-pro`.
 - The review-plan maintenance script now stores business access in `business_plan_subscriptions`, removes the non-paid legacy buyer-plan row for that dedicated business test account, and validates all returned plan IDs against the active role-specific catalog.
 - Restored `demo@anyjob.com` to a dedicated buyer review identity by removing an unreferenced pending QA business attachment, recreating its buyer profile, preserving its requests, and recording the change in the admin audit log.
 - The local role smoke test now asserts plan families and passes buyer (`buyer-premium`), provider (`pro`), and business (`business-pro`) access plus request, shift, application, wallet, and cleanup flows.
 - Provider KYC admin updates start auth-user validation in parallel with document checks, reducing avoidable serial latency. Remote integration setup and cleanup now use realistic timeouts and retry the admin identity lookup.
-- The signed APK uses the live API, so this backend mismatch remains observable until the explicitly selected web/API hosting destination is updated. No hosting deployment was performed in this local-only pass.
+- The same role smoke test passes against `https://anyjob-mu.vercel.app`, including temporary shift/request creation and cleanup. No real payment was executed.
+- Live payment endpoints reject unauthenticated checkout attempts, and mobile content returns the deployed admin-managed catalog.
 - Live API transport showed one intermittent `fetch failed` before a complete retry passed. The mobile login/session retry and timeout handling are included locally, but production infrastructure latency still requires monitoring after deployment.
 
 ## Intentional control boundaries
@@ -107,5 +109,4 @@ Database content and supported runtime settings can change without a native rele
 ## Release-only work not performed
 
 - Verify configured Stripe Price IDs against the intended test/live Stripe account.
-- Deploy the web/API changes to the explicitly selected hosting destination.
 - Produce App Store/Play Store releases after the database and backend are released. A local signed Android APK was produced for device testing only.
