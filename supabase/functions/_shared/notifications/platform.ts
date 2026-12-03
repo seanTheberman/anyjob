@@ -7,6 +7,7 @@ import {
   fullAppUrl,
   profileForUser,
   sendNotificationEmail,
+  emailResultCounts,
 } from "./core.ts";
 
 type EventSpec = {
@@ -93,5 +94,5 @@ export async function notifyPlatformEvent(context: TenantContext, body: Record<s
     }));
   }
 
-  return { delivered: results.length, results };
+  return { ...emailResultCounts(results), results };
 }

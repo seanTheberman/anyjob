@@ -3,6 +3,11 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo } from "react";
 import { Send, ArrowLeft, Loader2, User, Paperclip, Share2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { ChatSafetyActions } from "@/components/safety/ChatSafetyControls";
+import { chatSendAttempt, chatSendPayload, type ChatSendAttempt } from "@/lib/chat/attachments";
+import { MessageAttachments } from "./MessageAttachments";
+import { MessageContent } from "@/components/chat/MessageContent";
+import { ReferralDialog } from "./ReferralDialog";
 
 interface Message {
   id: string;
@@ -30,20 +35,22 @@ interface ChatWindowProps {
   conversationId?: string;
   currentUserId: string;
   onBack?: () => void;
+  conversationSummary?: Conversation | null;
+  onBlocked?: () => void;
 }
 
-export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindowProps) {
+export function ChatWindow({ conversationId, currentUserId, onBack, conversationSummary, onBlocked }: ChatWindowProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [showReferral, setShowReferral] = useState(false);
-  const [referralEmail, setReferralEmail] = useState("");
-  const [referralMessage, setReferralMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const messagesScrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const sendAttempt = useRef<ChatSendAttempt | null>(null);
   const supabase = useMemo(() => createClient(), []);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
@@ -61,6 +68,8 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
 
     const fetchMessages = async () => {
       setLoading(true);
+      setMessages([]);
+      setError("");
       try {
         const res = await fetch(`/api/chat?action=messages&conversation_id=${conversationId}`);
         if (res.ok) {
@@ -68,9 +77,13 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
           setMessages(data.messages || []);
           setConversation(data.conversation);
           requestAnimationFrame(() => scrollToBottom("auto"));
+        } else {
+          const payload = await res.json().catch(() => ({}));
+          setError(payload.error || "Could not load this conversation.");
         }
       } catch (error) {
         console.error("Error fetching messages:", error);
+        setError("Could not load messages. Please try again.");
       } finally {
         setLoading(false);
       }
@@ -114,42 +127,51 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
     requestAnimationFrame(() => scrollToBottom("auto"));
   }, [conversationId, loading, messages.length, scrollToBottom]);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessage.trim() || !conversationId || sending) return;
+  const handleSend = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if ((!newMessage.trim() && !selectedFile) || !conversationId || sending) return;
 
     setSending(true);
-    const content = newMessage.trim();
-    setNewMessage("");
+    const content = newMessage.trim() || (selectedFile ? `Attachment: ${selectedFile.name}` : "");
 
     try {
+      sendAttempt.current = chatSendAttempt(sendAttempt.current, conversationId, content, selectedFile);
+      const payload = await chatSendPayload(sendAttempt.current);
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversation_id: conversationId, content }),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25000),
       });
 
       if (!res.ok) {
-        setNewMessage(content);
+        const payload = await res.json().catch(() => ({}));
+        setError(payload.error || "Message was not sent. Please try again.");
       } else {
+        setNewMessage("");
+        setSelectedFile(null);
+        sendAttempt.current = null;
+        setError("");
         const data = await res.json().catch(() => null);
         if (data?.message) {
           setMessages((prev) => (prev.some((msg) => msg.id === data.message.id) ? prev : [...prev, data.message]));
         }
         requestAnimationFrame(() => scrollToBottom("auto"));
       }
-    } catch {
-      setNewMessage(content);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Message was not sent. Check your connection and retry.");
     } finally {
       setSending(false);
     }
   };
 
-  const otherUser = conversation
-    ? conversation.client_id === currentUserId
-      ? conversation.provider
-      : conversation.client
+  const activeConversation = conversation?.id === conversationId ? conversation : conversationSummary;
+  const otherUser = activeConversation
+    ? activeConversation.client_id === currentUserId
+      ? activeConversation.provider || conversationSummary?.provider
+      : activeConversation.client || conversationSummary?.client
     : null;
+  const otherUserId = activeConversation?.client_id === currentUserId ? activeConversation.provider_id : activeConversation?.client_id;
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -158,8 +180,7 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
 
   const handleSendAttachment = async () => {
     if (!selectedFile || !conversationId || sending) return;
-    setSelectedFile(null);
-    // TODO: upload file and send attachment
+    await handleSend();
   };
 
   if (!conversationId) {
@@ -174,7 +195,7 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-white dark:bg-gray-900">
       {/* Header */}
       <div className="shrink-0 border-b border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-900">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
         {onBack && (
           <button onClick={onBack} className="text-gray-500 hover:text-gray-700 lg:hidden">
             <ArrowLeft className="w-5 h-5" />
@@ -195,11 +216,12 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
             <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-white">
               {[otherUser?.first_name, otherUser?.last_name].filter(Boolean).join(" ") || "Conversation"}
             </h3>
-            <p className="text-xs text-green-500">Online</p>
           </div>
         </a>
+        {otherUserId && <ChatSafetyActions key={conversationId} targetUserId={otherUserId} conversationId={conversationId} onBlocked={() => { setMessages([]); onBlocked?.(); }} />}
         </div>
       </div>
+      {error && <p role="alert" className="px-5 py-2 text-sm text-red-700">{error}</p>}
 
       {/* Messages */}
       <div ref={messagesScrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
@@ -224,7 +246,8 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
                         : "rounded-bl-md bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-white"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
+                    <MessageContent content={msg.content} />
+                    <MessageAttachments messageId={msg.id} attachments={msg.attachments} />
                     <p className={`mt-1 text-[10px] ${isMine ? "text-red-100" : "text-gray-400"}`}>
                       {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </p>
@@ -242,6 +265,7 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
         <div className="flex items-center gap-3">
           <input
             value={newMessage}
+            disabled={sending}
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="Type your message..."
             className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
@@ -258,7 +282,7 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
 
         <div className="flex items-center gap-4 text-gray-600 dark:text-gray-300">
           <label className="flex items-center gap-1 cursor-pointer hover:text-gray-800 dark:hover:text-white">
-            <input type="file" className="hidden" accept="image/*,.pdf,.doc,.docx" onChange={handleFileSelect} />
+            <input type="file" className="hidden" disabled={sending} accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFileSelect} />
             <Paperclip className="w-5 h-5" />
             <span className="text-sm">Attach</span>
           </label>
@@ -269,6 +293,7 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
               <button
                 type="button"
                 onClick={() => setSelectedFile(null)}
+                disabled={sending}
                 className="text-gray-500 hover:text-gray-700 dark:hover:text-white"
                 title="Remove"
               >
@@ -277,6 +302,7 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
               <button
                 type="button"
                 onClick={handleSendAttachment}
+                disabled={sending}
                 className="text-red-600 hover:text-red-700 text-sm"
                 title="Send attachment"
               >
@@ -297,56 +323,13 @@ export function ChatWindow({ conversationId, currentUserId, onBack }: ChatWindow
         </div>
       </form>
 
-      {showReferral && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-gray-900 rounded-lg p-6 w-full max-w-md shadow-lg">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Refer to another freelancer</h3>
-              <button onClick={() => setShowReferral(false)} className="text-gray-500 hover:text-gray-700 dark:hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Freelancer Email</label>
-                <input
-                  type="email"
-                  value={referralEmail}
-                  onChange={(e) => setReferralEmail(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
-                  placeholder="freelancer@example.com"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Message (optional)</label>
-                <textarea
-                  value={referralMessage}
-                  onChange={(e) => setReferralMessage(e.target.value)}
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
-                  placeholder="I think you'd be perfect for this job..."
-                />
-              </div>
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowReferral(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowReferral(false)}
-                  className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
-                >
-                  Send Referral
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {showReferral && conversationId && <ReferralDialog key={conversationId} conversationId={conversationId}
+        excludedIds={[currentUserId, conversationSummary?.provider_id || "", conversationSummary?.client_id || ""]}
+        onClose={() => setShowReferral(false)} onSent={message => {
+          setMessages(current => current.some(row => row.id === message.id) ? current : [...current, message]);
+          requestAnimationFrame(() => scrollToBottom("auto"));
+        }} />}
+
     </div>
   );
 }

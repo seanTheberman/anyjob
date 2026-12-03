@@ -6,12 +6,12 @@ import { countryCodeFromName, viewerCountryCode } from "@/lib/location/market-lo
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { getSellerServiceAreas, serviceAreaMatches, serviceAreasForDisplay, viewerServiceLocation } from "@/lib/location/service-areas";
-import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
+import { blockedParticipantIds, usersHaveBlockedEachOther } from "@/lib/safety/blocks";
 import { recordListingImpressions } from "@/lib/analytics/listing-impressions";
 
 const getCachedProviderProfile = unstable_cache(
   (providerId: string) => getProviderProfileById(providerId),
-  ["public-provider-profile"],
+  ["public-provider-profile-v2-no-contact"],
   { revalidate: 60 },
 );
 
@@ -61,6 +61,9 @@ export async function GET(
         .eq("is_active", true)
         .order("created_at", { ascending: false });
       const provider = await getCachedProviderProfile(profileId);
+      const blockedIds = viewer
+        ? await blockedParticipantIds(viewer.id, provider.relatedProviders.map((related) => related.id))
+        : new Set<string>();
       const serviceAreaMap = await getSellerServiceAreas([profileId]);
       const serviceAreas = serviceAreaMap.get(profileId) || [];
       const visibleProvider = {
@@ -68,7 +71,7 @@ export async function GET(
         serviceAreas: serviceAreasForDisplay(serviceAreas),
         worksInViewerArea: serviceAreaMatches(serviceAreas, viewerLocation),
         relatedProviders: provider.relatedProviders.filter(
-          (related) => countryCodeFromName(related.country) === marketCountry,
+          (related) => countryCodeFromName(related.country) === marketCountry && !blockedIds.has(related.id),
         ),
       };
       try {
@@ -83,14 +86,14 @@ export async function GET(
 
     if (preferProvider) {
       const providerResponse = await loadProvider();
-      if (providerResponse) return providerResponse;
+      return providerResponse || NextResponse.json({ error: "Profile not available" }, { status: 404 });
     }
 
     // Try to get from buyers table first
     const { data: buyer } = await supabase
       .from("buyers")
       .select(
-        "id,first_name,last_name,profile_image_url,city,rating,review_count,kyc_status",
+        "id,first_name,last_name,profile_image_url,city,rating,review_count,kyc_status,created_at",
       )
       .eq("id", profileId)
       .single();
@@ -103,11 +106,16 @@ export async function GET(
     const providerResponse = await loadProvider();
     if (providerResponse) return providerResponse;
 
+    // A hidden seller must not reappear through the generic profile fallback.
+    const { data: hiddenSeller, error: sellerError } = await supabase.from("sellers").select("id").eq("id", profileId).maybeSingle();
+    if (sellerError) throw sellerError;
+    if (hiddenSeller) return NextResponse.json({ error: "Profile not available" }, { status: 404 });
+
     // Try eloo_profiles
     const { data: profile } = await supabase
       .from("eloo_profiles")
       .select(
-        "id,first_name,last_name,avatar_url,bio,city,is_verified,rating,review_count",
+        "id,first_name,last_name,avatar_url,bio,city,is_verified,rating,review_count,created_at",
       )
       .eq("id", profileId)
       .single();

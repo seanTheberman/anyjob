@@ -35,6 +35,7 @@ export default async function EmailPreferencesPage({
         <form action={updatePublicEmailPreferences} className="mt-8 space-y-4">
           <input type="hidden" name="token" value={token} />
           {saved ? <p className="rounded-lg bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">Your email preferences were saved.</p> : null}
+          {params.error === "save" ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-800">Your preferences could not be saved. Please retry.</p> : null}
           <p className="text-sm leading-6 text-gray-600">
             Essential security, verification, payment, legal, and active-job emails cannot be disabled here.
           </p>

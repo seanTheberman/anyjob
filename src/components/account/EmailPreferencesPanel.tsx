@@ -20,33 +20,43 @@ export function EmailPreferencesPanel() {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    void fetch("/api/notifications/preferences", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((payload) => setPreferences(payload.preferences || null))
-      .catch(() => setMessage("Email preferences could not be loaded."));
-  }, []);
+  async function load() {
+    setLoading(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/notifications/preferences", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      const payload = await response.json();
+      if (!response.ok || !payload.preferences) throw new Error("Preferences unavailable");
+      setPreferences(payload.preferences);
+    } catch {
+      setMessage("Email preferences could not be loaded. Please retry.");
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => { void load(); }, []);
 
   const update = async (key: keyof Preferences, value: boolean) => {
-    if (!preferences) return;
+    if (!preferences || saving) return;
     const next = { ...preferences, [key]: value };
     setPreferences(next);
     setSaving(true);
     setMessage("");
-    const payload = {
-      messageEmails: next.message_emails,
-      activityDigestEmails: next.activity_digest_emails,
-      marketingEmails: next.marketing_emails,
-      pushNotifications: next.push_notifications,
-    };
+    const fieldNames = { message_emails: "messageEmails", activity_digest_emails: "activityDigestEmails", marketing_emails: "marketingEmails", push_notifications: "pushNotifications" };
+    const payload = { [fieldNames[key]]: value };
     try {
       const response = await fetch("/api/notifications/preferences", {
         method: "PATCH",
+        signal: AbortSignal.timeout(20_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       if (!response.ok) throw new Error("Save failed");
+      const result = await response.json();
+      if (!result.preferences) throw new Error("Save result unavailable");
+      setPreferences(result.preferences);
       setMessage("Preferences saved.");
     } catch {
       setPreferences(preferences);
@@ -56,7 +66,11 @@ export function EmailPreferencesPanel() {
     }
   };
 
-  if (!preferences) return <p className="text-sm text-gray-500">Loading email preferences...</p>;
+  if (loading) return <p className="text-sm text-gray-500">Loading email preferences...</p>;
+  if (!preferences) return <div role="alert" className="text-sm text-red-700">
+    <p>{message}</p>
+    <button type="button" onClick={() => void load()} className="mt-2 font-semibold underline">Retry</button>
+  </div>;
 
   return (
     <div className="space-y-3">

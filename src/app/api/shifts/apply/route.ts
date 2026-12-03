@@ -1,8 +1,10 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 import { getProviderApplicationEntitlement } from "@/lib/plans/provider-plan-server";
+import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
+import { viewerCountryCode } from "@/lib/location/market-location";
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: postError.message }, { status: 500 });
     }
 
-    const business = post?.business as { status?: string } | null | undefined;
+    const business = (Array.isArray(post?.business) ? post.business[0] : post?.business) as { status?: string } | null | undefined;
     const workerNiches = Array.isArray(workerProfile.niches) ? workerProfile.niches.map(String) : [];
 
     if (!post || !["approved", "submitted"].includes(String(post.status || "").toLowerCase()) || business?.status !== "approved" || post.work_type === "freelance_service") {
@@ -66,21 +68,34 @@ export async function POST(request: NextRequest) {
     if (post.owner_user_id === user.id) {
       return NextResponse.json({ error: "Business owners cannot apply to their own shift" }, { status: 403 });
     }
+    if (post.ends_at && (!Number.isFinite(new Date(post.ends_at).getTime()) || new Date(post.ends_at).getTime() <= Date.now())) {
+      return NextResponse.json({ error: "This shift has ended" }, { status: 409 });
+    }
+    if (await usersHaveBlockedEachOther(user.id, post.owner_user_id)) {
+      return NextResponse.json({ error: "This account is blocked." }, { status: 403 });
+    }
 
     if (!workerNiches.includes(String(post.niche))) {
       return NextResponse.json({ error: "This shift does not match your enabled worker niches" }, { status: 403 });
     }
 
-    if (workerProfile.country_code !== post.country_code) {
+    const marketCountry = await viewerCountryCode(request, user.id);
+    if (!marketCountry || workerProfile.country_code !== post.country_code || post.country_code !== marketCountry) {
       return NextResponse.json({ error: "This shift is outside your marketplace country" }, { status: 403 });
     }
 
-    const { data: existingApplication } = await admin
+    const { data: existingApplication, error: existingError } = await admin
       .from("shift_applications")
-      .select("id")
+      .select("*")
       .eq("business_work_post_id", post.id)
       .eq("provider_user_id", user.id)
       .maybeSingle();
+
+    if (existingError) return NextResponse.json({ error: "Could not verify existing applications. Please retry." }, { status: 503 });
+    if (existingApplication) {
+      if (existingApplication.status === "applied") return NextResponse.json({ application: existingApplication });
+      return NextResponse.json({ error: "This application has already been decided and cannot be replaced." }, { status: 409 });
+    }
 
     if (!existingApplication) {
       const entitlement = await getProviderApplicationEntitlement(admin, user.id);
@@ -100,7 +115,7 @@ export async function POST(request: NextRequest) {
 
     const { data: application, error: applyError } = await admin
       .from("shift_applications")
-      .upsert(
+      .insert(
         {
           business_work_post_id: post.id,
           business_id: post.business_id,
@@ -111,17 +126,17 @@ export async function POST(request: NextRequest) {
           proposed_day_rate: numberOrNull(body.proposedDayRate) ?? numberOrNull(post.business_preferred_day_rate),
           message: text(body.message) || null,
           applied_at: new Date().toISOString(),
-        },
-        { onConflict: "business_work_post_id,provider_user_id" }
+        }
       )
       .select("*")
       .single();
 
     if (applyError) {
+      if (applyError.code === "23505") return NextResponse.json({ error: "You have already applied to this shift. Refresh to see its status." }, { status: 409 });
       return NextResponse.json({ error: applyError.message }, { status: 500 });
     }
 
-    void notifyJobEvent({
+    scheduleJobEvent({
       action: "shift_application_received",
       tenantSlug: "default",
       applicationId: application.id,
@@ -129,8 +144,6 @@ export async function POST(request: NextRequest) {
       ownerUserId: post.owner_user_id,
       providerUserId: user.id,
       message: text(body.message) || `${post.role_title || "Shift"} application received.`,
-    }).then((result) => {
-      if (!result.ok) console.error("Shift application email failed:", result);
     });
 
     return NextResponse.json({ application }, { status: 201 });

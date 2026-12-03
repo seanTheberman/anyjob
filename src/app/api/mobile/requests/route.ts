@@ -8,7 +8,8 @@ import {
   reviewMarketLocationForUser,
   verifyMarketLocationToken,
 } from "@/lib/location/market-location";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
+import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
 import { createPrivateRequestConversation } from "@/lib/private-requests";
 
 const BUDGETS: Record<string, { min: number; max: number }> = {
@@ -148,6 +149,9 @@ export async function POST(request: NextRequest) {
     if (targetProvider.id === user.id) {
       return NextResponse.json({ error: "You cannot send a private request to yourself." }, { status: 403 });
     }
+    if (await usersHaveBlockedEachOther(user.id, targetProvider.id)) {
+      return NextResponse.json({ error: "The selected provider is not available." }, { status: 403 });
+    }
     if (targetProvider.country_code !== location.countryCode) {
       return NextResponse.json({ error: "The selected provider is outside your marketplace country." }, { status: 403 });
     }
@@ -249,7 +253,7 @@ export async function POST(request: NextRequest) {
       throw conversationError;
     }
 
-    const notificationResult = await notifyJobEvent({
+    scheduleJobEvent({
       action: "direct_request_received",
       jobId: data.id,
       inquiryId: data.id,
@@ -258,9 +262,6 @@ export async function POST(request: NextRequest) {
       providerEmail: targetProvider.email,
       providerName: [targetProvider.first_name, targetProvider.last_name].filter(Boolean).join(" "),
     });
-    if (!notificationResult.ok) {
-      console.error("Private request email failed:", notificationResult);
-    }
   }
   return NextResponse.json({ inquiry: data, conversation }, { status: 201 });
   } catch (error) {

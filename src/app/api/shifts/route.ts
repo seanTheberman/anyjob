@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { viewerCountryCode } from "@/lib/location/market-location";
+import { blockedParticipantIds } from "@/lib/safety/blocks";
 
 export async function GET(request: NextRequest) {
   try {
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
     const { data: openJobs, error: jobsError } = await adminDb
       .from("business_work_posts")
       .select("*, business:business_profiles(id,business_name,status,industry,city)")
-      .eq("status", "submitted")
+      .in("status", ["submitted", "approved"])
       .eq("country_code", marketCountry)
       .in("niche", requestedNiches)
       .order("created_at", { ascending: false });
@@ -59,9 +60,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: jobsError.message }, { status: 500 });
     }
 
+    const blockedOwners = await blockedParticipantIds(user.id, (openJobs || []).map((job: Record<string, unknown>) => String(job.owner_user_id || "")).filter(Boolean));
     const visibleJobs = (openJobs || []).filter((job: Record<string, unknown>) => {
       const business = job.business as { status?: string } | null;
-      return business?.status === "approved" && job.work_type !== "freelance_service";
+      const endsAt = job.ends_at ? new Date(String(job.ends_at)).getTime() : null;
+      return business?.status === "approved" && job.work_type !== "freelance_service"
+        && job.owner_user_id !== user.id && !blockedOwners.has(String(job.owner_user_id))
+        && (endsAt === null || (Number.isFinite(endsAt) && endsAt > Date.now()));
     });
 
     const { data: applications, error: applicationsError } = await adminDb

@@ -50,6 +50,7 @@ export default function NewBusinessPostPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
   const [formData, setFormData] = useState<BusinessPostForm>({
     workType: "part_time_day_wage",
     niche: SHIFT_NICHES[0].value,
@@ -122,6 +123,7 @@ export default function NewBusinessPostPage() {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
+    setUpgradeRequired(false);
 
     const submittedForm = new FormData(event.currentTarget);
     const formText = (field: keyof BusinessPostForm) => {
@@ -159,6 +161,7 @@ export default function NewBusinessPostPage() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         setError(payload.error || "Unable to create business post");
+        setUpgradeRequired(payload.upgradeRequired === true);
         return;
       }
       router.push("/dashboard/business");
@@ -323,6 +326,7 @@ export default function NewBusinessPostPage() {
           </div>
 
           {error ? <div className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
+          {upgradeRequired ? <Link href="/pricing" className="mt-3 inline-flex text-sm font-semibold text-red-700 underline">View business plans</Link> : null}
 
           <div className="mt-6 flex justify-end">
             <button disabled={submitting} className="inline-flex items-center rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">

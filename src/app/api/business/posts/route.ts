@@ -4,7 +4,8 @@ import { permitsOwnerDocumentWaiver } from "@/lib/auth/business-approval-policy"
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SHIFT_NICHES, WORK_TYPES } from "@/lib/shift-work";
 import { NextRequest, NextResponse } from "next/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
+import { getBusinessPostEntitlement } from "@/lib/plans/provider-plan-server";
 
 const VALID_WORK_TYPES = new Set(WORK_TYPES.map((type) => type.value));
 const VALID_NICHES = new Set(SHIFT_NICHES.map((niche) => niche.value));
@@ -157,6 +158,15 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createAdminSupabaseClient();
+    let entitlement;
+    try {
+      entitlement = await getBusinessPostEntitlement(admin, user.id);
+    } catch {
+      return NextResponse.json({ error: "Posting access could not be verified. Please try again shortly." }, { status: 503 });
+    }
+    if (!entitlement.allowed) {
+      return NextResponse.json({ error: entitlement.message, upgradeRequired: true, pricingUrl: "/pricing", plan: entitlement.plan, usage: entitlement.usage }, { status: 402 });
+    }
     const adminDb = admin as never as {
       from: (table: string) => {
         insert: (values: Record<string, unknown>) => {
@@ -200,10 +210,13 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (insertError) {
+      if (insertError.message === "BUSINESS_POST_LIMIT_REACHED") {
+        return NextResponse.json({ error: "Your business posting limit has been reached. Upgrade your plan to post more work.", upgradeRequired: true, pricingUrl: "/pricing" }, { status: 402 });
+      }
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
-    void notifyJobEvent({
+    scheduleJobEvent({
       action: "business_post_submitted",
       userId: user.id,
       postId: post?.id,
@@ -212,8 +225,6 @@ export async function POST(request: NextRequest) {
       message: `${roleTitle} was submitted for review.`,
       actionPath: "/dashboard/business",
       sourceTable: "business_work_posts",
-    }).then((result) => {
-      if (!result.ok) console.error("Business post submission email failed:", result);
     });
 
     return NextResponse.json({ post }, { status: 201 });

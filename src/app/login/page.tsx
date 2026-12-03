@@ -90,6 +90,7 @@ export default function LoginPage() {
 
     async function handleLogin(e: React.FormEvent) {
         e.preventDefault();
+        if (loading) return;
         setLoading(true);
         setError(null);
 
@@ -98,11 +99,14 @@ export default function LoginPage() {
             user?: LoginHeaderAccount;
         } = {};
 
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 25000);
         try {
             const response = await fetch("/api/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+                signal: controller.signal,
             });
 
             payload = await response.json().catch(() => ({}));
@@ -113,9 +117,13 @@ export default function LoginPage() {
                 return;
             }
         } catch {
-            setError("Login service is unavailable. Please check your connection and try again.");
+            setError(controller.signal.aborted
+                ? "Sign-in is taking longer than expected. Please try again shortly."
+                : "Login service is unavailable. Please check your connection and try again.");
             setLoading(false);
             return;
+        } finally {
+            window.clearTimeout(timeout);
         }
 
         cacheHeaderAccount(payload.user);

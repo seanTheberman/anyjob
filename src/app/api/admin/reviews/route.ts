@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
@@ -82,11 +82,12 @@ export async function DELETE(request: Request) {
     if (!adminUser) return adminForbidden();
 
     const url = new URL(request.url);
-    const body = await request.json().catch(() => ({}));
+    const parsed = await request.json().catch(() => ({}));
+    const body = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     const reviewId = String(body.reviewId || url.searchParams.get("reviewId") || "");
     const reason = String(body.reason || "Deleted by admin").trim() || "Deleted by admin";
 
-    if (!reviewId) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reviewId) || reason.length > 2000) {
       return NextResponse.json({ error: "Review id is required" }, { status: 400 });
     }
 
@@ -121,15 +122,14 @@ export async function DELETE(request: Request) {
       metadata: { reason, review },
     });
 
-    void syncReviewRatings({ userId: String(review.reviewee_id || "") }).then((result) => {
-      if (!result.ok && !result.skipped) console.error("Review rating sync failed:", result.error);
-    });
-    void notifyJobEvent({
-      action: "review_removed",
-      userId: review.reviewer_id,
-      eventId: reviewId,
-      reason,
-      sourceTable: "eloo_reviews",
+    after(async () => {
+      const results = await Promise.allSettled([
+        syncReviewRatings({ userId: String(review.reviewee_id || "") }),
+        notifyJobEvent({ action: "review_removed", userId: review.reviewer_id, eventId: reviewId, reason, sourceTable: "eloo_reviews" }),
+      ]);
+      for (const result of results) {
+        if (result.status === "rejected" || !result.value.ok) console.error("Review removal follow-up failed:", result);
+      }
     });
 
     return NextResponse.json({ ok: true, reviewId });

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getProviderStatsMap, type ProviderStats } from "@/lib/provider-stats";
+import { countryCodeFromName } from "@/lib/location/market-location";
 
 export type ProviderCardData = {
   id: string;
@@ -49,6 +50,7 @@ export type ProviderServiceAreaData = {
 
 export type ProviderProfileData = {
   id: string;
+  countryCode: string | null;
   name: string;
   category: string;
   categorySlug: string;
@@ -64,8 +66,6 @@ export type ProviderProfileData = {
   level: ProviderMarketplaceData["level"];
   badges: string[];
   rate: number;
-  email: string;
-  phone: string;
   location: string;
   experience: string;
   biography: string;
@@ -117,6 +117,7 @@ type SellerRow = {
   profile_image_url: string | null;
   city: string | null;
   country: string | null;
+  country_code?: string | null;
   service_category: string | null;
   experience_level: string | null;
   description: string | null;
@@ -582,6 +583,7 @@ function mapSellerToProfile(
 
   return {
     id: provider.id,
+    countryCode: provider.country_code || countryCodeFromName(provider.country),
     name: providerName(provider),
     category,
     categorySlug,
@@ -594,8 +596,6 @@ function mapSellerToProfile(
     level: providerLevelFromBadges(badges),
     badges: displayBadges,
     rate,
-    email: provider.email || "",
-    phone: provider.phone || "",
     location,
     experience: publicExperienceLabel(provider),
     biography: provider.description || "",
@@ -639,7 +639,7 @@ async function getApprovedSellers() {
   const supabase = createAdminSupabaseClient() as unknown as SellersSupabaseClient;
   const { data, error } = await supabase
     .from("sellers")
-    .select("id,email,first_name,last_name,phone,profile_image_url,city,country,service_category,experience_level,description,hourly_rate,status,rating,total_jobs,availability,created_at")
+    .select("id,email,first_name,last_name,phone,profile_image_url,city,country,country_code,service_category,experience_level,description,hourly_rate,status,rating,total_jobs,availability,created_at")
     .eq("status", "approved")
     .order("created_at", { ascending: false });
 
@@ -766,10 +766,9 @@ async function getProviderRatingMap(providerIds: string[]) {
   const supabase = createAdminSupabaseClient() as never as { from(table: string): any };
   const { data, error } = await supabase
     .from("eloo_reviews")
-    .select("reviewee_id,rating,is_public,booking_id")
+    .select("reviewee_id,rating,is_public")
     .in("reviewee_id", providerIds)
-    .eq("is_public", true)
-    .not("booking_id", "is", null) as { data: Array<{ reviewee_id: string | null; rating: number | null }> | null; error: { message: string } | null };
+    .eq("is_public", true) as { data: Array<{ reviewee_id: string | null; rating: number | null }> | null; error: { message: string } | null };
 
   if (error) {
     console.error("Failed to load provider ratings:", error.message);
@@ -862,7 +861,7 @@ export async function getProviderProfileById(id: string) {
   const supabase = createAdminSupabaseClient() as unknown as SellersSupabaseClient & UserImagesSupabaseClient & ReviewsSupabaseClient;
   const { data, error } = await supabase
     .from("sellers")
-    .select("id,email,first_name,last_name,phone,profile_image_url,city,country,service_category,experience_level,description,hourly_rate,status,rating,total_jobs,availability,created_at")
+    .select("id,email,first_name,last_name,phone,profile_image_url,city,country,country_code,service_category,experience_level,description,hourly_rate,status,rating,total_jobs,availability,created_at")
     .eq("id", id)
     .eq("status", "approved")
     .maybeSingle();
@@ -885,7 +884,6 @@ export async function getProviderProfileById(id: string) {
       .select("id,rating,comment,created_at,reviewer_id,reviewer:eloo_profiles!eloo_reviews_reviewer_id_fkey(first_name,last_name)")
       .eq("reviewee_id", id)
       .eq("is_public", true)
-      .not("booking_id", "is", null)
       .order("created_at", { ascending: false })
       .limit(8),
     (supabase as any)
@@ -915,7 +913,11 @@ export async function getProviderProfileById(id: string) {
   const media = mediaFromRows((portfolioResult.data || []) as UserImageRow[], providerRow.profile_image_url);
   const ratings = calculateRatingStats(reviewResult.data || []);
   const badges = badgeMap.get(id) || [];
-  const possibleRelatedProviders = approvedProviders.filter((seller) => seller.id !== id);
+  const marketCountry = providerRow.country_code || countryCodeFromName(providerRow.country);
+  const possibleRelatedProviders = approvedProviders.filter((seller) =>
+    seller.id !== id && marketCountry &&
+    (seller.country_code || countryCodeFromName(seller.country)) === marketCountry,
+  );
   const sameCategoryProviders = possibleRelatedProviders.filter((seller) => providerMatchesCategory(seller, categorySlugFor(providerRow.service_category)));
   const relatedSellerRows = (sameCategoryProviders.length ? sameCategoryProviders : possibleRelatedProviders).slice(0, 4);
   const relatedIds = relatedSellerRows.map((seller) => seller.id);

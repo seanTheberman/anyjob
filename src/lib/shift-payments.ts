@@ -17,10 +17,10 @@ function numeric(value: unknown) {
 }
 
 export function calculateShiftHours(post: ShiftPostForAmount) {
-  if (!post.starts_at || !post.ends_at) return 1;
+  if (!post.starts_at || !post.ends_at) return null;
   const start = new Date(post.starts_at).getTime();
   const end = new Date(post.ends_at).getTime();
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 1;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
   return Math.max(1, Math.round(((end - start) / 3_600_000) * 10) / 10);
 }
 
@@ -28,6 +28,8 @@ export function calculateShiftAgreedAmount(post: ShiftPostForAmount, application
   const dayRate = numeric(application.proposed_day_rate) ?? numeric(post.business_preferred_day_rate);
   if (dayRate) return dayRate;
 
-  const hourlyRate = numeric(application.proposed_hourly_rate) ?? numeric(post.business_preferred_hourly_rate) ?? 1;
-  return Math.round(hourlyRate * calculateShiftHours(post) * 100) / 100;
+  const hourlyRate = numeric(application.proposed_hourly_rate) ?? numeric(post.business_preferred_hourly_rate);
+  const hours = calculateShiftHours(post);
+  if (hourlyRate === null || hours === null) return null;
+  return Math.round(hourlyRate * hours * 100) / 100;
 }

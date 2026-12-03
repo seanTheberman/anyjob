@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -20,7 +20,10 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      return NextResponse.json({ error: "Invalid private request action." }, { status: 400 });
+    }
     if (body.action !== "reject") {
       return NextResponse.json({ error: "Unsupported private request action." }, { status: 400 });
     }
@@ -41,6 +44,9 @@ export async function PATCH(
     if (inquiry.provider_decision_status !== "pending") {
       return NextResponse.json({ error: "This request has already been reviewed." }, { status: 409 });
     }
+    if (!["pending", "submitted"].includes(String(inquiry.status || "").toLowerCase())) {
+      return NextResponse.json({ error: "This private request is no longer open." }, { status: 409 });
+    }
 
     const timestamp = new Date().toISOString();
     const reason = cleanReason(body.reason);
@@ -56,16 +62,20 @@ export async function PATCH(
       .eq("id", id)
       .eq("target_provider_id", user.id)
       .eq("provider_decision_status", "pending")
+      .eq("status", inquiry.status)
       .select("*")
-      .single();
+      .maybeSingle();
     if (updateError) throw updateError;
+    if (!updated) {
+      return NextResponse.json({ error: "This request has already been reviewed." }, { status: 409 });
+    }
 
     const { data: provider } = await admin
       .from("sellers")
       .select("first_name,last_name,email")
       .eq("id", user.id)
       .maybeSingle();
-    const notificationResult = await notifyJobEvent({
+    scheduleJobEvent({
       action: "direct_request_rejected",
       jobId: id,
       inquiryId: id,
@@ -75,9 +85,6 @@ export async function PATCH(
       providerName: [provider?.first_name, provider?.last_name].filter(Boolean).join(" "),
       reason,
     });
-    if (!notificationResult.ok) {
-      console.error("Private request rejection email failed:", notificationResult);
-    }
 
     return NextResponse.json({ inquiry: updated });
   } catch (error) {

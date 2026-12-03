@@ -1,9 +1,15 @@
 "use client";
 
 import { ProviderLayout } from "@/components/provider/ProviderLayout";
-import { MessageCircle, Search, Send, Paperclip, User, Share2, X } from "lucide-react";
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
+import { MessageCircle, Search, Send, Paperclip, User, Share2, X, ArrowLeft } from "lucide-react";
+import { Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { BlockedUsers, ChatSafetyActions } from "@/components/safety/ChatSafetyControls";
+import { chatSendAttempt, chatSendPayload, type ChatSendAttempt } from "@/lib/chat/attachments";
+import { MessageAttachments } from "@/components/chat/MessageAttachments";
+import { MessageContent } from "@/components/chat/MessageContent";
+import { ReferralDialog } from "@/components/chat/ReferralDialog";
 
 interface Conversation {
   id: string;
@@ -31,6 +37,7 @@ interface Conversation {
 }
 
 interface Message {
+  attachments?: unknown[];
   id: string;
   conversation_id: string;
   sender_id: string;
@@ -39,20 +46,27 @@ interface Message {
   is_read: boolean;
 }
 
-export default function MessagesPage() {
+function MessagesPageContent() {
+  const requestedConversation = useSearchParams().get("conversation");
+  const appliedRequested = useRef<string | null>(null);
+  const [listError, setListError] = useState("");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [mobileConversationOpen, setMobileConversationOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
+  const [sendError, setSendError] = useState("");
+  const [sending, setSending] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [showReferralModal, setShowReferralModal] = useState(false);
-  const [referralEmail, setReferralEmail] = useState("");
-  const [referralMessage, setReferralMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  const sendAttempt = useRef<ChatSendAttempt | null>(null);
+  selectedIdRef.current = selectedConversation?.id || null;
   const supabase = useMemo(() => createClient(), []);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
@@ -74,31 +88,55 @@ export default function MessagesPage() {
 
   const fetchConversations = useCallback(async () => {
     try {
-      const response = await fetch("/api/chat?action=conversations");
+      const response = await fetch("/api/chat?action=conversations", { signal: AbortSignal.timeout(25000) });
       if (response.ok) {
         const data = await response.json();
         setConversations(data.conversations || []);
-        if (data.conversations && data.conversations.length > 0) {
-          setSelectedConversation((current) => current || data.conversations[0]);
+        setListError("");
+        if (requestedConversation && appliedRequested.current !== requestedConversation) {
+          const requested = (data.conversations || []).find((row: Conversation) => row.id === requestedConversation);
+          setSelectedConversation(requested || null);
+          setMessages([]);
+          setMobileConversationOpen(Boolean(requested));
+          if (!requested) { setListError("This conversation is unavailable or you no longer have access."); return; }
+          appliedRequested.current = requestedConversation;
+          return;
         }
+        if (data.conversations && data.conversations.length > 0) {
+          setSelectedConversation((current) => data.conversations.find((row: Conversation) => row.id === current?.id) || data.conversations[0]);
+        } else {
+          setSelectedConversation(null);
+          setMessages([]);
+        }
+      } else {
+        setListError("Conversations could not be loaded. Please retry.");
       }
     } catch (error) {
+      setListError("Conversations could not be loaded. Please retry.");
       console.error("Error fetching conversations:", error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [requestedConversation]);
 
   const fetchMessages = useCallback(async (conversationId: string) => {
     try {
-      const response = await fetch(`/api/chat?action=messages&conversation_id=${conversationId}`);
+      const response = await fetch(`/api/chat?action=messages&conversation_id=${conversationId}`, { signal: AbortSignal.timeout(25000) });
       if (response.ok) {
         const data = await response.json();
+        if (selectedIdRef.current !== conversationId) return;
         setMessages(data.messages || []);
+        setSendError("");
         requestAnimationFrame(() => scrollToBottom("auto"));
+      } else {
+        if (selectedIdRef.current !== conversationId) return;
+        setMessages([]);
+        const payload = await response.json().catch(() => ({}));
+        setSendError(payload.error || "Could not load this conversation.");
       }
     } catch (error) {
       console.error("Error fetching messages:", error);
+      if (selectedIdRef.current === conversationId) setSendError("Could not load messages. Please try again.");
     }
   }, [scrollToBottom]);
 
@@ -106,11 +144,38 @@ export default function MessagesPage() {
     fetchConversations();
   }, [fetchConversations]);
 
+  const selectedId = selectedConversation?.id;
   useEffect(() => {
-    if (selectedConversation) {
-      fetchMessages(selectedConversation.id);
+    setNewMessage("");
+    setSelectedFile(null);
+    if (selectedId) {
+      setMessages([]);
+      setSendError("");
+      void fetchMessages(selectedId);
     }
-  }, [fetchMessages, selectedConversation]);
+  }, [fetchMessages, selectedId]);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      if (selectedIdRef.current) void fetchMessages(selectedIdRef.current);
+      void fetchConversations();
+    };
+    const channel = supabase.channel(`provider-mail:${currentUserId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "eloo_messages" }, refresh)
+      .subscribe();
+    // Recover missed websocket events when reconnecting or resuming the tab.
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      void supabase.removeChannel(channel);
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [currentUserId, fetchConversations, fetchMessages, supabase]);
 
   useLayoutEffect(() => {
     requestAnimationFrame(() => scrollToBottom("auto"));
@@ -124,54 +189,47 @@ export default function MessagesPage() {
   };
 
   const handleSendAttachment = async () => {
-    if (!selectedFile || !selectedConversation) return;
-
-    // TODO: Upload file to storage and send as attachment
-    console.log("Uploading file:", selectedFile.name);
-    setSelectedFile(null);
-  };
-
-  const handleReferral = async () => {
-    if (!referralEmail.trim() || !selectedConversation) return;
-
-    try {
-      // TODO: Send referral email
-      console.log("Referring to:", referralEmail, "Message:", referralMessage);
-      setShowReferralModal(false);
-      setReferralEmail("");
-      setReferralMessage("");
-    } catch (error) {
-      console.error("Error sending referral:", error);
-    }
+    await sendMessage();
   };
 
   const sendMessage = async () => {
-    if (!newMessage.trim() || !selectedConversation) return;
+    if ((!newMessage.trim() && !selectedFile) || !selectedConversation || sending) return;
+    setSending(true);
+    setSendError("");
 
     try {
+      sendAttempt.current = chatSendAttempt(sendAttempt.current, selectedConversation.id,
+        newMessage.trim() || `Attachment: ${selectedFile?.name}`, selectedFile);
+      const payload = await chatSendPayload(sendAttempt.current);
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          conversation_id: selectedConversation.id,
-          content: newMessage.trim(),
-        }),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25000),
       });
 
       if (response.ok) {
         const data = await response.json().catch(() => null);
         setNewMessage("");
+        setSelectedFile(null);
+        sendAttempt.current = null;
         if (data?.message) {
           setMessages((current) => (current.some((message) => message.id === data.message.id) ? current : [...current, data.message]));
         }
         requestAnimationFrame(() => scrollToBottom("auto"));
         fetchMessages(selectedConversation.id);
         fetchConversations(); // Refresh conversations to update last message
+      } else {
+        const payload = await response.json().catch(() => ({}));
+        setSendError(payload.error || "Message was not sent. Try again.");
       }
     } catch (error) {
       console.error("Error sending message:", error);
+      setSendError(error instanceof Error ? error.message : "Message was not sent. Check your connection and retry.");
+    } finally {
+      setSending(false);
     }
   };
 
@@ -226,12 +284,14 @@ export default function MessagesPage() {
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Messages</h1>
           <p className="text-gray-600">Communicate with your clients</p>
+          <BlockedUsers onUnblocked={() => void fetchConversations()} />
+          {listError && <p role="alert" className="mt-2 text-sm text-red-600">{listError} <button type="button" onClick={() => void fetchConversations()} className="underline">Retry</button></p>}
         </div>
 
         <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
           <div className="grid h-[calc(100dvh-11rem)] min-h-[34rem] grid-cols-1 md:grid-cols-3">
             {/* Conversation List */}
-            <div className="border-r border-gray-200 flex flex-col">
+            <div className={`min-h-0 min-w-0 border-r border-gray-200 flex-col ${mobileConversationOpen && selectedConversation ? "hidden md:flex" : "flex"}`}>
               <div className="p-4 border-b border-gray-200">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -260,7 +320,8 @@ export default function MessagesPage() {
                     .map((conversation) => (
                       <button
                         key={conversation.id}
-                        onClick={() => setSelectedConversation(conversation)}
+                        onClick={() => { setSelectedConversation(conversation); setMobileConversationOpen(true); }}
+                        disabled={sending}
                         className={`w-full p-4 flex items-start gap-3 hover:bg-gray-50 transition-colors border-b border-gray-100 ${
                           selectedConversation?.id === conversation.id ? "bg-blue-50" : ""
                         }`}
@@ -268,10 +329,10 @@ export default function MessagesPage() {
                         <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0">
                           <User className="w-5 h-5 text-gray-500" />
                         </div>
-                        <div className="flex-1 text-left">
-                          <div className="flex items-center justify-between mb-1">
-                            <h3 className="font-semibold text-gray-900">{getClientName(conversation)}</h3>
-                            <span className="text-xs text-gray-500">
+                        <div className="min-w-0 flex-1 text-left">
+                          <div className="mb-1 flex min-w-0 items-center justify-between gap-2">
+                            <h3 className="min-w-0 truncate font-semibold text-gray-900">{getClientName(conversation)}</h3>
+                            <span className="shrink-0 text-xs text-gray-500">
                               {formatDate(conversation.last_message?.created_at || conversation.created_at)}
                             </span>
                           </div>
@@ -291,11 +352,15 @@ export default function MessagesPage() {
             </div>
 
             {/* Chat Window */}
-            <div className="md:col-span-2 flex min-h-0 min-w-0 flex-col">
+            <div className={`md:col-span-2 min-h-0 min-w-0 flex-col ${mobileConversationOpen && selectedConversation ? "flex" : "hidden md:flex"}`}>
               {selectedConversation ? (
                 <>
                   {/* Chat Header */}
                   <div className="shrink-0 border-b border-gray-200 p-4">
+                    <button type="button" onClick={() => setMobileConversationOpen(false)} disabled={sending}
+                      className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-md md:hidden" aria-label="Back to conversations" title="Back to conversations">
+                      <ArrowLeft className="h-5 w-5" />
+                    </button>
                     <a
                       href={`/profile/${selectedConversation.client_id}`}
                       className="flex items-center gap-3 hover:bg-gray-50 rounded-lg p-2 transition-colors"
@@ -305,10 +370,11 @@ export default function MessagesPage() {
                       </div>
                       <div>
                         <h3 className="font-semibold text-gray-900">{getClientName(selectedConversation)}</h3>
-                        <p className="text-sm text-green-600">Online</p>
                       </div>
                     </a>
+                    <ChatSafetyActions key={selectedConversation.id} targetUserId={selectedConversation.client_id} conversationId={selectedConversation.id} onBlocked={() => { setSelectedConversation(null); setMobileConversationOpen(false); setMessages([]); void fetchConversations(); }} />
                   </div>
+                  {sendError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{sendError}</p>}
 
                   {/* Messages */}
                   <div ref={messagesScrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -332,7 +398,8 @@ export default function MessagesPage() {
                                     : "rounded-bl-md bg-gray-100 text-gray-900"
                                 }`}
                               >
-                                <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
+                                <MessageContent content={message.content} />
+                                <MessageAttachments messageId={message.id} attachments={message.attachments} />
                                 <p
                                   className={`mt-1 text-[10px] ${
                                     isMine
@@ -359,12 +426,14 @@ export default function MessagesPage() {
                         type="text"
                         placeholder="Type a message..."
                         value={newMessage}
+                        disabled={sending}
                         onChange={(e) => setNewMessage(e.target.value)}
                         className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         onKeyDown={(e) => e.key === "Enter" && sendMessage()}
                       />
                       <button
                         onClick={selectedFile ? handleSendAttachment : sendMessage}
+                        disabled={sending}
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600 text-white transition-colors hover:bg-red-700"
                         title="Send"
                       >
@@ -379,7 +448,8 @@ export default function MessagesPage() {
                           type="file"
                           onChange={handleFileSelect}
                           className="hidden"
-                          accept="image/*,.pdf,.doc,.docx"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          disabled={sending}
                         />
                         <Paperclip className="w-5 h-5" />
                         <span className="text-sm">Attach</span>
@@ -390,6 +460,7 @@ export default function MessagesPage() {
                           <span className="text-sm text-gray-700 truncate max-w-[160px]">{selectedFile.name}</span>
                           <button
                             onClick={() => setSelectedFile(null)}
+                            disabled={sending}
                             className="text-gray-500 hover:text-gray-700"
                             title="Remove"
                           >
@@ -401,7 +472,7 @@ export default function MessagesPage() {
                       <button
                         onClick={() => setShowReferralModal(true)}
                         className="flex items-center gap-1 text-sm hover:text-gray-800"
-                        title="Refer to another freelancer"
+                        title="Recommend a freelancer in this chat"
                       >
                         <Share2 className="w-5 h-5" />
                         <span>Refer</span>
@@ -422,65 +493,17 @@ export default function MessagesPage() {
         </div>
       </div>
 
-      {/* Referral Modal */}
-      {showReferralModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Refer to Another Freelancer</h3>
-              <button
-                onClick={() => setShowReferralModal(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Freelancer Email
-                </label>
-                <input
-                  type="email"
-                  value={referralEmail}
-                  onChange={(e) => setReferralEmail(e.target.value)}
-                  placeholder="freelancer@example.com"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Message (optional)
-                </label>
-                <textarea
-                  value={referralMessage}
-                  onChange={(e) => setReferralMessage(e.target.value)}
-                  placeholder="I think you'd be perfect for this job..."
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={() => setShowReferralModal(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleReferral}
-                  className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-                >
-                  Send Referral
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {showReferralModal && selectedConversation && <ReferralDialog key={selectedConversation.id}
+        conversationId={selectedConversation.id} excludedIds={[selectedConversation.client_id, selectedConversation.provider_id]}
+        onClose={() => setShowReferralModal(false)} onSent={message => {
+          setMessages(current => current.some(row => row.id === message.id) ? current : [...current, message]);
+          void fetchConversations();
+        }} />}
+
     </ProviderLayout>
   );
+}
+
+export default function MessagesPage() {
+  return <Suspense fallback={<ProviderLayout><p role="status">Loading conversations…</p></ProviderLayout>}><MessagesPageContent /></Suspense>;
 }

@@ -33,7 +33,8 @@ export async function GET(request: NextRequest) {
                     .single();
 
                 if (!existingProfile) {
-                    const userRole = roleParam || user.user_metadata?.role || "client";
+                    const requestedRole = roleParam || user.user_metadata?.role;
+                    const userRole = requestedRole === "provider" || requestedRole === "seller" ? "provider" : "client";
                     await supabase.from("eloo_profiles").insert({
                         id: user.id,
                         role: userRole,

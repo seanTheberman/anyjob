@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { anyJobSelectRequirements } from "@/lib/anyjob-select";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       metadata: { recipientEmail, categorySlug, subcategorySlug },
     });
 
-    void notifyJobEvent({
+    scheduleJobEvent({
       action: "admin_select_job_created",
       email: recipientEmail,
       jobId: inquiry.id,

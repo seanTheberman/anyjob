@@ -356,6 +356,7 @@ export async function POST(request: NextRequest) {
         .eq("id", inquiry_id)
         .eq("target_provider_id", user.id)
         .eq("provider_decision_status", "pending")
+        .eq("status", inquiry.status)
         .select("id")
         .maybeSingle();
       if (decisionError || !acceptedRequest) {

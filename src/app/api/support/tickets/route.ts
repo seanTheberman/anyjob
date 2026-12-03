@@ -2,18 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   SUPPORT_CATEGORIES,
   SUPPORT_PRIORITIES,
   SUPPORT_REQUESTER_TYPES,
   mapSupportTicketRow,
+  mapRequesterSupportTicketRow,
   sanitizeSupportOption,
+  supportTicketPath,
   type SupportRequesterType,
 } from "@/lib/support/tickets";
 
-type AdminClient = { from(table: string): any };
+type AdminClient = { from(table: string): any; rpc(name: string, args: Record<string, unknown>): Promise<{ data: any; error: { message: string; code?: string } | null }> };
 type AnyRecord = Record<string, unknown>;
 
 const ticketSelect = `
@@ -104,14 +106,14 @@ export async function GET() {
     }
 
     const tickets = ((data || []) as AnyRecord[])
-      .map(mapSupportTicketRow)
+      .map(mapRequesterSupportTicketRow)
       .sort((left, right) => right.priorityScore - left.priorityScore || new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
 
     return NextResponse.json(
       { tickets },
       {
         headers: {
-          "Cache-Control": "private, max-age=20, stale-while-revalidate=60",
+          "Cache-Control": "private, no-store",
           "Vary": "Cookie, Authorization",
         },
       }
@@ -181,7 +183,7 @@ export async function POST(request: NextRequest) {
       internal_note: false,
     });
 
-    void notifyJobEvent({
+    scheduleJobEvent({
       action: "support_ticket_created",
       tenantSlug: "default",
       userId: user.id,
@@ -192,9 +194,7 @@ export async function POST(request: NextRequest) {
       status: "open",
       category,
       priority,
-      actionPath: "/dashboard/account?tab=support",
-    }).then((result) => {
-      if (!result.ok) console.error("Support ticket email failed:", result);
+      actionPath: supportTicketPath(requester.requesterType),
     });
 
     return NextResponse.json({ ticket: mapSupportTicketRow({ ...(ticket as AnyRecord), support_ticket_messages: [] }) }, { status: 201 });
@@ -214,17 +214,28 @@ export async function PATCH(request: NextRequest) {
     const ticketId = cleanString(body.ticketId, 120);
     const message = cleanString(body.message, 5000);
     if (!ticketId || !message) return NextResponse.json({ error: "Ticket and message are required" }, { status: 400 });
+    const messageId = typeof body.messageId === "string" ? body.messageId : undefined;
+    if (messageId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageId)) {
+      return NextResponse.json({ error: "Invalid reply identifier" }, { status: 400 });
+    }
 
     const admin = createAdminSupabaseClient() as never as AdminClient;
-    const { data: ticket } = await admin.from("support_tickets").select("id,user_id,status,title,category,priority").eq("id", ticketId).eq("user_id", user.id).maybeSingle();
+    const { data: ticket, error: ticketError } = await admin.from("support_tickets").select("id,user_id,status,title,category,priority,requester_type").eq("id", ticketId).eq("user_id", user.id).maybeSingle();
+    if (ticketError) throw ticketError;
     if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
 
-    const now = new Date().toISOString();
-    const { data: reply, error } = await admin.from("support_ticket_messages").insert({ ticket_id: ticketId, sender_user_id: user.id, sender_role: "user", body: message, internal_note: false }).select("*").single();
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    await admin.from("support_tickets").update({ status: ticket.status === "resolved" ? "open" : ticket.status, last_user_response_at: now, updated_at: now }).eq("id", ticketId);
-    void notifyJobEvent({
-      action: ticket.status === "resolved" ? "support_ticket_reopened" : "support_user_replied",
+    const { data: result, error } = await admin.rpc("reply_to_support_ticket", {
+      p_ticket_id: ticketId, p_requester_id: user.id, p_body: message,
+      ...(messageId ? { p_message_id: messageId } : {}),
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : error.code === "23505" ? 409 : error.code === "PGRST202" ? 503 : 500;
+      return NextResponse.json({ error: status === 503 ? "Support replies are temporarily unavailable. Your draft has not been sent." : status === 409 ? "This reply identifier was already used. Refresh and try again." : "Could not save your reply. Please try again." }, { status });
+    }
+    if (!result?.reply) throw new Error("Support reply result missing");
+    const { reply, status: replyStatus } = result;
+    if (result.inserted) scheduleJobEvent({
+      action: ["resolved", "closed"].includes(result.previousStatus) ? "support_ticket_reopened" : "support_user_replied",
       tenantSlug: "default",
       userId: user.id,
       email: user.email,
@@ -232,14 +243,12 @@ export async function PATCH(request: NextRequest) {
       messageId: reply.id,
       title: ticket.title,
       message,
-      status: ticket.status === "resolved" ? "open" : ticket.status,
+      status: replyStatus,
       category: ticket.category,
       priority: ticket.priority,
-      actionPath: "/dashboard/account?tab=support",
-    }).then((result) => {
-      if (!result.ok) console.error("Support ticket reply email failed:", result);
+      actionPath: supportTicketPath(ticket.requester_type),
     });
-    return NextResponse.json({ reply });
+    return NextResponse.json({ reply, status: replyStatus });
   } catch (error) {
     console.error("Support ticket reply failed:", error);
     return NextResponse.json({ error: "Failed to send reply" }, { status: 500 });

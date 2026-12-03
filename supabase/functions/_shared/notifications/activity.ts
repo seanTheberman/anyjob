@@ -225,14 +225,17 @@ export async function processWeeklyActivityEmails(
     digests: {
       processed: digestResults.length,
       sent: digestResults.filter((result) => (result as Record<string, unknown>).sent === true).length,
+      queued: digestResults.filter((result) => (result as Record<string, unknown>).queued === true).length,
     },
     boostPrompts: {
       processed: boostResults.length,
       sent: boostResults.filter((result) => (result as Record<string, unknown>).sent === true).length,
+      queued: boostResults.filter((result) => (result as Record<string, unknown>).queued === true).length,
     },
     lifecycle: {
       processed: lifecycleResults.length,
       sent: lifecycleResults.filter((result) => (result as Record<string, unknown>).sent === true).length,
+      queued: lifecycleResults.filter((result) => (result as Record<string, unknown>).queued === true).length,
     },
   };
 }

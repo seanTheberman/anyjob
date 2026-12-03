@@ -7,8 +7,9 @@ import {
   SUPPORT_STATUSES,
   mapSupportTicketRow,
   sanitizeSupportOption,
+  supportTicketPath,
 } from "@/lib/support/tickets";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 type AdminClient = { from(table: string): any };
 type AnyRecord = Record<string, unknown>;
@@ -56,12 +57,12 @@ export async function PATCH(request: NextRequest) {
       update.resolved_at = status === "resolved" || status === "closed" ? now : null;
     }
     if (assignToMe) update.assigned_admin_id = adminUser.id;
-    if (response) update.last_admin_response_at = now;
+    if (response && !internalNote) update.last_admin_response_at = now;
 
     const admin = createAdminSupabaseClient() as never as AdminClient;
     const { data: existingTicket, error: existingError } = await admin
       .from("support_tickets")
-      .select("id,user_id,requester_email,title,status,category,priority")
+      .select("id,user_id,requester_email,title,status,category,priority,requester_type")
       .eq("id", ticketId)
       .single();
     if (existingError) return NextResponse.json({ error: existingError.message }, { status: 500 });
@@ -101,7 +102,7 @@ export async function PATCH(request: NextRequest) {
     });
 
     if (response && !internalNote) {
-      void notifyJobEvent({
+      scheduleJobEvent({
         action: "support_admin_replied",
         userId: existingTicket.user_id,
         email: existingTicket.requester_email,
@@ -112,14 +113,12 @@ export async function PATCH(request: NextRequest) {
         status: hasStatus ? status : existingTicket.status,
         category: existingTicket.category,
         priority: hasPriority ? priority : existingTicket.priority,
-        actionPath: "/dashboard/account?tab=support",
-      }).then((result) => {
-        if (!result.ok) console.error("Support admin reply email failed:", result);
+        actionPath: supportTicketPath(existingTicket.requester_type),
       });
     }
 
     if (hasStatus && status !== existingTicket.status) {
-      void notifyJobEvent({
+      scheduleJobEvent({
         action: "support_status_changed",
         userId: existingTicket.user_id,
         email: existingTicket.requester_email,
@@ -129,9 +128,7 @@ export async function PATCH(request: NextRequest) {
         category: existingTicket.category,
         priority: hasPriority ? priority : existingTicket.priority,
         changedAt: now,
-        actionPath: "/dashboard/account?tab=support",
-      }).then((result) => {
-        if (!result.ok) console.error("Support status email failed:", result);
+        actionPath: supportTicketPath(existingTicket.requester_type),
       });
     }
 

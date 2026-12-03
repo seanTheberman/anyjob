@@ -27,7 +27,7 @@ export type ProviderPlanEntitlement = {
   message?: string;
 };
 
-export async function getProviderPlanRules(admin: AdminClient = createAdminSupabaseClient()): Promise<ProviderPlanRules> {
+export async function getProviderPlanRules(admin: AdminClient = createAdminSupabaseClient(), options: { failOnError?: boolean } = {}): Promise<ProviderPlanRules> {
   const { data, error } = await (admin as any)
     .from("admin_settings")
     .select("value")
@@ -35,6 +35,7 @@ export async function getProviderPlanRules(admin: AdminClient = createAdminSupab
     .maybeSingle();
 
   if (error) {
+    if (options.failOnError) throw new Error("Plan settings are temporarily unavailable.");
     console.error("Provider plan settings load failed:", error);
     return DEFAULT_PROVIDER_PLAN_RULES;
   }
@@ -51,7 +52,38 @@ export function getBuyerPlanById(rules: ProviderPlanRules, planId?: string | nul
 }
 
 export function getBusinessPlanById(rules: ProviderPlanRules, planId?: string | null): BusinessPlanConfig {
-  return rules.businessPlans.find((plan) => plan.id === planId && !plan.archived) || rules.businessPlans.find((plan) => !plan.archived) || DEFAULT_PROVIDER_PLAN_RULES.businessPlans[0];
+  return rules.businessPlans.find((plan) => plan.id === planId && !plan.archived)
+    || rules.businessPlans.find((plan) => plan.id === "business-free" && !plan.archived)
+    || DEFAULT_PROVIDER_PLAN_RULES.businessPlans[0];
+}
+
+export async function getBusinessPostEntitlement(admin: AdminClient, userId: string) {
+  const rules = await getProviderPlanRules(admin, { failOnError: true });
+  const now = new Date();
+  const { data: subscription, error: subscriptionError } = await (admin as any)
+    .from("business_plan_subscriptions")
+    .select("plan_id,status,current_period_end")
+    .eq("user_id", userId)
+    .in("status", ["active", "trialing"])
+    .or(`current_period_end.is.null,current_period_end.gt.${now.toISOString()}`)
+    .maybeSingle();
+  if (subscriptionError) throw new Error("Business subscription is temporarily unavailable.");
+  const plan = getBusinessPlanById(rules, subscription?.plan_id || "business-free");
+  const since = new Date(now.getTime() - rules.usageWindowDays * 86_400_000).toISOString();
+  const { count, error: usageError } = await (admin as any)
+    .from("business_work_posts")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_user_id", userId)
+    .gte("created_at", since);
+  if (usageError || count === null) throw new Error("Business posting usage is temporarily unavailable.");
+  const limit = plan.jobPostLimit;
+  const allowed = limit < 0 || count < limit;
+  return {
+    allowed,
+    plan,
+    usage: { total: count, limit, remaining: limit < 0 ? null : Math.max(limit - count, 0), windowDays: rules.usageWindowDays },
+    message: allowed ? undefined : `${plan.name} posting limit reached. Upgrade your business plan to post more work.`,
+  };
 }
 
 export async function getProviderActivePlan(

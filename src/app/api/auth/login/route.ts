@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
     const { email, password } = body;
 
     // Validation
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       return NextResponse.json(
         { error: "Email and password are required" },
         { status: 400 }
@@ -33,6 +33,18 @@ export async function POST(request: NextRequest) {
 
     if (authError) {
       console.error('Login error:', authError);
+      if (authError.status === 429) {
+        return NextResponse.json(
+          { error: "Too many sign-in attempts. Please try again shortly." },
+          { status: 429 }
+        );
+      }
+      if (!authError.status || authError.status >= 500 || authError.name === "AuthRetryableFetchError") {
+        return NextResponse.json(
+          { error: "Sign-in service is temporarily unavailable. Please try again shortly." },
+          { status: 503 }
+        );
+      }
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }

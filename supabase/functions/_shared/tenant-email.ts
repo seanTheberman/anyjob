@@ -92,6 +92,9 @@ export async function sendTenantEmail(context: TenantContext, input: OutboxInput
     host: config.smtp_host,
     port: config.smtp_port,
     secure: config.smtp_secure,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
     auth: {
       user: config.smtp_username,
       pass: config.smtp_password || "",
@@ -108,7 +111,7 @@ export async function sendTenantEmail(context: TenantContext, input: OutboxInput
   });
 }
 
-export async function queueAndSendEmail(context: TenantContext, input: OutboxInput) {
+export async function queueAndSendEmail(context: TenantContext, input: OutboxInput, options: { background?: boolean } = {}) {
   const supabase = createAdminClient();
   const outboxPayload = {
     tenant_id: context.tenant.id,
@@ -138,29 +141,42 @@ export async function queueAndSendEmail(context: TenantContext, input: OutboxInp
     throw insertError;
   }
 
+  const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil(task: Promise<unknown>): void } }).EdgeRuntime;
+  if (options.background && runtime?.waitUntil) {
+    // The durable row exists before acknowledging. SMTP can finish after the HTTP response.
+    runtime.waitUntil(deliverQueuedEmail(context, row.id, input, "pending", 0).catch((error) => {
+      console.error("Background email delivery failed:", row.id, error);
+    }));
+    return { queued: true, id: row.id };
+  }
+  return deliverQueuedEmail(context, row.id, input, "pending", 0);
+}
+
+async function deliverQueuedEmail(context: TenantContext, id: string, input: OutboxInput, previousStatus: string, previousAttempts: number) {
+  const supabase = createAdminClient();
+  const attempts = previousAttempts + 1;
+  // A compare-and-set claim prevents the request handler and retry worker sending together.
+  const { data: claimed, error: claimError } = await supabase.from("email_outbox")
+    .update({ status: "sending", attempts, send_after: new Date(Date.now() + 5 * 60_000).toISOString() })
+    .eq("id", id).eq("tenant_id", context.tenant.id)
+    .eq("status", previousStatus).eq("attempts", previousAttempts)
+    .select("id").maybeSingle();
+  if (claimError) throw claimError;
+  if (!claimed) return { skipped: true, reason: "already_claimed", id };
   try {
-    await supabase
-      .from("email_outbox")
-      .update({ status: "sending", attempts: 1 })
-      .eq("id", row.id);
-
     await sendTenantEmail(context, input);
-
-    await supabase
-      .from("email_outbox")
+    const { error } = await supabase.from("email_outbox")
       .update({ status: "sent", sent_at: new Date().toISOString(), last_error: null })
-      .eq("id", row.id);
-
-    return { sent: true, id: row.id };
+      .eq("id", id).eq("status", "sending").eq("attempts", attempts);
+    if (error) throw error;
+    return { sent: true, id };
   } catch (error) {
-    await supabase
-      .from("email_outbox")
-      .update({
-        status: "failed",
-        attempts: 1,
-        last_error: error instanceof Error ? error.message : "Email send failed",
-      })
-      .eq("id", row.id);
+    const retryMinutes = Math.min(60 * 24, 5 * (2 ** Math.max(attempts - 1, 0)));
+    await supabase.from("email_outbox").update({
+      status: "failed",
+      last_error: error instanceof Error ? error.message : "Email send failed",
+      send_after: new Date(Date.now() + retryMinutes * 60_000).toISOString(),
+    }).eq("id", id).eq("status", "sending").eq("attempts", attempts);
     throw error;
   }
 }
@@ -207,9 +223,9 @@ export async function retryPendingEmailOutbox(context: TenantContext, limit = 50
   const retryCutoff = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data: rows, error } = await supabase
     .from("email_outbox")
-    .select("id,event_key,dedupe_key,recipient_user_id,recipient_email,subject,html_body,text_body,source_table,source_id,metadata,attempts")
+    .select("id,event_key,dedupe_key,recipient_user_id,recipient_email,subject,html_body,text_body,source_table,source_id,metadata,attempts,status")
     .eq("tenant_id", context.tenant.id)
-    .in("status", ["pending", "failed"])
+    .in("status", ["pending", "failed", "sending"])
     .lte("send_after", new Date().toISOString())
     .gte("created_at", retryCutoff)
     .lt("attempts", 5)
@@ -218,12 +234,12 @@ export async function retryPendingEmailOutbox(context: TenantContext, limit = 50
 
   if (error) throw error;
   const results = [];
+  const startedAt = Date.now();
 
   for (const row of rows || []) {
-    const attempts = Number(row.attempts || 0) + 1;
-    await supabase.from("email_outbox").update({ status: "sending", attempts }).eq("id", row.id);
+    if (Date.now() - startedAt > 90_000) break;
     try {
-      await sendTenantEmail(context, {
+      const result = await deliverQueuedEmail(context, row.id, {
         eventKey: row.event_key,
         dedupeKey: row.dedupe_key,
         recipientUserId: row.recipient_user_id,
@@ -234,22 +250,10 @@ export async function retryPendingEmailOutbox(context: TenantContext, limit = 50
         sourceTable: row.source_table,
         sourceId: row.source_id,
         metadata: row.metadata || {},
-      });
-      await supabase
-        .from("email_outbox")
-        .update({ status: "sent", sent_at: new Date().toISOString(), last_error: null })
-        .eq("id", row.id);
-      results.push({ id: row.id, sent: true });
+      }, row.status, Number(row.attempts || 0));
+      results.push({ id: row.id, sent: "sent" in result && result.sent === true, skipped: "skipped" in result });
     } catch (sendError) {
-      const retryMinutes = Math.min(60 * 24, 5 * (2 ** Math.max(attempts - 1, 0)));
-      await supabase
-        .from("email_outbox")
-        .update({
-          status: "failed",
-          last_error: sendError instanceof Error ? sendError.message : "Email send failed",
-          send_after: new Date(Date.now() + retryMinutes * 60_000).toISOString(),
-        })
-        .eq("id", row.id);
+      console.error("Outbox retry failed:", row.id, sendError);
       results.push({ id: row.id, sent: false });
     }
   }
@@ -257,7 +261,8 @@ export async function retryPendingEmailOutbox(context: TenantContext, limit = 50
   return {
     processed: results.length,
     sent: results.filter((result) => result.sent).length,
-    failed: results.filter((result) => !result.sent).length,
+    failed: results.filter((result) => !result.sent && !result.skipped).length,
+    skipped: results.filter((result) => result.skipped).length,
   };
 }
 

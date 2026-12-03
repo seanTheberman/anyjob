@@ -6,6 +6,7 @@ import {
   escapeHtml,
   fullAppUrl,
   sendNotificationEmail,
+  emailResultCounts,
 } from "./core.ts";
 
 type Recipient = { userId: string | null; email: string };
@@ -59,8 +60,8 @@ export async function notifySupportTicket(context: TenantContext, body: Record<s
 
   const user: Recipient = { userId: cleanText(body.userId) || null, email: cleanText(body.email) };
   const adminPath = `/admin/support?ticket=${encodeURIComponent(ticketId)}`;
-  const userPath = cleanText(body.actionPath, "/dashboard/account?tab=support");
-  const messageId = cleanText(body.messageId) || cleanText(body.status) || new Date().toISOString().slice(0, 16);
+  const userPath = cleanText(body.actionPath, "/dashboard/help");
+  const messageId = cleanText(body.messageId) || cleanText(body.changedAt) || cleanText(body.status) || new Date().toISOString().slice(0, 16);
 
   if (action === "support_ticket_created" || action === "support_ticket_created_admin") {
     const results: unknown[] = [];
@@ -82,7 +83,7 @@ export async function notifySupportTicket(context: TenantContext, body: Record<s
         dedupeSuffix: "admin",
       }));
     }
-    return { delivered: results.length, results };
+    return { ...emailResultCounts(results), results };
   }
 
   if (action === "support_user_replied" || action === "support_ticket_reopened") {
@@ -91,12 +92,12 @@ export async function notifySupportTicket(context: TenantContext, body: Record<s
       results.push(await deliver(context, body, admin, {
         eventKey: action === "support_ticket_reopened" ? "support.ticket_reopened" : "support.user_replied",
         title: action === "support_ticket_reopened" ? "Support ticket reopened" : "User replied to a support ticket",
-        message: action === "support_ticket_reopened" ? "A user reply reopened a resolved support ticket." : "A user added a reply that needs support attention.",
+        message: action === "support_ticket_reopened" ? "A user reply reopened a closed or resolved support ticket." : "A user added a reply that needs support attention.",
         actionPath: adminPath,
         dedupeSuffix: messageId,
       }));
     }
-    return { delivered: results.length, results };
+    return { ...emailResultCounts(results), results };
   }
 
   if (!user.userId && !user.email) return { error: "userId or email is required" };

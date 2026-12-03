@@ -95,6 +95,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!authData.user.identities?.length) {
+      return NextResponse.json({ error: "Please sign in or recover your existing account to continue." }, { status: 409 });
+    }
+
     // Insert buyer profile data
     const adminSupabase = createAdminSupabaseClient() as unknown as {
       from: (table: string) => {

@@ -19,6 +19,17 @@ function withQuery(path: string, source: URL) {
 
 function nativeDestination(pathname: string, source: URL): string | null {
   const path = pathname.replace(/\/+$/, "") || "/";
+  if (["/dashboard/mail", "/dashboard/messages", "/pro/messages"].includes(path)) {
+    const conversation = source.searchParams.get("conversation");
+    return conversation && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conversation)
+      ? `/conversation/${conversation}` : "/(app)/inbox";
+  }
+  if (path === "/dashboard/account" && source.searchParams.get("tab") === "support") return "/support";
+  if (path === "/pro/help") return "/support";
+  if (path === "/dashboard/reviews" || path === "/pro/reviews") return "/reviews";
+  if (path === "/pro/profile" && ["#verification", "#kyc"].includes(source.hash)) return "/provider/verification";
+  const provider = path.match(/^\/providers\/([^/]+)$/);
+  if (provider) return withQuery(`/provider/${provider[1]}`, source);
   const request = path.match(/^\/dashboard\/requests\/([^/]+)$/);
   if (request) return withQuery(`/requests/${request[1]}`, source);
 
@@ -69,11 +80,12 @@ export function resolveNotificationDestination(value: unknown): NotificationDest
     const source = raw.startsWith("/") ? new URL(raw, API_URL) : new URL(raw);
     if (source.protocol === "anyjob:") {
       const nativePath = `/${source.hostname}${source.pathname}`.replace(/\/{2,}/g, "/");
-      return { kind: "internal", href: `${nativePath}${source.search}` };
+      const href = nativeDestination(nativePath, source);
+      return href ? { kind: "internal", href } : null;
     }
     if (!/^https?:$/.test(source.protocol)) return null;
 
-    const internal = ANYJOB_HOSTS.has(source.hostname)
+    const internal = (ANYJOB_HOSTS.has(source.hostname) || source.origin === new URL(API_URL).origin)
       ? nativeDestination(source.pathname, source)
       : null;
     if (internal) return { kind: "internal", href: internal };

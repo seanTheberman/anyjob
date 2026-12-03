@@ -24,3 +24,7 @@ test-results/
 
 # Ignored legacy native app workspace
 mobile-app/
+
+# Local QA exports may contain private account data
+/output/
+/tmp/

@@ -18,12 +18,13 @@ export function isAnyJobSelectInquiry(inquiry: Record<string, any>) {
 }
 
 function tokenSecret() {
-  return (
+  const secret = (
     process.env.ANYJOB_SELECT_TOKEN_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXTAUTH_SECRET ||
-    "anyjob-select-dev-token"
+    process.env.NEXTAUTH_SECRET
   );
+  if (!secret) throw new Error("AnyJob Select signing secret is not configured");
+  return secret;
 }
 
 function base64Url(value: string | Buffer) {
@@ -48,8 +49,12 @@ export function createAnyJobSelectToken(payload: Omit<AnyJobSelectTokenPayload, 
 }
 
 export function verifyAnyJobSelectToken(token: string): AnyJobSelectTokenPayload | null {
-  const [body, signature] = String(token || "").split(".");
-  if (!body || !signature || sign(body) !== signature) return null;
+  const parts = String(token || "").split(".");
+  const [body, signature] = parts;
+  if (parts.length !== 2 || !body || !signature) return null;
+  const expected = Buffer.from(sign(body));
+  const received = Buffer.from(signature);
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as AnyJobSelectTokenPayload;
     if (!payload.inquiryId || !payload.bidId || !payload.recipientEmail) return null;

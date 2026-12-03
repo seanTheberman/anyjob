@@ -1,49 +1,47 @@
 import "server-only";
-
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
+// "delivered" is the legacy field name for Expo ticket acceptance, not a device receipt.
 type PushResult = { requested: number; delivered: number; failed: number };
 
 export async function sendExpoPushNotifications(input: {
-  userIds: string[];
-  title: string;
-  body: string;
-  actionUrl?: string | null;
-  broadcastId: string;
+  userIds: string[]; title: string; body: string; actionUrl?: string | null; broadcastId: string;
 }): Promise<PushResult> {
   if (!input.userIds.length) return { requested: 0, delivered: 0, failed: 0 };
   const admin = createAdminSupabaseClient() as any;
-  const { data: tokens, error } = await admin
-    .from("user_push_tokens")
-    .select("expo_push_token")
-    .in("user_id", input.userIds)
-    .eq("is_active", true);
-  if (error || !tokens?.length) return { requested: 0, delivered: 0, failed: 0 };
-
-  const messages = tokens.map((row: any) => ({
-    to: row.expo_push_token,
-    sound: "default",
-    title: input.title,
-    body: input.body,
-    data: { actionUrl: input.actionUrl || "/", broadcastId: input.broadcastId },
-  }));
-  let delivered = 0;
-  let failed = 0;
+  const { data: preferences, error: preferenceError } = await admin.from("user_notification_preferences")
+    .select("user_id,push_notifications").in("user_id", input.userIds);
+  if (preferenceError) throw new Error("Push preferences could not be checked");
+  const optedOut = new Set((preferences || []).filter((row: any) => row.push_notifications === false).map((row: any) => row.user_id));
+  const eligible = input.userIds.filter(id => !optedOut.has(id));
+  if (!eligible.length) return { requested: 0, delivered: 0, failed: 0 };
+  const { data: tokens, error } = await admin.from("user_push_tokens").select("expo_push_token").in("user_id", eligible).eq("is_active", true);
+  if (error) throw new Error("Push devices could not be loaded");
+  const uniqueTokens = [...new Set<string>((tokens || []).map((row: any) => row.expo_push_token))];
+  const messages = uniqueTokens.map(token => ({ to: token, sound: "default", channelId: "default",
+    title: input.title, body: input.body, data: { actionUrl: input.actionUrl || "/", broadcastId: input.broadcastId } }));
+  let delivered = 0, failed = 0;
   for (let index = 0; index < messages.length; index += 100) {
-    const response = await fetch("https://exp.host/--/api/v2/push/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(messages.slice(index, index + 100)),
-    });
-    const payload = await response.json().catch(() => ({})) as { data?: Array<{ status?: string }> };
-    if (!response.ok) {
-      failed += messages.slice(index, index + 100).length;
-      continue;
-    }
-    for (const ticket of payload.data || []) {
-      if (ticket.status === "ok") delivered += 1;
-      else failed += 1;
-    }
+    const batch = messages.slice(index, index + 100);
+    try {
+      const response = await fetch("https://exp.host/--/api/v2/push/send", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(batch), signal: AbortSignal.timeout(10000),
+      });
+      const payload = await response.json().catch(() => ({})) as { data?: Array<{ status?: string; details?: { error?: string } }> };
+      if (!response.ok || !Array.isArray(payload.data)) { failed += batch.length; continue; }
+      for (let offset = 0; offset < batch.length; offset++) {
+        const ticket = payload.data[offset];
+        if (ticket?.status === "ok") delivered++;
+        else {
+          failed++;
+          if (ticket?.details?.error === "DeviceNotRegistered") {
+            const { error: deactivateError } = await admin.from("user_push_tokens").update({ is_active: false }).eq("expo_push_token", batch[offset].to);
+            if (deactivateError) console.error("Expired push token could not be disabled");
+          }
+        }
+      }
+    } catch { failed += batch.length; }
   }
   return { requested: messages.length, delivered, failed };
 }

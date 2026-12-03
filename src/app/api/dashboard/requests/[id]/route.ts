@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -13,16 +13,14 @@ type SelectQuery<T extends LooseRow> = {
   order(column: string, options?: { ascending?: boolean }): Promise<ListQueryResponse<T>>;
   maybeSingle(): Promise<SingleQueryResponse<T>>;
 };
+type UpdateQuery = {
+  eq(column: string, value: string): UpdateQuery;
+  select(columns?: string): { maybeSingle(): Promise<SingleQueryResponse<LooseRow>> };
+};
 type AdminQueryClient = {
   from(table: string): {
     select(columns: string): SelectQuery<LooseRow>;
-    update(values: LooseRow): {
-      eq(column: string, value: string): {
-        select(columns?: string): {
-          single(): Promise<SingleQueryResponse<LooseRow>>;
-        };
-      };
-    };
+    update(values: LooseRow): UpdateQuery;
   };
 };
 
@@ -163,7 +161,10 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json().catch(() => ({}));
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request update" }, { status: 400 });
+    }
     const nextStatus = String((body as LooseRow).status || "").toLowerCase();
     const allowedStatuses = new Set(["cancelled", "in_progress", "completed"]);
     if (!allowedStatuses.has(nextStatus)) {
@@ -171,6 +172,9 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      return NextResponse.json({ error: "Invalid request id" }, { status: 400 });
+    }
     const admin = createAdminSupabaseClient() as unknown as AdminQueryClient;
 
     const { data: inquiry, error: inquiryError } = await admin
@@ -209,6 +213,9 @@ export async function PATCH(
     }
 
     const currentStatus = String(inquiry.status || "").toLowerCase();
+    if (nextStatus === "cancelled" && !["draft", "pending", "pending_for_review", "submitted", "approved", "more_info_needed", "needs_more_info", "open", "live", "cancelled"].includes(currentStatus)) {
+      return NextResponse.json({ error: "This request cannot be cancelled here. Contact support for booked or closed jobs." }, { status: 409 });
+    }
     if (nextStatus === "in_progress" && !["bid_accepted", "confirmed", "in_progress"].includes(currentStatus)) {
       return NextResponse.json({ error: "This request cannot be marked in progress yet" }, { status: 409 });
     }
@@ -217,22 +224,19 @@ export async function PATCH(
       return NextResponse.json({ error: "Start the job before marking it completed" }, { status: 409 });
     }
 
-    const { data: updatedInquiry, error: updateError } = await admin
-      .from("service_inquiries")
-      .update({
-        status: nextStatus,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id)
-      .select("*")
-      .single();
-
-    if (updateError) {
-      return NextResponse.json({ error: updateError.message }, { status: 500 });
-    }
-
+    let updatedInquiry = inquiry;
     if (nextStatus !== currentStatus) {
-      void notifyJobEvent({
+      const { data: updated, error: updateError } = await admin
+        .from("service_inquiries")
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("status", String(inquiry.status))
+        .select("*")
+        .maybeSingle();
+      if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
+      if (!updated) return NextResponse.json({ error: "This request changed. Refresh it before trying again." }, { status: 409 });
+      updatedInquiry = updated;
+      scheduleJobEvent({
         action: "job_status_changed",
         jobId: id,
         buyerUserId: inquiry.user_id,

@@ -22,6 +22,9 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
   const sentAudience = firstParam(params, "audience", "");
   const broadcastError = firstParam(params, "broadcast_error", "");
   const emailSent = firstParam(params, "email_sent", "");
+  const emailQueued = firstParam(params, "email_queued", "");
+  const emailSkipped = firstParam(params, "email_skipped", "");
+  const emailFailed = firstParam(params, "email_failed", "");
   const pushSent = firstParam(params, "push_sent", "");
   const pushFailed = firstParam(params, "push_failed", "");
   const [{ notifications, unreadCount }, emailHealth] = await Promise.all([
@@ -48,7 +51,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
       {sentCount ? (
         <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           Sent in-app notification to {sentCount} {sentCount === "1" ? "recipient" : "recipients"}{sentAudience ? ` (${sentAudience})` : ""}.
-          {emailSent ? ` Email delivered: ${emailSent}.` : ""}{pushSent ? ` Push delivered: ${pushSent}.` : ""}{pushFailed && pushFailed !== "0" ? ` Push failed: ${pushFailed}.` : ""}
+          {emailSent ? ` Email sent: ${emailSent}.` : ""}{emailQueued ? ` Email queued: ${emailQueued}.` : ""}{emailSkipped && emailSkipped !== "0" ? ` Email skipped: ${emailSkipped}.` : ""}{emailFailed && emailFailed !== "0" ? ` Email failed: ${emailFailed}.` : ""}{pushSent ? ` Push accepted by Expo: ${pushSent}.` : ""}{pushFailed && pushFailed !== "0" ? ` Push failed: ${pushFailed}.` : ""}
         </div>
       ) : null}
       {broadcastError ? (

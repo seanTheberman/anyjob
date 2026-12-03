@@ -1,9 +1,10 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 import { blockedParticipantIds, usersHaveBlockedEachOther } from "@/lib/safety/blocks";
 import { NextRequest, NextResponse } from "next/server";
+import { ChatFileError, verifiedChatAttachments } from "@/lib/chat/attachment-server";
 
 async function isConversationUnlocked(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
@@ -217,10 +218,13 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { conversation_id, content, attachments } = body;
+    const { conversation_id, content, attachments, message_id } = body;
 
-    if (!conversation_id || !content?.trim()) {
+    if (typeof conversation_id !== "string" || !/^[0-9a-f-]{36}$/i.test(conversation_id) || typeof content !== "string" || !content.trim() || content.length > 10000) {
       return NextResponse.json({ error: "conversation_id and content are required" }, { status: 400 });
+    }
+    if (message_id !== undefined && (typeof message_id !== "string" || !/^[0-9a-f-]{36}$/i.test(message_id))) {
+      return NextResponse.json({ error: "Invalid message ID" }, { status: 400 });
     }
 
     // Verify user is part of this conversation
@@ -257,18 +261,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const safeAttachments = verifiedChatAttachments(attachments, conversation_id, user.id);
+
     // Insert message
     const { data: message, error: msgError } = await supabase
       .from("eloo_messages")
       .insert({
+        ...(message_id ? { id: message_id } : {}),
         conversation_id,
         sender_id: user.id,
         content: content.trim(),
-        attachments: attachments || [],
+        attachments: safeAttachments,
       })
       .select()
       .single();
 
+    if (msgError?.code === "23505" && message_id) {
+      const { data: existing, error: existingError } = await supabase.from("eloo_messages")
+        .select("*").eq("id", message_id).eq("conversation_id", conversation_id).eq("sender_id", user.id).maybeSingle();
+      if (existingError) throw existingError;
+      if (existing && existing.content === content.trim() && JSON.stringify(verifiedChatAttachments(existing.attachments, conversation_id, user.id)) === JSON.stringify(safeAttachments)) {
+        return NextResponse.json({ message: existing });
+      }
+      return NextResponse.json({ error: "This message ID was already used for a different message." }, { status: 409 });
+    }
     if (msgError) throw msgError;
 
     // Update conversation's last_message_at
@@ -289,8 +305,7 @@ export async function POST(request: NextRequest) {
           .maybeSingle();
 
         const senderName = [senderProfile?.first_name, senderProfile?.last_name].filter(Boolean).join(" ") || "Someone";
-        const senderRole = String(senderProfile?.role || "").toLowerCase();
-        const recipientMessagesPath = senderRole === "provider" || senderRole === "seller" || senderRole === "contractor" ? "/dashboard/mail" : "/pro/messages";
+        const recipientMessagesPath = `${conversation.provider_id === user.id ? "/dashboard/mail" : "/pro/messages"}?conversation=${encodeURIComponent(conversation_id)}`;
 
         await admin.from("eloo_notifications").insert({
           user_id: recipientUserId,
@@ -306,7 +321,7 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        const emailResult = await notifyJobEvent({
+        scheduleJobEvent({
           action: "message_received",
           messageId: message.id,
           conversationId: conversation_id,
@@ -317,9 +332,6 @@ export async function POST(request: NextRequest) {
           actionPath: recipientMessagesPath,
         });
 
-        if (!emailResult.ok) {
-          console.error("New message email failed:", emailResult);
-        }
       } catch (notificationError) {
         console.error("Unread message notification failed:", notificationError);
       }
@@ -327,6 +339,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ message }, { status: 201 });
   } catch (error) {
+    if (error instanceof ChatFileError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Error sending message:", error);
     return NextResponse.json({ error: "Failed to send message" }, { status: 500 });
   }

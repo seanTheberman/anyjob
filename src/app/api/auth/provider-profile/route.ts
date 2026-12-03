@@ -21,9 +21,10 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json().catch(() => ({}))) as ProviderProfileRequest;
-  const firstName = (body.firstName || user.user_metadata?.first_name || "Provider").trim();
-  const lastName = (body.lastName || user.user_metadata?.last_name || "User").trim();
-  const email = (body.email || user.email || "").toLowerCase();
+  const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
+  const firstName = text(body.firstName) || text(user.user_metadata?.first_name) || "Provider";
+  const lastName = text(body.lastName) || text(user.user_metadata?.last_name) || "User";
+  const email = text(user.email).toLowerCase();
 
   if (!email) {
     return NextResponse.json({ error: "Provider email is required" }, { status: 400 });
@@ -32,12 +33,23 @@ export async function POST(request: Request) {
   const admin = createAdminSupabaseClient();
   const adminDb = admin as never as {
     from: (table: string) => {
+      select: (columns: string) => {
+        eq: (column: string, value: string) => {
+          maybeSingle: () => Promise<{ data: { id: string } | null; error: unknown }>;
+        };
+      };
       upsert: (
         values: Record<string, unknown>,
-        options?: { onConflict?: string }
+        options?: { onConflict?: string; ignoreDuplicates?: boolean }
       ) => Promise<{ error: { message: string } | null }>;
     };
   };
+
+  const existingSeller = await adminDb.from("sellers").select("id").eq("id", user.id).maybeSingle();
+  if (existingSeller.error) {
+    return NextResponse.json({ error: "Could not check your provider profile. Please retry." }, { status: 503 });
+  }
+  if (existingSeller.data) return NextResponse.json({ ok: true });
 
   const [profileResult, sellerResult] = await Promise.all([
     adminDb.from("eloo_profiles").upsert(
@@ -49,7 +61,7 @@ export async function POST(request: Request) {
         email,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: "id" }
+      { onConflict: "id", ignoreDuplicates: true }
     ),
     adminDb.from("sellers").upsert(
       {
@@ -71,7 +83,7 @@ export async function POST(request: Request) {
         background_check_status: "pending",
         updated_at: new Date().toISOString(),
       },
-      { onConflict: "id" }
+      { onConflict: "id", ignoreDuplicates: true }
     ),
   ]);
 

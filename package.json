@@ -11,7 +11,8 @@
     "test:edge-functions": "node scripts/check-edge-functions.mjs",
     "test:notification-events": "node scripts/check-notification-events.mjs",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "test:regression": "node scripts/run-regressions.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.2.0",
@@ -42,6 +43,7 @@
     "zustand": "^5.0.11"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@playwright/test": "^1.58.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",

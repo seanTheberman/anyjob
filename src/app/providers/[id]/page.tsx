@@ -17,6 +17,9 @@ import { ProviderProfileLayout } from "@/components/providers/ProviderProfileLay
 import type { ProviderMarketplaceData } from "@/lib/real-providers";
 import { getProviderProfileById } from "@/lib/real-providers";
 import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { viewerCountryCode } from "@/lib/location/market-location";
+import { blockedParticipantIds } from "@/lib/safety/blocks";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { getSellerServiceAreas, serviceAreaMatches, serviceAreasForDisplay, viewerServiceLocation } from "@/lib/location/service-areas";
@@ -107,11 +110,18 @@ export default async function ProviderProfilePage({ params }: { params: Promise<
   const requestHeaders = await headers();
   const auth = await createServerSupabaseClient();
   const viewer = await getFastAuthUser(auth);
+  const request = new Request("https://anyjob.local/provider", { headers: requestHeaders });
+  const marketCountry = await viewerCountryCode(request, viewer?.id);
+  const blockedIds = viewer
+    ? await blockedParticipantIds(viewer.id, [baseProvider.id, ...baseProvider.relatedProviders.map((related) => related.id)])
+    : new Set<string>();
+  if (baseProvider.countryCode !== marketCountry || blockedIds.has(baseProvider.id)) notFound();
   const serviceAreaMap = await getSellerServiceAreas([baseProvider.id]);
   const serviceAreas = serviceAreaMap.get(baseProvider.id) || [];
-  const viewerLocation = await viewerServiceLocation(new Request("https://anyjob.local/provider", { headers: requestHeaders }), viewer?.id);
+  const viewerLocation = await viewerServiceLocation(request, viewer?.id);
   const provider = {
     ...baseProvider,
+    relatedProviders: baseProvider.relatedProviders.filter((related) => !blockedIds.has(related.id)),
     serviceAreas: serviceAreasForDisplay(serviceAreas),
     worksInViewerArea: serviceAreaMatches(serviceAreas, viewerLocation),
   };

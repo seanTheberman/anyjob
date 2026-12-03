@@ -135,6 +135,8 @@ function splitStoredJobDescription(value?: string | null) {
 export default function RequestDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const [paymentResult, setPaymentResult] = useState<string | null>(null);
+  useEffect(() => { setPaymentResult(new URLSearchParams(window.location.search).get("payment")); }, []);
   const [inquiry, setInquiry] = useState<ServiceInquiry | null>(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
@@ -283,6 +285,7 @@ export default function RequestDetailPage() {
   const isBuyer = inquiry && user && inquiry.user_id === user.id;
   const hasBuyerReviewed = reviews.some((review) => review.review_type === "buyer_to_seller" && review.reviewer_id === user?.id);
   const hasSellerReviewed = reviews.some((review) => review.review_type === "seller_to_buyer" && review.reviewer_id === user?.id);
+  const messageHref = inquiry?.conversation_id ? `/dashboard/mail?conversation=${encodeURIComponent(inquiry.conversation_id)}` : "/dashboard/mail";
 
   if (loading) {
     return (
@@ -335,6 +338,12 @@ export default function RequestDetailPage() {
   return (
     <DashboardLayout>
       <div className="max-w-4xl mx-auto">
+        {paymentResult && paymentResult !== "cancelled" && <div role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+          {paymentResult === "success" ? "Your payment is confirmed. Refresh the request if its status has not updated yet." :
+            paymentResult === "reconciliation_required" ? "Your payment was received, but this booking needs review. Contact support before paying again." :
+              "Payment confirmation is pending. Refresh this request or contact support before paying again."}
+          {paymentResult !== "success" && <Link className="ml-2 underline" href="/dashboard/account?tab=support">Contact support</Link>}
+        </div>}
         {/* Header */}
         <div className="mb-6">
           <Link
@@ -380,7 +389,7 @@ export default function RequestDetailPage() {
                       : "The provider is reviewing the job. You will receive an email when they accept or decline."}
                 </p>
                 {inquiry.conversation_id ? (
-                  <Link href="/dashboard/mail" className="mt-2 inline-flex font-black underline underline-offset-2">
+                  <Link href={messageHref} className="mt-2 inline-flex font-black underline underline-offset-2">
                     Open requirements messages
                   </Link>
                 ) : null}
@@ -481,7 +490,7 @@ export default function RequestDetailPage() {
                         setBids(bids.map(b => b.id === bid.id ? { ...b, status: "rejected" } : b));
                       }}
                       onChat={() => {
-                        router.push("/dashboard/mail");
+                        router.push(messageHref);
                       }}
                     />
                   ))}
@@ -524,7 +533,7 @@ export default function RequestDetailPage() {
                 {inquiry.estimated_price && (
                   <div className="flex items-center justify-between">
                     <span className="text-gray-600">Estimated Provider Price</span>
-                    <span className="font-medium text-gray-900">£{inquiry.estimated_price}</span>
+                    <span className="font-medium text-gray-900">{formatMoney(inquiry.estimated_price)}</span>
                   </div>
                 )}
                 {acceptedBreakdown && (
@@ -541,7 +550,7 @@ export default function RequestDetailPage() {
 
             {/* Actions */}
             <div className="space-y-3">
-              {inquiry.status === "submitted" || inquiry.status === "pending" ? (
+              {isBuyer && ["draft", "submitted", "pending", "pending_for_review", "approved", "more_info_needed", "needs_more_info", "open", "live"].includes(inquiry.status) ? (
                 <>
                   <button
                     disabled={updatingStatus === "cancelled"}
@@ -551,18 +560,18 @@ export default function RequestDetailPage() {
                     <XCircle className="w-5 h-5" />
                     {updatingStatus === "cancelled" ? "Cancelling..." : "Cancel Request"}
                   </button>
-                  <button className="w-full flex items-center justify-center gap-2 bg-gray-100 text-gray-700 px-6 py-3 rounded-xl font-medium hover:bg-gray-200 transition-colors">
+                  <Link href="/dashboard/assistance/new" className="w-full flex items-center justify-center gap-2 bg-gray-100 text-gray-700 px-6 py-3 rounded-xl font-medium hover:bg-gray-200 transition-colors">
                     <MessageSquare className="w-5 h-5" />
                     Contact Support
-                  </button>
+                  </Link>
                 </>
               ) : inquiry.status === "confirmed" || inquiry.status === "in_progress" || inquiry.status === "bid_accepted" ? (
                 <>
-                  <button className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-blue-700 transition-colors">
+                  <Link href={isBuyer ? messageHref : "/pro/messages"} className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-blue-700 transition-colors">
                     <MessageSquare className="w-5 h-5" />
-                    Message Provider
-                  </button>
-                  {inquiry.status === "bid_accepted" || inquiry.status === "confirmed" ? (
+                    {isBuyer ? "Message Provider" : "Message Buyer"}
+                  </Link>
+                  {isBuyer && (inquiry.status === "bid_accepted" || inquiry.status === "confirmed") ? (
                     <button
                       type="button"
                       disabled={updatingStatus === "in_progress"}
@@ -573,7 +582,7 @@ export default function RequestDetailPage() {
                       {updatingStatus === "in_progress" ? "Starting..." : "Mark In Progress"}
                     </button>
                   ) : null}
-                  {inquiry.status === "in_progress" ? (
+                  {isBuyer && inquiry.status === "in_progress" ? (
                     <button
                       type="button"
                       disabled={updatingStatus === "completed"}
@@ -584,10 +593,10 @@ export default function RequestDetailPage() {
                       {updatingStatus === "completed" ? "Completing..." : "Mark Completed"}
                     </button>
                   ) : null}
-                  <button className="w-full flex items-center justify-center gap-2 bg-gray-100 text-gray-700 px-6 py-3 rounded-xl font-medium hover:bg-gray-200 transition-colors">
+                  {inquiry.provider_id ? <Link href={`/providers/${encodeURIComponent(inquiry.provider_id)}`} className="w-full flex items-center justify-center gap-2 bg-gray-100 text-gray-700 px-6 py-3 rounded-xl font-medium hover:bg-gray-200 transition-colors">
                     <UserIcon className="w-5 h-5" />
                     View Provider Profile
-                  </button>
+                  </Link> : null}
                 </>
               ) : (inquiry.status === "completed" || inquiry.status === "converted") ? (
                 <>

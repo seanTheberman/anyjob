@@ -303,9 +303,15 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
     )
   ) : [];
   const emailDelivered = emailResults.filter((result) => (
-    result.status === "fulfilled" && result.value?.ok === true && !(result.value?.body as AnyRecord | undefined)?.skipped
+    result.status === "fulfilled" && result.value?.ok === true && (result.value?.body as AnyRecord | undefined)?.sent === true
   )).length;
-  const emailFailed = emailResults.length - emailDelivered;
+  const emailQueued = emailResults.filter((result) => (
+    result.status === "fulfilled" && result.value?.ok === true && (result.value?.body as AnyRecord | undefined)?.queued === true
+  )).length;
+  const emailSkipped = emailResults.filter((result) => (
+    result.status === "fulfilled" && result.value?.ok === true && (result.value?.body as AnyRecord | undefined)?.skipped === true
+  )).length;
+  const emailFailed = emailResults.length - emailDelivered - emailQueued - emailSkipped;
   const pushResult = sendPush
     ? await sendExpoPushNotifications({ userIds: recipientIds, title, body: message, actionUrl, broadcastId })
     : { requested: 0, delivered: 0, failed: 0 };
@@ -320,7 +326,7 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
       recipientCount: recipientIds.length,
       title,
       actionUrl,
-      channels: { inApp: recipientIds.length, emailDelivered, emailFailed, push: pushResult },
+      channels: { inApp: recipientIds.length, emailDelivered, emailQueued, emailSkipped, emailFailed, push: pushResult },
     },
   });
 
@@ -328,7 +334,7 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
   revalidatePath("/admin/notifications");
   revalidatePath("/dashboard/notifications");
   revalidatePath("/pro/notifications");
-  redirect(`/admin/notifications?broadcast_sent=${recipientIds.length}&audience=${encodeURIComponent(audience)}&email_sent=${emailDelivered}&push_sent=${pushResult.delivered}&push_failed=${pushResult.failed}`);
+  redirect(`/admin/notifications?broadcast_sent=${recipientIds.length}&audience=${encodeURIComponent(audience)}&email_sent=${emailDelivered}&email_queued=${emailQueued}&email_skipped=${emailSkipped}&email_failed=${emailFailed}&push_sent=${pushResult.delivered}&push_failed=${pushResult.failed}`);
 }
 
 export async function markAdminNotificationRead(formData: FormData) {

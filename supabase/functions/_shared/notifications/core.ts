@@ -10,6 +10,16 @@ import {
 
 export type AnyRow = Record<string, any>;
 
+export function emailResultCounts(results: unknown[]) {
+  const has = (result: unknown, field: string) => Boolean(result && typeof result === "object" && (result as AnyRow)[field] === true);
+  return {
+    processed: results.length,
+    sent: results.filter((result) => has(result, "sent")).length,
+    queued: results.filter((result) => has(result, "queued")).length,
+    skipped: results.filter((result) => has(result, "skipped")).length,
+  };
+}
+
 export const LIVE_STATUSES = ["submitted", "approved"];
 export const CLOSED_STATUSES = [
   "accepted",
@@ -106,10 +116,19 @@ export async function createInAppNotification(input: {
   type: string;
   actionUrl?: string | null;
   data?: Record<string, unknown>;
+  dedupeKey?: string;
 }) {
   if (!input.userId) return;
   const supabase = createAdminClient();
-  await supabase.from("eloo_notifications").insert({
+  // A stable primary key makes a retried durable event safe without resetting read state.
+  let id: string | undefined;
+  if (input.dedupeKey) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${input.userId}:${input.dedupeKey}`));
+    const hex = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+    id = `${hex.slice(0,8)}-${hex.slice(8,12)}-5${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
+  }
+  const result = await supabase.from("eloo_notifications").insert({
+    ...(id ? { id } : {}),
     user_id: input.userId,
     title: input.title,
     message: input.message,
@@ -118,6 +137,7 @@ export async function createInAppNotification(input: {
     is_read: false,
     data: input.data || {},
   });
+  if (result?.error && !(id && result.error.code === "23505")) throw result.error;
 }
 
 export async function emailForUser(userId?: string | null, fallback?: string | null) {
@@ -168,7 +188,7 @@ export async function sendNotificationEmail(
     sourceTable: input.sourceTable || null,
     sourceId: input.sourceId || null,
     metadata: input.metadata || {},
-  });
+  }, { background: true });
 }
 
 export async function getServiceInquiry(jobId: string) {

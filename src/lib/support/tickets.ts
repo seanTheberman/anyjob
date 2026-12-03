@@ -121,6 +121,11 @@ export function supportPriorityScore(input: {
     waitingEscalation;
 }
 
+export function mapRequesterSupportTicketRow(row: Record<string, unknown>): SupportTicket {
+  const ticket = mapSupportTicketRow(row);
+  return { ...ticket, messages: ticket.messages.filter((message) => !message.internalNote) };
+}
+
 export function mapSupportTicketRow(row: Record<string, unknown>): SupportTicket {
   const rawMessages = Array.isArray(row.support_ticket_messages) ? row.support_ticket_messages : [];
   const createdAt = String(row.created_at || "");
@@ -169,4 +174,7 @@ export function mapSupportTicketRow(row: Record<string, unknown>): SupportTicket
       createdAt: String((message as Record<string, unknown>).created_at || ""),
     })).sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()),
   };
+}
+export function supportTicketPath(requesterType: unknown) {
+  return requesterType === "provider" || requesterType === "contractor" ? "/pro/help" : "/dashboard/help";
 }

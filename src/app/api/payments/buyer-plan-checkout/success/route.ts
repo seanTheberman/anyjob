@@ -5,7 +5,7 @@ import { recordCheckoutTransaction } from "@/lib/payments/transactions";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 function isoFromSeconds(value: unknown) {
   const seconds = Number(value);
@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
       description: `${plan.name} buyer subscription`,
     });
 
-    void notifyJobEvent({
+    scheduleJobEvent({
       action: "buyer_plan_subscription_success",
       userId,
       eventId: session.id,

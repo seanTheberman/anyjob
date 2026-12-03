@@ -21,11 +21,15 @@ interface ConversationListProps {
   selectedId?: string;
   onSelect: (conversation: Conversation) => void;
   autoSelectFirst?: boolean;
+  requestedConversationId?: string;
 }
 
-export function ConversationList({ currentUserId, selectedId, onSelect, autoSelectFirst = false }: ConversationListProps) {
+export function ConversationList({ currentUserId, selectedId, onSelect, autoSelectFirst = false, requestedConversationId }: ConversationListProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const handledRequest = useRef<string | undefined>(undefined);
   const selectedIdRef = useRef(selectedId);
   const onSelectRef = useRef(onSelect);
   const supabase = useMemo(() => createClient(), []);
@@ -36,23 +40,36 @@ export function ConversationList({ currentUserId, selectedId, onSelect, autoSele
   }, [onSelect, selectedId]);
 
   useEffect(() => {
+    let active = true;
+    let controller: AbortController | undefined;
     const fetchConversations = async () => {
-      setLoading(true);
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      setError(null);
       try {
-        const res = await fetch("/api/chat?action=conversations");
-        if (res.ok) {
-          const data = await res.json();
+        const res = await fetch("/api/chat?action=conversations", { signal: AbortSignal.any([current.signal, AbortSignal.timeout(20_000)]), cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not load conversations");
+        if (active && !current.signal.aborted) {
           const nextConversations = data.conversations || [];
           setConversations(nextConversations);
-          const shouldAutoSelect = autoSelectFirst && !selectedIdRef.current && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
+          if (requestedConversationId && handledRequest.current !== requestedConversationId) {
+            const requested = nextConversations.find((conversation: Conversation) => conversation.id === requestedConversationId);
+            handledRequest.current = requestedConversationId;
+            if (requested) onSelectRef.current(requested);
+            else setError("This conversation is unavailable. Choose another conversation or retry.");
+            return;
+          }
+          const shouldAutoSelect = autoSelectFirst && !requestedConversationId && !selectedIdRef.current && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
           if (shouldAutoSelect && nextConversations.length > 0) {
             onSelectRef.current(nextConversations[0]);
           }
         }
-      } catch (error) {
-        console.error("Error fetching conversations:", error);
+      } catch (caught) {
+        if (active && !current.signal.aborted) setError(caught instanceof Error ? caught.message : "Could not load conversations");
       } finally {
-        setLoading(false);
+        if (active && !current.signal.aborted) setLoading(false);
       }
     };
 
@@ -75,9 +92,11 @@ export function ConversationList({ currentUserId, selectedId, onSelect, autoSele
       .subscribe();
 
     return () => {
+      active = false;
+      controller?.abort();
       supabase.removeChannel(channel);
     };
-  }, [autoSelectFirst, supabase]);
+  }, [autoSelectFirst, supabase, requestedConversationId, retry, currentUserId]);
 
   if (loading) {
     return (
@@ -87,7 +106,7 @@ export function ConversationList({ currentUserId, selectedId, onSelect, autoSele
     );
   }
 
-  if (conversations.length === 0) {
+  if (conversations.length === 0 && !error) {
     return (
       <div className="text-center py-12">
         <MessageSquare className="w-10 h-10 text-gray-300 mx-auto mb-3" />
@@ -101,6 +120,10 @@ export function ConversationList({ currentUserId, selectedId, onSelect, autoSele
 
   return (
     <div className="divide-y divide-gray-100 dark:divide-gray-800">
+      {error ? <div role="alert" className="space-y-2 p-4 text-sm text-red-700">
+        <p>{error}</p>
+        <button type="button" onClick={() => { handledRequest.current = undefined; setRetry(value => value + 1); }} className="font-semibold underline">Retry</button>
+      </div> : null}
       {conversations.map((conv) => {
         const otherUser =
           conv.client_id === currentUserId ? conv.provider : conv.client;

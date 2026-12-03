@@ -3,6 +3,7 @@ import { CheckCircle, Star } from "lucide-react";
 
 import { BuyerPlanCheckoutButton } from "./BuyerPlanCheckoutButton";
 import { ProviderPlanCheckoutButton } from "./ProviderPlanCheckoutButton";
+import { BusinessPlanCheckoutButton } from "./BusinessPlanCheckoutButton";
 import {
   applicationLimitLabel,
   buyerLimitLabel,
@@ -205,17 +206,8 @@ function BusinessPlanCard({ plan, usageWindowDays }: { plan: BusinessPlanConfig;
         {businessLimitLabel(plan, usageWindowDays)}
       </p>
       <div className="mt-6">
-        <a
-          href={plan.href || "/register-business"}
-          className={[
-            "inline-flex h-12 w-full items-center justify-center rounded-xl px-4 text-sm font-bold transition",
-            plan.featured || hasPlanDiscount(plan)
-              ? "bg-red-600 text-white shadow-lg shadow-red-200 hover:bg-red-700"
-              : "bg-slate-950 text-white hover:bg-slate-800",
-          ].join(" ")}
-        >
-          {plan.cta || "Choose plan"}
-        </a>
+        <BusinessPlanCheckoutButton planId={plan.id} label={plan.cta || "Choose plan"}
+          isFree={plan.priceMonthly <= 0} featured={plan.featured || hasPlanDiscount(plan)} />
       </div>
       <PlanPerks perks={plan.perks} />
     </article>

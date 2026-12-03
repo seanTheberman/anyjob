@@ -11,6 +11,7 @@ export async function syncReviewRatings(input: { userId?: string | null; reviewI
   try {
     const response = await fetch(`${supabaseUrl}/functions/v1/sync-review-ratings`, {
       method: "POST",
+      signal: AbortSignal.timeout(15_000),
       headers: {
         "Content-Type": "application/json",
         apikey: serviceRoleKey,

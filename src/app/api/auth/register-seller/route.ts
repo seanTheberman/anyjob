@@ -186,6 +186,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!authData.user.identities?.length) {
+      return NextResponse.json({ error: "Please sign in or recover your existing account to continue." }, { status: 409 });
+    }
+
+    // The signed location and pending KYC state are server-validated, not client-writable authority fields.
+    const profileAdmin = createAdminSupabaseClient() as never as { from(table: string): any };
+    const { data: existingProfile, error: existingProfileError } = await profileAdmin
+      .from("eloo_profiles").select("role").eq("id", authData.user.id).maybeSingle();
+    if (existingProfileError) {
+      return NextResponse.json({ error: "Could not check your account. Please retry." }, { status: 503 });
+    }
+    if (existingProfile?.role === "admin") {
+      return NextResponse.json({ error: "This account cannot be replaced by provider registration." }, { status: 409 });
+    }
+
     const availabilityMetadata = {
       providerAccountType,
       businessName: providerBusinessName || null,
@@ -195,7 +210,7 @@ export async function POST(request: NextRequest) {
     };
 
     // Insert seller profile data
-    const { error: sellerError } = await supabase
+    const { error: sellerError } = await profileAdmin
       .from('sellers')
       .insert([
         {
@@ -242,7 +257,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { error: profileError } = await supabase
+    const { error: profileError } = await profileAdmin
       .from('eloo_profiles')
       .upsert({
         id: authData.user.id,

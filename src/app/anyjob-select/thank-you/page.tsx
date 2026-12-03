@@ -18,6 +18,13 @@ function messageFor(status: string) {
       icon: MailCheck,
     };
   }
+  if (status === "reconciliation_required") {
+    return {
+      title: "Payment needs review",
+      body: "Your payment was received, but the booking could not be confirmed. Please contact AnyJob support before making another payment.",
+      icon: CreditCard,
+    };
+  }
   if (status === "cancelled") {
     return {
       title: "Payment cancelled",
@@ -52,7 +59,7 @@ export default async function AnyJobSelectThankYouPage({ searchParams }: { searc
         {job ? <p className="mt-3 text-sm font-bold text-slate-500">Reference: {job}</p> : null}
 
         <div className="mt-8 flex flex-col gap-3">
-          {token && status !== "paid" && status !== "invalid" ? (
+          {token && ["selected", "cancelled", "payment_unavailable"].includes(status) ? (
             <Link
               href={`/api/payments/anyjob-select-quote-checkout?token=${encodeURIComponent(token)}`}
               className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-red-600 px-5 text-sm font-black text-white hover:bg-red-700"

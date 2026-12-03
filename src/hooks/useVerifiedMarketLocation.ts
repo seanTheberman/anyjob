@@ -27,28 +27,26 @@ export function useVerifiedMarketLocation(autoRequest = true) {
   const [error, setError] = useState("");
 
   const requestLocation = useCallback(async () => {
-    if (!navigator.geolocation) {
-      setError("Location is not available in this browser.");
-      return null;
-    }
     setLoading(true);
     setError("");
     try {
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      // A missing GPS fix must not prevent server-verified IP location resolution.
+      const position = navigator.geolocation ? await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: false,
           timeout: 15_000,
           maximumAge: 5 * 60_000,
         });
-      });
+      }).catch(() => null) : null;
       const response = await fetch("/api/location/resolve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        signal: AbortSignal.timeout(20_000),
+        body: JSON.stringify(position ? {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
           accuracyMeters: position.coords.accuracy,
-        }),
+        } : {}),
       });
       const payload = (await response.json().catch(() => ({}))) as ResolveResponse;
       if (!response.ok || !payload.location || !payload.token) {

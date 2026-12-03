@@ -6,6 +6,7 @@ import {
   getServiceInquiry,
   profileForUser,
   sendNotificationEmail,
+  emailResultCounts,
 } from "./core.ts";
 import { cleanText } from "../tokens.ts";
 
@@ -26,6 +27,7 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
       { userId: providerUserId, actionUrl: `/pro/jobs/${job.id}`, role: "provider" },
     ].filter((recipient) => recipient.userId);
 
+    const results = [];
     for (const recipient of recipients) {
       await createInAppNotification({
         userId: recipient.userId,
@@ -35,7 +37,7 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
         actionUrl: recipient.actionUrl,
         data: { job_id: job.id, status },
       });
-      await sendNotificationEmail(context, {
+      results.push(await sendNotificationEmail(context, {
         eventKey: "jobs.status_changed",
         dedupeKey: `job-status:${job.id}:${status}:${recipient.userId}:${cleanText(body.changedAt)}`,
         userId: recipient.userId,
@@ -48,9 +50,9 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
         sourceTable: "service_inquiries",
         sourceId: job.id,
         metadata: { status, recipient_role: recipient.role },
-      });
+      }));
     }
-    return { ok: true, delivered: recipients.length };
+    return { ok: true, ...emailResultCounts(results) };
   }
 
   await createInAppNotification({
@@ -58,6 +60,7 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
     title: "Booking confirmed",
     message: "Your first payment is complete. Chat and job coordination are now unlocked.",
     type: "booking_payment_confirmed",
+    dedupeKey: `booking:${job.id}:${body.bidId || ""}:buyer`,
     actionUrl: `/dashboard/requests/${job.id}`,
     data: { job_id: job.id, provider_user_id: providerUserId },
   });
@@ -67,6 +70,7 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
     title: "Your quote was accepted",
     message: "The buyer has paid the booking confirmation. You can now coordinate the job.",
     type: "provider_quote_accepted",
+    dedupeKey: `booking:${job.id}:${body.bidId || ""}:provider`,
     actionUrl: `/pro/jobs/${job.id}`,
     data: { job_id: job.id, buyer_user_id: buyerUserId },
   });

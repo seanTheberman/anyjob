@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 import { timingSafeEqual } from "node:crypto";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 cloudinary.config({
   cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -85,7 +85,7 @@ async function syncKycUpload(
 
 function notifyKycUpload(userId: string, imageType: UploadType, eventId: string) {
   if (imageType !== "id_document" && imageType !== "selfie_video") return;
-  void notifyJobEvent({
+  scheduleJobEvent({
     action: "verification_documents_submitted",
     userId,
     eventId,

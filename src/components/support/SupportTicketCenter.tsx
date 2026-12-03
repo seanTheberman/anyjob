@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, Loader2, MessageSquare, Plus, Send } from "lucide-react";
 
 import {
@@ -44,6 +44,8 @@ export function SupportTicketCenter({
   const [showForm, setShowForm] = useState(initialShowForm);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyPending, setReplyPending] = useState<string | null>(null);
   const [form, setForm] = useState({
     requesterType: defaultRequesterType,
     category: "account",
@@ -86,6 +88,45 @@ export function SupportTicketCenter({
     setForm((current) => ({ ...current, [field]: value }));
     setError(null);
     setSuccess(null);
+  }
+
+  const replyAttempts = useRef(new Map<string, { message: string; id: string }>());
+
+  async function sendReply(ticketId: string) {
+    const message = (replyDrafts[ticketId] || "").trim();
+    if (!message || replyPending) return;
+    setReplyPending(ticketId);
+    setError(null);
+    setSuccess(null);
+    try {
+      const prior = replyAttempts.current.get(ticketId);
+      const attempt = prior?.message === message ? prior : { message, id: crypto.randomUUID() };
+      replyAttempts.current.set(ticketId, attempt);
+      const response = await fetch("/api/support/tickets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticketId, message, messageId: attempt.id }),
+        signal: AbortSignal.timeout(25_000),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not send reply.");
+      setTickets((current) => current.map((ticket) => ticket.id !== ticketId ? ticket : {
+        ...ticket,
+        status: body.status,
+        resolvedAt: "",
+        messages: [...ticket.messages.filter(existing => existing.id !== body.reply.id), {
+          id: body.reply.id, ticketId, senderRole: "user", body: message,
+          internalNote: false, createdAt: body.reply.created_at,
+        }],
+      }));
+      replyAttempts.current.delete(ticketId);
+      setReplyDrafts((current) => ({ ...current, [ticketId]: "" }));
+      setSuccess("Reply sent to support.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not send reply.");
+    } finally {
+      setReplyPending(null);
+    }
   }
 
   async function submitTicket(event: React.FormEvent<HTMLFormElement>) {
@@ -257,12 +298,26 @@ export function SupportTicketCenter({
                     <span>Opened {ticket.ageLabel} ago</span>
                   </div>
                 </div>
-                {ticket.messages.length ? (
-                  <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
-                    <span className="font-medium text-gray-900">Latest update:</span>{" "}
-                    {ticket.messages[ticket.messages.length - 1]?.body.slice(0, 180)}
-                  </div>
-                ) : null}
+                <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
+                  {ticket.messages.filter((message) => !message.internalNote).map((message) => (
+                    <div key={message.id} className="text-sm text-gray-700">
+                      <p className="font-medium">{message.senderRole === "admin" ? "AnyJob support" : "You"}</p>
+                      <p className="whitespace-pre-wrap break-words">{message.body}</p>
+                    </div>
+                  ))}
+                  <label className="block text-sm font-medium" htmlFor={`reply-${ticket.id}`}>Reply to {formatTicketNumber(ticket.ticketNumber)}</label>
+                  <textarea
+                    id={`reply-${ticket.id}`}
+                    value={replyDrafts[ticket.id] || ""}
+                    onChange={(event) => setReplyDrafts((current) => ({ ...current, [ticket.id]: event.target.value }))}
+                    maxLength={5000}
+                    rows={3}
+                    className="w-full rounded-lg border border-gray-300 p-3 text-sm"
+                  />
+                  <button type="button" onClick={() => sendReply(ticket.id)} disabled={Boolean(replyPending) || !replyDrafts[ticket.id]?.trim()} className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                    <Send className="h-4 w-4" />{replyPending === ticket.id ? "Sending..." : "Send reply"}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

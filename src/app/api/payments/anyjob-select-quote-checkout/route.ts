@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { acceptBidAndUnlockChat } from "@/lib/bids/accept-bid";
-import { verifyAnyJobSelectToken } from "@/lib/anyjob-select";
+import { isAnyJobSelectInquiry, verifyAnyJobSelectToken } from "@/lib/anyjob-select";
 import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
 import { getStripe, getStripeSecretKey } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
 
 async function selectedQuote(token: string) {
   const supabase = createAdminSupabaseClient() as never as { from(table: string): any };
@@ -28,14 +28,16 @@ async function selectedQuoteFromSignedToken(token: string) {
     .eq("inquiry_id", payload.inquiryId)
     .maybeSingle();
   if (error || !bid) return null;
-  return {
-    id: `signed:${payload.bidId}`,
-    token,
-    recipient_email: payload.recipientEmail,
-    status: "selected",
-    signedTokenFallback: true,
-    bid,
-  };
+  const inquiry = Array.isArray(bid.inquiry) ? bid.inquiry[0] : bid.inquiry;
+  const recipient = String(inquiry?.select_quote_recipient_email || inquiry?.email || "").toLowerCase();
+  if (!inquiry || !isAnyJobSelectInquiry(inquiry) || recipient !== payload.recipientEmail.toLowerCase()) return null;
+  // Old signed email links must acquire a durable selection before taking money.
+  const { error: persistError } = await supabase.from("admin_select_quote_acceptances").upsert({
+    inquiry_id: payload.inquiryId, bid_id: payload.bidId, token,
+    recipient_email: payload.recipientEmail, status: "selected", selected_at: new Date().toISOString(),
+  }, { onConflict: "token", ignoreDuplicates: true });
+  if (persistError) throw persistError;
+  return selectedQuote(token);
 }
 
 export async function GET(request: NextRequest) {
@@ -47,13 +49,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    let selection = null;
-    try {
-      selection = await selectedQuote(token);
-    } catch (error) {
-      console.error("AnyJob Select table lookup failed, trying signed token:", error);
-      selection = await selectedQuoteFromSignedToken(token);
-    }
+    const selection = await selectedQuote(token) || await selectedQuoteFromSignedToken(token);
     const bid = selection?.bid;
     const inquiry = Array.isArray(bid?.inquiry) ? bid?.inquiry[0] : bid?.inquiry;
     if (!selection || !bid || !inquiry || !["selected", "emailed"].includes(String(selection.status || ""))) {
@@ -61,32 +57,23 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(fallbackUrl);
     }
 
+    const openStatuses = inquiry.request_visibility === "private" ? ["approved", "submitted", "pending"] : ["approved", "submitted"];
+    if (bid.status !== "pending" || !openStatuses.includes(inquiry.status) || !inquiry.user_id ||
+        (inquiry.request_visibility === "private" && (inquiry.provider_decision_status !== "accepted" || inquiry.target_provider_id !== bid.provider_id)) ||
+        await usersHaveBlockedEachOther(inquiry.user_id, bid.provider_id)) {
+      fallbackUrl.searchParams.set("status", "unavailable");
+      return NextResponse.redirect(fallbackUrl);
+    }
+
     const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0));
-    if (breakdown.bookingToken <= 0) {
+    if (!Number.isFinite(Number(bid.amount)) || Number(bid.amount) <= 0 || breakdown.bookingToken <= 0) {
       fallbackUrl.searchParams.set("status", "invalid_amount");
       fallbackUrl.searchParams.set("token", token);
       return NextResponse.redirect(fallbackUrl);
     }
 
     if (process.env.ANYJOB_SELECT_STRIPE_ENABLED !== "true" || !getStripeSecretKey()) {
-      const dummyPaymentsAllowed =
-        process.env.NODE_ENV !== "production" && process.env.PAYMENTS_DUMMY_MODE === "true";
-
-      if (!dummyPaymentsAllowed) {
-        fallbackUrl.searchParams.set("status", "payment_unavailable");
-        return NextResponse.redirect(fallbackUrl);
-      }
-
-      const supabase = createAdminSupabaseClient() as any;
-      await acceptBidAndUnlockChat(supabase, { ...bid, inquiry });
-      if (!selection.signedTokenFallback) {
-        await supabase
-          .from("admin_select_quote_acceptances")
-          .update({ status: "paid", paid_at: new Date().toISOString() })
-          .eq("id", selection.id);
-      }
-      fallbackUrl.searchParams.set("status", "paid");
-      fallbackUrl.searchParams.set("mode", "dummy");
+      fallbackUrl.searchParams.set("status", "payment_unavailable");
       return NextResponse.redirect(fallbackUrl);
     }
 

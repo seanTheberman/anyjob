@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 
 import { notificationFunctionByAction } from "@/lib/notifications/event-catalog";
 
@@ -61,4 +62,10 @@ export async function notifyJobEvent(payload: Record<string, unknown>) {
   }
 
   return result;
+}
+
+export function scheduleJobEvent(payload: Record<string, unknown>) {
+  after(async () => {
+    await notifyJobEvent(payload);
+  });
 }

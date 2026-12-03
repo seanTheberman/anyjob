@@ -28,6 +28,7 @@ export async function notifyShiftActivity(context: TenantContext, body: Record<s
       title,
       message: notifyBusiness ? `${providerName} has an update on your shift.` : "Your shift has an update.",
       type: action,
+      dedupeKey: action === "shift_payment_received" ? `${action}:${applicationId}:${recipientId}` : undefined,
       actionUrl: actionPath,
       data: { application_id: applicationId, post_id: postId, provider_user_id: providerUserId },
     });

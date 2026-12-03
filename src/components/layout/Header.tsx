@@ -243,7 +243,7 @@ export function Header() {
         ? "text-gray-600 dark:text-gray-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50"
         : "text-white/90 hover:text-white hover:bg-white/10";
     const isAuthenticated = Boolean(user || account);
-    const isAuthPending = !authResolved && !isAuthenticated;
+    const isAuthPending = loggingOut || (!authResolved && !isAuthenticated);
     const dashboardHref = userRole === "admin" ? "/admin" : userRole === "provider" || userRole === "seller" ? "/pro" : hasBusinessProfile ? "/dashboard/business" : "/dashboard";
     const isProviderAccount = userRole === "provider" || userRole === "seller";
     const canWorkShifts = Boolean(account?.canWorkShifts || account?.providerWorkMode === "shift" || account?.providerWorkMode === "both");
@@ -283,9 +283,13 @@ export function Header() {
         setUserRole(null);
         setHasBusinessProfile(false);
         setAuthResolved(true);
-        await logoutClientSession();
         router.replace("/");
-        router.refresh();
+        try {
+            await logoutClientSession();
+            router.refresh();
+        } finally {
+            setLoggingOut(false);
+        }
     }
 
     return (

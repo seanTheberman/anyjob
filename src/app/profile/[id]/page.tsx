@@ -1,21 +1,25 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, MapPin, Mail, Star, Calendar } from "lucide-react";
+import { ArrowLeft, MapPin, Mail, Star } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 interface Profile {
   id: string;
   first_name: string;
   last_name: string;
-  email?: string;
   profile_image_url?: string;
+  avatar_url?: string;
   bio?: string;
   city?: string;
   created_at?: string;
+  rating?: number;
+  review_count?: number;
 }
 
 export default function PublicProfilePage({ params }: { params: Promise<{ id: string }> }) {
+  const router = useRouter();
   const [profileId, setProfileId] = useState<string>("");
   
   useEffect(() => {
@@ -27,12 +31,22 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
 
   useEffect(() => {
     if (!profileId) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setProfile(null);
 
     const fetchProfile = async () => {
+      let redirecting = false;
       try {
-        const response = await fetch(`/api/profile/${profileId}`);
+        const response = await fetch(`/api/profile/${encodeURIComponent(profileId)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]) });
         if (response.ok) {
           const data = await response.json();
+          if (controller.signal.aborted) return;
+          if (data.provider?.id) {
+            redirecting = true;
+            router.replace(`/providers/${encodeURIComponent(data.provider.id)}`);
+            return;
+          }
           if (!data.error) {
             setProfile(data as Profile);
           }
@@ -40,12 +54,13 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
       } catch (error) {
         console.error("Error fetching profile:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted && !redirecting) setLoading(false);
       }
     };
 
     fetchProfile();
-  }, [profileId]);
+    return () => controller.abort();
+  }, [profileId, router]);
 
   if (loading) {
     return (
@@ -79,13 +94,14 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto py-8 px-4">
-        <Link
-          href="/pro/messages"
+        <button
+          type="button"
+          onClick={() => window.history.length > 1 ? router.back() : router.push("/")}
           className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Messages
-        </Link>
+          Back
+        </button>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           {/* Header */}
@@ -93,11 +109,11 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
           
           <div className="px-6 pb-6">
             {/* Profile Info */}
-            <div className="flex items-end -mt-16 mb-6">
-              <div className="w-32 h-32 rounded-full border-4 border-white bg-gray-200 flex items-center justify-center overflow-hidden">
-                {profile.profile_image_url ? (
+            <div className="relative -mt-16 mb-6 flex flex-wrap items-end gap-4">
+              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full border-4 border-white bg-gray-200 flex items-center justify-center sm:h-32 sm:w-32">
+                {profile.profile_image_url || profile.avatar_url ? (
                   <img
-                    src={profile.profile_image_url}
+                    src={profile.profile_image_url || profile.avatar_url}
                     alt={`${profile.first_name} ${profile.last_name}`}
                     className="w-full h-full object-cover"
                   />
@@ -109,30 +125,26 @@ export default function PublicProfilePage({ params }: { params: Promise<{ id: st
                   </div>
                 )}
               </div>
-              <div className="ml-6 mb-4">
-                <h1 className="text-2xl font-bold text-gray-900">
+              <div className="min-w-0 flex-1 pt-16">
+                <h1 className="break-words text-xl font-bold text-gray-900 sm:text-2xl">
                   {profile.first_name} {profile.last_name}
                 </h1>
-                <p className="text-gray-600">Member since {profile.created_at ? new Date(profile.created_at).getFullYear() : '2026'}</p>
+                {profile.created_at && <p className="text-gray-600">Member since {new Date(profile.created_at).getFullYear()}</p>}
               </div>
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-3 gap-4 mb-8">
+            <div className="mb-8 grid grid-cols-2 gap-4 border-y py-4">
               <div className="text-center p-4 bg-gray-50 rounded-lg">
-                <div className="text-2xl font-bold text-gray-900">4.8</div>
+                <div className="text-2xl font-bold text-gray-900">{Number(profile.review_count) > 0 && Number.isFinite(Number(profile.rating)) ? Number(profile.rating).toFixed(1) : "--"}</div>
                 <div className="text-sm text-gray-600 flex items-center justify-center gap-1">
                   <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
                   Rating
                 </div>
               </div>
               <div className="text-center p-4 bg-gray-50 rounded-lg">
-                <div className="text-2xl font-bold text-gray-900">127</div>
-                <div className="text-sm text-gray-600">Completed Jobs</div>
-              </div>
-              <div className="text-center p-4 bg-gray-50 rounded-lg">
-                <div className="text-2xl font-bold text-gray-900">98%</div>
-                <div className="text-sm text-gray-600">On-time Rate</div>
+                <div className="text-2xl font-bold text-gray-900">{Number(profile.review_count) || 0}</div>
+                <div className="text-sm text-gray-600">Reviews</div>
               </div>
             </div>
 

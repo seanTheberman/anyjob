@@ -1,26 +1,29 @@
 import { calculateShiftAgreedAmount } from "@/lib/shift-payments";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 import { getStripe, getStripeSecretKey } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { viewerCountryCode } from "@/lib/location/market-location";
+import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function money(value: unknown) {
-  const numeric = Number(value || 0);
-  return Math.round(numeric * 100) / 100;
-}
-
 type LooseAdminClient = {
   from: (table: string) => any;
+  rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: any; error: { code?: string; message?: string } | null }>;
 };
 
 type LooseRow = Record<string, any>;
+
+function transitionFailure(error: { code?: string }) {
+  const status = error.code === "PGRST202" ? 503 : error.code === "P0002" ? 404 : error.code === "22023" ? 400 : error.code === "P0001" ? 409 : 500;
+  return NextResponse.json({ error: status === 503 ? "Shift processing is temporarily unavailable. Please retry later."
+    : "This shift could not be updated safely. Refresh its status or contact support." }, { status });
+}
 
 async function getUser() {
   const supabase = await createServerSupabaseClient();
@@ -116,6 +119,9 @@ export async function POST(request: NextRequest) {
     if (!applicationId || !action) {
       return NextResponse.json({ error: "Application and action are required" }, { status: 400 });
     }
+    if (!["accept", "reject", "pay", "complete"].includes(action)) {
+      return NextResponse.json({ error: "Unsupported shift action" }, { status: 400 });
+    }
 
     const admin = createAdminSupabaseClient() as never as LooseAdminClient;
     const { data: application, error: appError } = await admin
@@ -132,20 +138,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Shift application not found" }, { status: 404 });
     }
 
-    const post = application.post;
+    const post = Array.isArray(application.post) ? application.post[0] : application.post;
     if (post?.country_code !== marketCountry) {
       return NextResponse.json({ error: "This application is outside your marketplace country" }, { status: 403 });
     }
 
     if (action === "reject") {
+      if (application.status !== "applied") {
+        return NextResponse.json({ error: "Only pending applications can be rejected" }, { status: 409 });
+      }
       const { data, error } = await admin
         .from("shift_applications")
         .update({ status: "rejected" })
         .eq("id", applicationId)
+        .eq("status", "applied")
         .select("*")
-        .single();
+        .maybeSingle();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      void notifyJobEvent({
+      if (!data) return NextResponse.json({ error: "This application has changed. Refresh and retry." }, { status: 409 });
+      scheduleJobEvent({
         action: "shift_application_rejected",
         tenantSlug: "default",
         applicationId,
@@ -153,55 +164,30 @@ export async function POST(request: NextRequest) {
         ownerUserId: application.owner_user_id,
         providerUserId: application.provider_user_id,
         message: `${post?.role_title || "Shift"} application was not selected.`,
-      }).then((result) => {
-        if (!result.ok) console.error("Shift rejection email failed:", result);
       });
       return NextResponse.json({ application: data });
     }
 
     if (action === "accept") {
+      if (await usersHaveBlockedEachOther(user.id, application.provider_user_id)) {
+        return NextResponse.json({ error: "This account is blocked." }, { status: 403 });
+      }
       if (application.status !== "applied" && application.status !== "accepted") {
         return NextResponse.json({ error: "Only applied shifts can be accepted" }, { status: 409 });
       }
-
-      const agreedAmount = calculateShiftAgreedAmount(post, application);
-      const platformFee = 0;
-      const totalCharged = money(agreedAmount + platformFee);
-
-      const [appResult, paymentResult] = await Promise.all([
-        admin
-          .from("shift_applications")
-          .update({ status: "accepted", accepted_at: new Date().toISOString() })
-          .eq("id", applicationId)
-          .select("*")
-          .single(),
-        admin
-          .from("shift_escrow_payments")
-          .upsert(
-            {
-              business_work_post_id: application.business_work_post_id,
-              shift_application_id: application.id,
-              business_id: application.business_id,
-              owner_user_id: application.owner_user_id,
-              provider_user_id: application.provider_user_id,
-              agreed_amount: agreedAmount,
-              platform_fee: platformFee,
-              total_charged: totalCharged,
-              currency: "EUR",
-              status: "requires_payment",
-            },
-            { onConflict: "shift_application_id" }
-          )
-          .select("*")
-          .single(),
-      ]);
-
-      if (appResult.error || paymentResult.error) {
-        return NextResponse.json({ error: appResult.error?.message || paymentResult.error?.message }, { status: 500 });
+      if (application.status === "applied" && !["approved", "submitted"].includes(post?.status)) {
+        return NextResponse.json({ error: "This shift is no longer open for acceptance" }, { status: 409 });
       }
 
-      await admin.from("business_work_posts").update({ status: "filled" }).eq("id", application.business_work_post_id);
-      void notifyJobEvent({
+      const agreedAmount = calculateShiftAgreedAmount(post, application);
+      if (application.status === "applied" && (agreedAmount === null || !Number.isFinite(agreedAmount) || agreedAmount <= 0)) {
+        return NextResponse.json({ error: "Agree a valid rate and schedule before accepting this shift" }, { status: 400 });
+      }
+      const { data: result, error } = await admin.rpc("transition_shift_payment", {
+        p_application_id: applicationId, p_owner_user_id: user.id, p_action: "accept", p_amount: agreedAmount, p_currency: "EUR",
+      });
+      if (error) return transitionFailure(error);
+      if (result.changed) scheduleJobEvent({
         action: "shift_application_accepted",
         tenantSlug: "default",
         applicationId,
@@ -209,10 +195,8 @@ export async function POST(request: NextRequest) {
         ownerUserId: application.owner_user_id,
         providerUserId: application.provider_user_id,
         message: `${post?.role_title || "Shift"} application accepted. Payment is now required to hold the work.`,
-      }).then((result) => {
-        if (!result.ok) console.error("Shift acceptance email failed:", result);
       });
-      return NextResponse.json({ application: appResult.data, payment: paymentResult.data });
+      return NextResponse.json(result);
     }
 
     const { data: payment, error: paymentLookupError } = await admin
@@ -228,68 +212,27 @@ export async function POST(request: NextRequest) {
     if (!payment) {
       return NextResponse.json({ error: "Accept the provider before payment actions" }, { status: 409 });
     }
+    if (application.status !== "accepted" && !(action === "complete" && application.status === "completed" && payment.status === "released")) {
+      return NextResponse.json({ error: "Only accepted shifts can be paid or completed" }, { status: 409 });
+    }
 
     if (action === "pay") {
+      if (!["submitted", "approved", "filled"].includes(post?.status)) {
+        return NextResponse.json({ error: "This shift is no longer available for payment" }, { status: 409 });
+      }
       if (payment.status !== "requires_payment") {
         return NextResponse.json({ error: "Payment is not waiting for business payment" }, { status: 409 });
       }
 
-      if (Number(payment.total_charged || 0) <= 0) {
+      if (!Number.isFinite(Number(payment.total_charged)) || Number(payment.total_charged) <= 0) {
         return NextResponse.json({ error: "Payment amount is invalid" }, { status: 400 });
       }
 
       if (process.env.STRIPE_ENABLED !== "true" || !getStripeSecretKey()) {
-        const dummyPaymentsAllowed =
-          process.env.NODE_ENV !== "production" && process.env.PAYMENTS_DUMMY_MODE === "true";
-
-        if (!dummyPaymentsAllowed) {
-          return NextResponse.json(
-            { error: "Shift payment is temporarily unavailable. Please try again later." },
-            { status: 503 },
-          );
-        }
-
-        const reference = `ANYJOB-SHIFT-LOCAL-${String(payment.id).slice(0, 8).toUpperCase()}`;
-        const [paymentResult, walletResult] = await Promise.all([
-          admin
-            .from("shift_escrow_payments")
-            .update({ status: "held", paid_at: new Date().toISOString(), payment_reference: reference })
-            .eq("id", payment.id)
-            .select("*")
-            .single(),
-          admin
-            .from("provider_wallet_entries")
-            .upsert(
-              {
-                provider_user_id: payment.provider_user_id,
-                source_type: "shift_payment",
-                source_id: payment.id,
-                amount: payment.agreed_amount,
-                currency: payment.currency || "EUR",
-                status: "pending",
-                description: `${post.role_title || "Shift work"} payment held by AnyJob`,
-              },
-              { onConflict: "source_type,source_id" }
-            )
-            .select("*")
-            .single(),
-        ]);
-
-        if (paymentResult.error || walletResult.error) {
-          return NextResponse.json({ error: paymentResult.error?.message || walletResult.error?.message }, { status: 500 });
-        }
-        void notifyJobEvent({
-          action: "shift_payment_received",
-          tenantSlug: "default",
-          applicationId,
-          postId: application.business_work_post_id,
-          ownerUserId: application.owner_user_id,
-          providerUserId: payment.provider_user_id,
-          message: `${post?.role_title || "Shift"} payment is held by AnyJob.`,
-        }).then((result) => {
-          if (!result.ok) console.error("Shift payment email failed:", result);
-        });
-        return NextResponse.json({ payment: paymentResult.data, walletEntry: walletResult.data, localPayment: true });
+        return NextResponse.json(
+          { error: "Shift payment is temporarily unavailable. Please try again later." },
+          { status: 503 },
+        );
       }
 
       const stripe = getStripe();
@@ -321,93 +264,25 @@ export async function POST(request: NextRequest) {
           provider_user_id: application.provider_user_id,
         },
         success_url: `${origin}/api/payments/shift-escrow-checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/dashboard/business?payment=cancelled`,
-      });
+        cancel_url: `${origin}/dashboard/business?payment=cancelled&application=${encodeURIComponent(application.id)}`,
+      }, { idempotencyKey: `shift-payment-${payment.id}` });
 
       return NextResponse.json({ checkoutUrl: session.url, sessionId: session.id });
     }
 
-    if (action === "mark-paid") {
-      const reference = `ANYJOB-SHIFT-${String(payment.id).slice(0, 8).toUpperCase()}`;
-      const [paymentResult, walletResult] = await Promise.all([
-        admin
-          .from("shift_escrow_payments")
-          .update({ status: "held", paid_at: new Date().toISOString(), payment_reference: reference })
-          .eq("id", payment.id)
-          .select("*")
-          .single(),
-        admin
-          .from("provider_wallet_entries")
-          .upsert(
-            {
-              provider_user_id: payment.provider_user_id,
-              source_type: "shift_payment",
-              source_id: payment.id,
-              amount: payment.agreed_amount,
-              currency: payment.currency || "EUR",
-              status: "pending",
-              description: `${post.role_title || "Shift work"} payment held by AnyJob`,
-            },
-            { onConflict: "source_type,source_id" }
-          )
-          .select("*")
-          .single(),
-      ]);
-
-      if (paymentResult.error || walletResult.error) {
-        return NextResponse.json({ error: paymentResult.error?.message || walletResult.error?.message }, { status: 500 });
-      }
-      void notifyJobEvent({
-        action: "shift_payment_received",
-        tenantSlug: "default",
-        applicationId,
-        postId: application.business_work_post_id,
-        ownerUserId: application.owner_user_id,
-        providerUserId: payment.provider_user_id,
-        message: `${post?.role_title || "Shift"} payment is held by AnyJob.`,
-      }).then((result) => {
-        if (!result.ok) console.error("Shift payment email failed:", result);
-      });
-      return NextResponse.json({ payment: paymentResult.data, walletEntry: walletResult.data });
-    }
-
     if (action === "complete") {
-      if (payment.status !== "held" && payment.status !== "released") {
+      if (application.status === "completed" && payment.status === "released") {
+        return NextResponse.json({ application, payment });
+      }
+      if (payment.status !== "held") {
         return NextResponse.json({ error: "Business must pay AnyJob before completing the shift" }, { status: 409 });
       }
 
-      const now = new Date().toISOString();
-      const [appResult, paymentResult, walletResult, postResult] = await Promise.all([
-        admin.from("shift_applications").update({ status: "completed", completed_at: now }).eq("id", applicationId).select("*").single(),
-        admin.from("shift_escrow_payments").update({ status: "released", released_at: now }).eq("id", payment.id).select("*").single(),
-        admin
-          .from("provider_wallet_entries")
-          .upsert(
-            {
-              provider_user_id: payment.provider_user_id,
-              source_type: "shift_payment",
-              source_id: payment.id,
-              amount: payment.agreed_amount,
-              currency: payment.currency || "EUR",
-              status: "available",
-              description: `${post.role_title || "Shift work"} credited after completion`,
-              available_at: now,
-            },
-            { onConflict: "source_type,source_id" }
-          )
-          .select("*")
-          .single(),
-        admin.from("business_work_posts").update({ status: "completed" }).eq("id", application.business_work_post_id).select("*").single(),
-      ]);
-
-      if (appResult.error || paymentResult.error || walletResult.error || postResult.error) {
-        return NextResponse.json(
-          { error: appResult.error?.message || paymentResult.error?.message || walletResult.error?.message || postResult.error?.message },
-          { status: 500 }
-        );
-      }
-
-      void notifyJobEvent({
+      const { data: result, error } = await admin.rpc("transition_shift_payment", {
+        p_application_id: applicationId, p_owner_user_id: user.id, p_action: "complete",
+      });
+      if (error) return transitionFailure(error);
+      if (result.changed) scheduleJobEvent({
         action: "shift_completed",
         tenantSlug: "default",
         applicationId,
@@ -415,10 +290,8 @@ export async function POST(request: NextRequest) {
         ownerUserId: application.owner_user_id,
         providerUserId: payment.provider_user_id,
         message: `${post?.role_title || "Shift"} is completed and payment has been released.`,
-      }).then((result) => {
-        if (!result.ok) console.error("Shift completion email failed:", result);
       });
-      return NextResponse.json({ application: appResult.data, payment: paymentResult.data, walletEntry: walletResult.data });
+      return NextResponse.json(result);
     }
 
     return NextResponse.json({ error: "Unsupported shift action" }, { status: 400 });

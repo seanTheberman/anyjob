@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 const REPORT_REASONS = new Set([
   "harassment",
@@ -36,7 +36,14 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ blocks: data || [] });
+  const ids = (data || []).map((row: { blocked_user_id: string }) => row.blocked_user_id);
+  const profiles = ids.length
+    ? await untypedDatabase().from("eloo_profiles").select("id,first_name,last_name").in("id", ids)
+    : { data: [] };
+  const names = new Map((profiles.data || []).map((row: { id: string; first_name?: string; last_name?: string }) =>
+    [row.id, [row.first_name, row.last_name].filter(Boolean).join(" ")],
+  ));
+  return NextResponse.json({ blocks: (data || []).map((row: { blocked_user_id: string }) => ({ ...row, name: names.get(row.blocked_user_id) || "User" })) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -102,28 +109,24 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  void Promise.all([
-    notifyJobEvent({
-      action: "safety_report_received",
-      userId: user.id,
-      email: user.email,
-      reportId: data.id,
-      eventId: data.id,
-      status: "open",
-      reason,
-      sourceTable: "user_safety_reports",
-    }),
-    notifyJobEvent({
-      action: "safety_report_submitted_admin",
-      reportId: data.id,
-      eventId: data.id,
-      status: "open",
-      reason,
-      message: `A ${reason.replaceAll("_", " ")} report was submitted and requires review.`,
-      sourceTable: "user_safety_reports",
-    }),
-  ]).then((results) => {
-    for (const result of results) if (!result.ok) console.error("Safety report notification failed:", result);
+  scheduleJobEvent({
+    action: "safety_report_received",
+    userId: user.id,
+    email: user.email,
+    reportId: data.id,
+    eventId: data.id,
+    status: "open",
+    reason,
+    sourceTable: "user_safety_reports",
+  });
+  scheduleJobEvent({
+    action: "safety_report_submitted_admin",
+    reportId: data.id,
+    eventId: data.id,
+    status: "open",
+    reason,
+    message: `A ${reason.replaceAll("_", " ")} report was submitted and requires review.`,
+    sourceTable: "user_safety_reports",
   });
   return NextResponse.json({ success: true, reportId: data.id }, { status: 201 });
 }

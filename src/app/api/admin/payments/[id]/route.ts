@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -37,7 +37,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       }).eq("id", id).select("*").single();
       if (updateError) throw updateError;
       await logAdminAction({ actorId: adminUser.id, action: "payment.reconcile", targetType: "payment_transactions", targetId: id, metadata: { status } });
-      void notifyJobEvent({ action: "payment_reconciled", userId: transaction.user_id, paymentId: id, eventId: id, status, sourceTable: "payment_transactions" });
+      scheduleJobEvent({ action: "payment_reconciled", userId: transaction.user_id, paymentId: id, eventId: id, status, sourceTable: "payment_transactions" });
       return NextResponse.json({ ok: true, message: "Stripe status reconciled.", transaction: data });
     }
 
@@ -66,7 +66,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       }).eq("id", id).select("*").single();
       if (updateError) throw updateError;
       await logAdminAction({ actorId: adminUser.id, action: "payment.refund", targetType: "payment_transactions", targetId: id, metadata: { refundId: refund.id, amount, currency: transaction.currency } });
-      void notifyJobEvent({
+      scheduleJobEvent({
         action: status === "refunded" ? "payment_refunded" : "payment_partially_refunded",
         userId: transaction.user_id,
         paymentId: id,

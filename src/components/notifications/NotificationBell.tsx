@@ -59,19 +59,26 @@ export function NotificationBell({ href, accent = "red", showInsuranceNotice = f
   const [open, setOpen] = useState(false);
   const [payload, setPayload] = useState<NotificationPayload>({ notifications: [], unreadCount: 0 });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
 
   async function loadNotifications() {
     setLoading(true);
-    const response = await fetch("/api/notifications?limit=5", { cache: "no-store" }).catch(() => null);
+    setError("");
+    const response = await fetch("/api/notifications?limit=5", { cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
     if (response?.ok) {
       const data = await response.json().catch(() => null);
+      if (!Array.isArray(data?.notifications)) {
+        setError("Notifications could not be loaded. Please retry.");
+        setLoading(false);
+        return;
+      }
       setPayload({
         notifications: Array.isArray(data?.notifications) ? data.notifications : [],
         unreadCount: Number(data?.unreadCount || 0),
       });
     } else {
-      setPayload({ notifications: [], unreadCount: 0 });
+      setError("Notifications could not be loaded. Please retry.");
     }
     setLoading(false);
   }
@@ -122,7 +129,7 @@ export function NotificationBell({ href, accent = "red", showInsuranceNotice = f
             <div>
               <p className="text-sm font-bold text-gray-900">Notifications</p>
               <p className="text-xs text-gray-500">
-                {payload.unreadCount > 0 ? `${payload.unreadCount} unread` : "All caught up"}
+                {loading ? "Loading..." : error ? "Unavailable" : payload.unreadCount > 0 ? `${payload.unreadCount} unread` : "All caught up"}
               </p>
             </div>
             <Link href={href} onClick={() => setOpen(false)} className={cn("text-xs font-semibold", accent === "green" ? "text-green-600" : "text-red-600")}>
@@ -131,6 +138,9 @@ export function NotificationBell({ href, accent = "red", showInsuranceNotice = f
           </div>
 
           <div className="max-h-80 overflow-y-auto">
+            {error ? <div role="alert" className="p-4 text-sm text-red-700">
+              <p>{error}</p><button type="button" onClick={() => void loadNotifications()} className="mt-2 font-semibold underline">Retry</button>
+            </div> : null}
             {showInsuranceNotice ? (
               <div className="border-b border-gray-100 p-3">
                 <InsuranceNotice compact accent={accent} />
@@ -167,13 +177,13 @@ export function NotificationBell({ href, accent = "red", showInsuranceNotice = f
                   <div key={notification.id}>{content}</div>
                 );
               })
-            ) : (
+            ) : !error ? (
               <div className="p-6 text-center">
                 <Bell className="mx-auto h-8 w-8 text-gray-300" />
                 <p className="mt-2 text-sm font-semibold text-gray-900">No notifications</p>
                 <p className="mt-1 text-xs text-gray-500">New updates will appear here.</p>
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -184,38 +194,56 @@ export function NotificationBell({ href, accent = "red", showInsuranceNotice = f
 export function NotificationCenter({ title = "Notifications", accent = "red", showInsuranceNotice = false }: { title?: string; accent?: "red" | "green"; showInsuranceNotice?: boolean }) {
   const [payload, setPayload] = useState<NotificationPayload>({ notifications: [], unreadCount: 0 });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   async function loadNotifications() {
     setLoading(true);
-    const response = await fetch("/api/notifications?limit=100", { cache: "no-store" }).catch(() => null);
+    setError("");
+    const response = await fetch("/api/notifications?limit=100", { cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
     if (response?.ok) {
       const data = await response.json().catch(() => null);
+      if (!Array.isArray(data?.notifications)) {
+        setError("Notifications could not be loaded. Please retry.");
+        setLoading(false);
+        return;
+      }
       setPayload({
         notifications: Array.isArray(data?.notifications) ? data.notifications : [],
         unreadCount: Number(data?.unreadCount || 0),
       });
     } else {
-      setPayload({ notifications: [], unreadCount: 0 });
+      setError("Notifications could not be loaded. Please retry.");
     }
     setLoading(false);
   }
 
   async function markAsRead(id: string) {
-    await fetch("/api/notifications", {
+    if (saving) return;
+    setSaving(true);
+    const response = await fetch("/api/notifications", {
       method: "PATCH",
+      signal: AbortSignal.timeout(20_000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     }).catch(() => null);
-    await loadNotifications();
+    if (response?.ok) await loadNotifications();
+    else setError("Notification could not be marked as read. Please retry.");
+    setSaving(false);
   }
 
   async function markAllAsRead() {
-    await fetch("/api/notifications", {
+    if (saving) return;
+    setSaving(true);
+    const response = await fetch("/api/notifications", {
       method: "PATCH",
+      signal: AbortSignal.timeout(20_000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ markAll: true }),
     }).catch(() => null);
-    await loadNotifications();
+    if (response?.ok) await loadNotifications();
+    else setError("Notifications could not be marked as read. Please retry.");
+    setSaving(false);
   }
 
   useEffect(() => {
@@ -230,13 +258,13 @@ export function NotificationCenter({ title = "Notifications", accent = "red", sh
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
           <p className="mt-1 text-gray-600">
-            {payload.unreadCount > 0 ? `You have ${payload.unreadCount} unread notification${payload.unreadCount > 1 ? "s" : ""}` : "You're all caught up!"}
+            {loading ? "Loading notifications..." : error ? "Notification status unavailable" : payload.unreadCount > 0 ? `You have ${payload.unreadCount} unread notification${payload.unreadCount > 1 ? "s" : ""}` : "You're all caught up!"}
           </p>
         </div>
         <button
           type="button"
           onClick={markAllAsRead}
-          disabled={payload.unreadCount === 0}
+          disabled={payload.unreadCount === 0 || saving || loading}
           className={cn(
             "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
             accent === "green" ? "text-green-700 hover:bg-green-50" : "text-red-700 hover:bg-red-50"
@@ -247,6 +275,9 @@ export function NotificationCenter({ title = "Notifications", accent = "red", sh
         </button>
       </div>
 
+      {error ? <div role="alert" className="mb-4 text-sm text-red-700">
+        <p>{error}</p><button type="button" onClick={() => void loadNotifications()} className="mt-2 font-semibold underline">Retry</button>
+      </div> : null}
       {showInsuranceNotice ? (
         <div className="mb-4">
           <InsuranceNotice accent={accent} />
@@ -285,7 +316,7 @@ export function NotificationCenter({ title = "Notifications", accent = "red", sh
                         </Link>
                       ) : null}
                       {!notification.isRead ? (
-                        <button type="button" onClick={() => markAsRead(notification.id)} className="text-sm font-medium text-gray-600 hover:text-gray-900">
+                        <button type="button" disabled={saving} onClick={() => markAsRead(notification.id)} className="text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-50">
                           Mark as read
                         </button>
                       ) : null}
@@ -296,13 +327,13 @@ export function NotificationCenter({ title = "Notifications", accent = "red", sh
             );
           })}
         </div>
-      ) : (
+      ) : !error ? (
         <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
           <Bell className="mx-auto h-12 w-12 text-gray-300" />
           <h2 className="mt-3 text-lg font-semibold text-gray-900">No notifications</h2>
           <p className="mt-1 text-gray-500">You&apos;re all caught up. New updates will appear here.</p>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

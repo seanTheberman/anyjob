@@ -58,7 +58,7 @@ async function notifyProvidersForServiceJob(context: TenantContext, job: AnyRow)
     );
   }
 
-  return { sent: results.filter((result) => (result as AnyRow).sent).length, total: results.length };
+  return { sent: results.filter((result) => (result as AnyRow).sent).length, queued: results.filter((result) => (result as AnyRow).queued).length, total: results.length };
 }
 
 async function notifyShiftWorkersForBusinessPost(context: TenantContext, post: AnyRow) {
@@ -98,7 +98,7 @@ async function notifyShiftWorkersForBusinessPost(context: TenantContext, post: A
     );
   }
 
-  return { sent: results.filter((result) => (result as AnyRow).sent).length, total: results.length };
+  return { sent: results.filter((result) => (result as AnyRow).sent).length, queued: results.filter((result) => (result as AnyRow).queued).length, total: results.length };
 }
 
 export async function notifyJobMarkedLive(context: TenantContext, source: string, jobId: string) {

@@ -1,0 +1,74 @@
+const fs = require('node:fs'), assert = require('node:assert/strict');
+const { PGlite } = require('@electric-sql/pglite');
+const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+(async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth; create table auth.users(id uuid primary key);
+      insert into auth.users values('${id(1)}'),('${id(2)}'),('${id(3)}');
+      create table service_inquiries(id uuid primary key,user_id uuid,status text,request_visibility text,provider_decision_status text,target_provider_id uuid,matched_provider_ids uuid[],updated_at timestamptz);
+      create table bids(id uuid primary key,inquiry_id uuid,provider_id uuid,amount numeric,status text,accepted_at timestamptz,rejected_at timestamptz,updated_at timestamptz,visit_verification_code text,visit_verification_code_created_at timestamptz);
+      create table eloo_conversations(id uuid primary key default gen_random_uuid(),client_id uuid,provider_id uuid,bid_id uuid,inquiry_id uuid,is_active boolean,last_message_at timestamptz);
+      create unique index inquiry_conversation on eloo_conversations(inquiry_id) where is_active=true;
+      create table eloo_messages(id uuid primary key default gen_random_uuid(),conversation_id uuid,sender_id uuid,content text);
+      create table user_blocks(blocker_id uuid,blocked_user_id uuid);
+      create table payment_transactions(id uuid primary key default gen_random_uuid(),kind text,source_id text,user_id uuid,counterparty_user_id uuid,amount numeric,currency text,status text,description text,stripe_checkout_session_id text unique,stripe_payment_intent_id text,metadata jsonb,refunded_amount numeric default 0,reconciled_at timestamptz,updated_at timestamptz);
+      create table eloo_notifications(id uuid primary key default gen_random_uuid(),user_id uuid,title text,message text,type text,action_url text,is_read boolean,data jsonb);
+    `);
+    const sql = fs.readFileSync('supabase/migrations/20261203231000_atomic_booking_checkout.sql','utf8');
+    await db.exec(sql); await db.exec(sql);
+    await db.exec(fs.readFileSync('supabase/migrations/20261203233000_payment_notification_outbox.sql','utf8'));
+    await db.exec('grant usage on schema public,auth to service_role,authenticated,anon;grant all on all tables in schema public,auth to service_role;');
+    const seed = async (n, {status='approved', visibility='public', decision=null}={}) => {
+      await db.query('insert into service_inquiries(id,user_id,status,request_visibility,provider_decision_status,target_provider_id) values($1,$2,$3,$4,$5,$6)',[id(n),id(1),status,visibility,decision,id(2)]);
+      await db.query("insert into bids(id,inquiry_id,provider_id,amount,status) values($1,$2,$3,150,'pending'),($4,$2,$5,175,'pending')",[id(n+1),id(n),id(2),id(n+2),id(3)]);
+    };
+    const call = async (n, overrides={}) => {
+      const a = {bid:id(n+1),inquiry:id(n),buyer:id(1),provider:id(2),session:`cs_qa_${n}`,amount:3000,currency:'EUR',quote:150,code:'0042',intent:'pi_qa',selection:null,token:null,...overrides};
+      return (await db.query('select fulfill_booking_checkout($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) as result',Object.values(a))).rows[0].result;
+    };
+    const rejects = async(fn,message) => assert.rejects(fn,e=>e.message.includes(message));
+    await seed(10);
+    await db.exec('set role authenticated'); await rejects(()=>call(10),'permission denied');
+    await db.exec('reset role;set role service_role');
+    for(const overrides of [{buyer:id(3)},{provider:id(3)},{inquiry:id(99)}]) await rejects(()=>call(10,overrides),'BOOKING_NOT_FOUND');
+    for(const overrides of [{amount:1},{quote:151}]) await rejects(()=>call(10,overrides),'BOOKING_PAYMENT_MISMATCH');
+    for(const overrides of [{currency:'GBP'},{code:'1'},{amount:0},{quote:'NaN'}]) await rejects(()=>call(10,overrides),'BOOKING_INVALID_PAYMENT');
+    await db.query('insert into user_blocks values($1,$2)',[id(2),id(1)]);
+    await rejects(()=>call(10),'BOOKING_PARTICIPANT_BLOCKED'); await db.exec('delete from user_blocks');
+    await db.exec(`reset role;create function qa_fail_receipt() returns trigger language plpgsql as $$ begin raise exception 'QA ledger failure';end $$;create trigger qa_fail_receipt before insert on payment_transactions for each row execute function qa_fail_receipt();set role service_role;`);
+    await rejects(()=>call(10),'QA ledger failure');
+    assert.equal((await db.query('select status from bids where id=$1',[id(11)])).rows[0].status,'pending');
+    assert.equal((await db.query('select count(*)::int as n from eloo_messages')).rows[0].n,0);
+    assert.equal((await db.query('select count(*)::int as n from eloo_conversations')).rows[0].n,0);
+    await db.exec('reset role;drop trigger qa_fail_receipt on payment_transactions;set role service_role');
+    const first = await call(10); assert.equal(first.changed,true); assert.equal(first.bid.visit_verification_code,'0042');
+    assert.equal((await db.query('select status from bids where id=$1',[id(12)])).rows[0].status,'rejected');
+    assert.equal((await db.query('select status from service_inquiries where id=$1',[id(10)])).rows[0].status,'bid_accepted');
+    assert.equal((await db.query('select count(*)::int n from payment_notification_events')).rows[0].n,1);
+    const replay = await call(10,{code:'9999'}); assert.equal(replay.changed,false); assert.equal(replay.bid.visit_verification_code,'0042');
+    assert.equal((await db.query('select count(*)::int as n from payment_transactions')).rows[0].n,1);
+    assert.equal((await db.query('select count(*)::int as n from eloo_messages')).rows[0].n,1);
+    await rejects(()=>call(10,{session:'cs_another'}),'BOOKING_NO_LONGER_OPEN');
+    await db.query("update service_inquiries set status='completed' where id=$1",[id(10)]);
+    assert.equal((await call(10)).changed,false);
+    assert.equal((await db.query('select status from service_inquiries where id=$1',[id(10)])).rows[0].status,'completed');
+    await db.exec("update payment_transactions set status='refunded',refunded_amount=30");
+    await rejects(()=>call(10),'BOOKING_RECONCILIATION_REQUIRED');
+    await seed(20,{status:'cancelled'}); await rejects(()=>call(20),'BOOKING_NO_LONGER_OPEN');
+    await seed(30,{status:'pending',visibility:'private'}); await rejects(()=>call(30),'BOOKING_PROVIDER_NOT_ACCEPTED');
+    await db.query("update service_inquiries set provider_decision_status='accepted' where id=$1",[id(30)]);
+    assert.equal((await call(30)).changed,true);
+    await seed(40);
+    await db.query("insert into admin_select_quote_acceptances(id,inquiry_id,bid_id,recipient_email,token) values($1,$2,$3,'qa@anyjob.test','qa-token')",[id(45),id(40),id(41)]);
+    await db.query('update service_inquiries set admin_posted_by=$1 where id=$2',[id(1),id(40)]);
+    await rejects(()=>call(40,{selection:id(45),token:'wrong'}),'BOOKING_SELECTION_MISMATCH');
+    assert.equal((await call(40,{selection:id(45),token:'qa-token'})).changed,true);
+    assert.equal((await call(40,{selection:id(45),token:'qa-token'})).changed,false);
+    assert.equal((await db.query('select status from admin_select_quote_acceptances')).rows[0].status,'paid');
+    assert.equal((await db.query('select count(*)::int as n from eloo_notifications')).rows[0].n,1);
+    console.log('PASS: booking RPC role gate, ownership/amount/currency/private decision/block guards, ledger failure rolls back bid/job/chat, replay preserves OTP/completion/refund, second session denied, Select paid atomically. Isolated PostgreSQL; no Stripe charges.');
+  } finally { await db.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

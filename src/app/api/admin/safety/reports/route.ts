@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 const STATUSES = new Set(["open", "reviewing", "actioned", "dismissed"]);
@@ -43,7 +43,7 @@ export async function PATCH(request: NextRequest) {
     });
 
     if (status !== report.status && report.reporter_id) {
-      void notifyJobEvent({
+      scheduleJobEvent({
         action: "safety_report_status_changed",
         userId: report.reporter_id,
         reportId,

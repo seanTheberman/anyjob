@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { discountedMonthlyPrice, hasPlanDiscount } from "@/lib/plans/provider-plan-config";
-import { getBusinessPlanById, getProviderPlanRules } from "@/lib/plans/provider-plan-server";
+import { getProviderPlanRules } from "@/lib/plans/provider-plan-server";
 import { getStripe, getStripeSecretKey } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -16,10 +16,11 @@ export async function POST(request: NextRequest) {
     const admin = createAdminSupabaseClient() as any;
     const [{ data: business }, rules] = await Promise.all([
       admin.from("business_profiles").select("id,status,business_name").eq("owner_user_id", user.id).maybeSingle(),
-      getProviderPlanRules(admin),
+      getProviderPlanRules(admin, { failOnError: true }),
     ]);
     if (!business) return NextResponse.json({ error: "A business profile is required for this plan." }, { status: 403 });
-    const plan = getBusinessPlanById(rules, String(planId || ""));
+    const plan = rules.businessPlans.find((candidate) => candidate.id === planId && !candidate.archived);
+    if (!plan) return NextResponse.json({ error: "Choose an available business plan." }, { status: 400 });
     if (plan.id === "business-free" || plan.priceMonthly <= 0) return NextResponse.json({ free: true });
     if (!getStripeSecretKey()) return NextResponse.json({ error: "Paid plan checkout is temporarily unavailable." }, { status: 503 });
 

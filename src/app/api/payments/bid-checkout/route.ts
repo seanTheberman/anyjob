@@ -1,11 +1,11 @@
 import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
-import { acceptBidAndUnlockChat } from "@/lib/bids/accept-bid";
 import { getStripe, getStripeSecretKey } from "@/lib/stripe/server";
 import { getBuyerKycStatus } from "@/lib/kyc/buyer-kyc";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
+import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,7 +35,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Bid not found" }, { status: 404 });
     }
 
-    if (bid.inquiry.user_id !== user.id) {
+    const inquiry = Array.isArray(bid.inquiry) ? bid.inquiry[0] : bid.inquiry;
+    if (!inquiry || inquiry.user_id !== user.id) {
       return NextResponse.json({ error: "Only the buyer can accept this bid" }, { status: 403 });
     }
 
@@ -43,7 +44,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Only pending bids can be accepted" }, { status: 409 });
     }
 
-    const inquiry = Array.isArray(bid.inquiry) ? bid.inquiry[0] : bid.inquiry;
+    const bookableStatuses = inquiry.request_visibility === "private" ? ["approved", "submitted", "pending"] : ["approved", "submitted"];
+    if (!bookableStatuses.includes(String(inquiry.status || "").toLowerCase())) {
+      return NextResponse.json({ error: "This request is no longer open for booking." }, { status: 409 });
+    }
+    if (await usersHaveBlockedEachOther(user.id, bid.provider_id)) {
+      return NextResponse.json({ error: "This provider is not available for booking." }, { status: 403 });
+    }
     if (
       inquiry?.request_visibility === "private" &&
       (inquiry.provider_decision_status !== "accepted" || inquiry.target_provider_id !== bid.provider_id)
@@ -70,27 +77,16 @@ export async function POST(request: NextRequest) {
     }
 
     const breakdown = calculateBookingTokenBreakdown(Number(bid.amount));
-    if (breakdown.bookingToken <= 0) {
+    if (!Number.isFinite(Number(bid.amount)) || Number(bid.amount) <= 0 || !Number.isFinite(breakdown.bookingToken) || breakdown.bookingToken <= 0) {
       return NextResponse.json({ error: "Invalid bid amount" }, { status: 400 });
     }
 
     const origin = request.nextUrl.origin;
     if (!getStripeSecretKey()) {
-      const dummyPaymentsAllowed =
-        process.env.NODE_ENV !== "production" && process.env.PAYMENTS_DUMMY_MODE === "true";
-
-      if (!dummyPaymentsAllowed) {
-        return NextResponse.json(
-          { error: "Payments are temporarily unavailable. Please try again later." },
-          { status: 503 },
-        );
-      }
-
-      await acceptBidAndUnlockChat(supabase, { ...bid, inquiry });
-      return NextResponse.json({
-        checkoutUrl: `${origin}/dashboard/requests/${bid.inquiry_id}?payment=success&mode=dummy`,
-        dummyPayment: true,
-      });
+      return NextResponse.json(
+        { error: "Payments are temporarily unavailable. Please try again later." },
+        { status: 503 },
+      );
     }
 
     const stripe = getStripe();

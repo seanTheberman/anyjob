@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { api, jsonBody } from "@/lib/api";
 import { openNotificationDestination } from "@/lib/notification-links";
@@ -138,6 +138,7 @@ export default function NotificationsScreen() {
         ...jsonBody(id ? { id } : { markAll: true }),
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
+    onError: (error: Error) => Alert.alert("Could not mark as read", error.message),
   });
   const rows = query.data?.notifications || [];
   const unread = rows.filter((row: any) => !row.isRead).length;
@@ -147,7 +148,7 @@ export default function NotificationsScreen() {
       <Header
         title="Notifications"
         subtitle={
-          unread
+          query.isError ? "Updates could not be loaded" : query.isLoading ? "Loading updates…" : unread
             ? `${unread} unread update${unread === 1 ? "" : "s"}`
             : "You are all caught up"
         }
@@ -157,6 +158,7 @@ export default function NotificationsScreen() {
               title="Read all"
               variant="ghost"
               icon={<CheckCheck color={colors.ink} size={17} />}
+              disabled={mark.isPending}
               onPress={() => mark.mutate(undefined)}
             />
           ) : null
@@ -165,7 +167,7 @@ export default function NotificationsScreen() {
       {query.isLoading ? (
         <LoadingState />
       ) : query.isError ? (
-        <ErrorState message={(query.error as Error).message} />
+        <ErrorState message={(query.error as Error).message} retry={() => void query.refetch()} />
       ) : rows.length === 0 ? (
         <EmptyState
           title="You’re all caught up"
@@ -188,7 +190,7 @@ export default function NotificationsScreen() {
                         await mark.mutateAsync(item.id).catch(() => undefined);
                       }
                       await openNotificationDestination(item.actionUrl);
-                    })();
+                    })().catch(error => Alert.alert("Could not open update", error instanceof Error ? error.message : "Please try again."));
                   }}
                   key={item.id}
                   style={({ pressed }) => [

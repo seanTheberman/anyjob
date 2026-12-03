@@ -24,7 +24,12 @@ async function PaymentsContent() {
                 <td className="px-4 py-3 font-medium text-slate-900">{payment.kind.replaceAll("_", " ")}</td>
                 <td className="px-4 py-3">{new Intl.NumberFormat("en-GB", { style: "currency", currency: payment.currency }).format(payment.amount)}</td>
                 <td className="px-4 py-3">{new Intl.NumberFormat("en-GB", { style: "currency", currency: payment.currency }).format(payment.refundedAmount)}</td>
-                <td className="px-4 py-3 capitalize">{payment.status.replaceAll("_", " ")}</td>
+                <td className="px-4 py-3 capitalize">
+                  {payment.status.replaceAll("_", " ")}
+                  {payment.metadata.reconciliation_required === true && payment.refundedAmount < payment.amount ? (
+                    <span className="mt-1 block text-xs font-semibold text-red-700">Booking not confirmed: review required</span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-3"><Link href={`/admin/payments/${payment.id}`} className="font-semibold text-red-700 hover:text-red-800">Open</Link></td>
               </tr>
             ))}

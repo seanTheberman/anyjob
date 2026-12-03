@@ -5,7 +5,7 @@ import { getBusinessPlanById, getProviderPlanRules } from "@/lib/plans/provider-
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 
 function isoFromSeconds(value: unknown) {
   const seconds = Number(value);
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
       description: `${plan.name} business subscription`,
       metadata: { business_id: businessId },
     });
-    void notifyJobEvent({
+    scheduleJobEvent({
       action: "business_plan_subscription_success",
       userId,
       eventId: session.id,

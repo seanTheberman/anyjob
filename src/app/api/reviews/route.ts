@@ -2,10 +2,10 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { notifyJobEvent } from "@/lib/notifications/email-functions";
 import { syncReviewRatings } from "@/lib/reviews/sync-review-ratings";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 
 type LooseRow = Record<string, unknown>;
-type QueryError = { message: string };
+type QueryError = { message: string; code?: string };
 type QueryResult<T> = { data: T | null; error: QueryError | null };
 type QueryListResult<T> = { data: T[] | null; error: QueryError | null };
 type LooseQuery<T> = PromiseLike<QueryListResult<T>> & {
@@ -27,7 +27,8 @@ const REVIEW_TYPES = ["buyer_to_seller", "seller_to_buyer"] as const;
 const REVIEWABLE_JOB_STATUSES = new Set(["completed", "converted"]);
 const HIRED_BID_STATUSES = new Set(["accepted", "in_progress", "completed"]);
 const REVIEWABLE_SHIFT_STATUSES = new Set(["completed"]);
-const REVIEW_LIST_CACHE_TTL_MS = 30_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPTIONAL_RATINGS = ["communication_rating", "professionalism_rating", "quality_rating", "punctuality_rating"];
 const REVIEW_LIST_COLUMNS = [
   "id",
   "booking_id",
@@ -51,15 +52,12 @@ const REVIEW_LIST_COLUMNS = [
   "reviewer:eloo_profiles!eloo_reviews_reviewer_id_fkey(id,first_name,last_name,avatar_url)",
 ].join(",");
 
-const reviewListCache = new Map<string, { expiresAt: number; reviews: LooseRow[] }>();
-
 function isReviewType(value: unknown): value is (typeof REVIEW_TYPES)[number] {
   return typeof value === "string" && REVIEW_TYPES.includes(value as (typeof REVIEW_TYPES)[number]);
 }
 
 function numericRating(value: unknown) {
-  const rating = Number(value);
-  return Number.isFinite(rating) ? rating : 0;
+  return typeof value === "number" && Number.isInteger(value) ? value : 0;
 }
 
 function optionalRating(value: unknown) {
@@ -120,10 +118,9 @@ async function completedShiftApplication(admin: LooseAdminClient, applicationId:
 function profileFromRow(row?: LooseRow) {
   if (!row) return undefined;
   const companyName = String(row.company_name || row.business_name || "").trim();
-  const email = String(row.email || row.contact_email || "").trim();
   return {
     id: row.id || row.owner_user_id,
-    first_name: String(row.first_name || companyName || email || "AnyJob").trim(),
+    first_name: String(row.first_name || companyName || "AnyJob").trim(),
     last_name: String(row.last_name || "").trim() || (companyName ? "Business" : "User"),
     avatar_url: row.avatar_url || null,
     profile_image_url: row.profile_image_url || row.avatar_url || null,
@@ -135,10 +132,10 @@ async function loadReviewProfiles(admin: LooseAdminClient, userIds: string[]) {
   if (!uniqueIds.length) return new Map<string, LooseRow>();
 
   const [profilesResult, buyersResult, sellersResult, businessesResult] = await Promise.all([
-    admin.from("eloo_profiles").select("id,first_name,last_name,email,avatar_url").in("id", uniqueIds),
-    admin.from("buyers").select("id,first_name,last_name,email,profile_image_url").in("id", uniqueIds),
-    admin.from("sellers").select("id,first_name,last_name,email,profile_image_url").in("id", uniqueIds),
-    admin.from("business_profiles").select("owner_user_id,business_name,contact_email").in("owner_user_id", uniqueIds),
+    admin.from("eloo_profiles").select("id,first_name,last_name,avatar_url").in("id", uniqueIds),
+    admin.from("buyers").select("id,first_name,last_name,profile_image_url").in("id", uniqueIds),
+    admin.from("sellers").select("id,first_name,last_name,profile_image_url").in("id", uniqueIds),
+    admin.from("business_profiles").select("owner_user_id,business_name").in("owner_user_id", uniqueIds),
   ]);
 
   const rowsById = new Map<string, LooseRow>();
@@ -199,41 +196,40 @@ function reviewListLimit(value: string | null) {
   return Math.min(Math.max(Math.trunc(parsed), 1), 200);
 }
 
-function reviewCacheKey(userId: string, params: URLSearchParams, limit: number) {
-  return JSON.stringify({
-    userId,
-    serviceInquiryId: params.get("service_inquiry_id") || "",
-    shiftApplicationId: params.get("shift_application_id") || "",
-    revieweeId: params.get("reviewee_id") || "",
-    reviewType: params.get("review_type") || "",
-    received: params.get("received") === "true" || params.get("scope") === "received",
-    given: params.get("given") === "true" || params.get("scope") === "given",
-    limit,
-  });
-}
-
 function reviewsJson(reviews: LooseRow[], status = 200) {
   return NextResponse.json(
     { reviews },
     {
       status,
       headers: {
-        "Cache-Control": "private, max-age=20, stale-while-revalidate=60",
+        "Cache-Control": "private, no-store",
         "Vary": "Cookie, Authorization",
       },
     }
   );
 }
 
-function clearReviewListCacheForUsers(userIds: string[]) {
-  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
-  if (!uniqueIds.length) return;
-
-  for (const key of Array.from(reviewListCache.keys())) {
-    if (uniqueIds.some((userId) => key.includes(userId))) {
-      reviewListCache.delete(key);
+function scheduleReviewEffects(review: LooseRow) {
+  after(async () => {
+    const results = await Promise.allSettled([
+      syncReviewRatings({ userId: String(review.reviewee_id), reviewId: String(review.id) }),
+      notifyJobEvent({
+        action: "review_received",
+        tenantSlug: "default",
+        reviewId: String(review.id),
+        reviewerId: String(review.reviewer_id),
+        revieweeId: String(review.reviewee_id),
+        reviewType: String(review.review_type),
+        rating: Number(review.rating),
+        title: String(review.title),
+        comment: String(review.comment),
+        reviewPath: review.review_type === "buyer_to_seller" ? "/pro/reviews" : "/dashboard/reviews",
+      }),
+    ]);
+    for (const result of results) {
+      if (result.status === "rejected" || !result.value.ok) console.error("Review follow-up failed:", result);
     }
-  }
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -248,21 +244,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid review" }, { status: 400 });
+    }
     const serviceInquiryId = String(body.service_inquiry_id || "");
     const shiftApplicationId = String(body.shift_application_id || "");
     const requestedRevieweeId = String(body.reviewee_id || "");
     const reviewType = body.review_type;
     const rating = numericRating(body.rating);
-    const title = String(body.title || "").trim();
-    const comment = String(body.comment || "").trim();
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const comment = typeof body.comment === "string" ? body.comment.trim() : "";
 
     if ((!serviceInquiryId && !shiftApplicationId) || (serviceInquiryId && shiftApplicationId) || !isReviewType(reviewType) || !rating || !title || !comment) {
       return NextResponse.json({ error: "Missing required review fields" }, { status: 400 });
     }
 
-    if (rating < 1 || rating > 5) {
-      return NextResponse.json({ error: "Rating must be between 1 and 5" }, { status: 400 });
+    if (rating < 1 || rating > 5 || OPTIONAL_RATINGS.some((key) => body[key] != null && !optionalRating(body[key]))) {
+      return NextResponse.json({ error: "Ratings must be whole numbers between 1 and 5" }, { status: 400 });
+    }
+    if (title.length > 120 || comment.length > 5000
+      || !UUID.test(serviceInquiryId || shiftApplicationId)
+      || (requestedRevieweeId && !UUID.test(requestedRevieweeId))
+      || ["would_hire_again", "would_work_with_again"].some((key) => body[key] != null && typeof body[key] !== "boolean")) {
+      return NextResponse.json({ error: "Invalid review fields" }, { status: 400 });
     }
 
     const admin = createAdminSupabaseClient() as unknown as LooseAdminClient;
@@ -293,7 +298,7 @@ export async function POST(request: NextRequest) {
         revieweeId = ownerId;
       }
 
-      if (requestedRevieweeId && requestedRevieweeId !== revieweeId) {
+      if (!revieweeId || revieweeId === user.id || (requestedRevieweeId && requestedRevieweeId !== revieweeId)) {
         return NextResponse.json({ error: "Reviewee does not match this shift" }, { status: 400 });
       }
 
@@ -345,6 +350,7 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (reviewError || !review) {
+        if (reviewError?.code === "23505") return NextResponse.json({ error: "You have already submitted this review" }, { status: 409 });
         return NextResponse.json({ error: reviewError?.message || "Failed to create review" }, { status: 500 });
       }
 
@@ -354,24 +360,7 @@ export async function POST(request: NextRequest) {
         .eq("id", user.id)
         .maybeSingle();
 
-      void syncReviewRatings({ userId: revieweeId, reviewId: String(review.id || "") }).then((result) => {
-        if (!result.ok && !result.skipped) console.error("Review rating sync failed:", result.error);
-      });
-      void notifyJobEvent({
-        action: "review_received",
-        tenantSlug: "default",
-        reviewId: String(review.id || ""),
-        reviewerId: user.id,
-        revieweeId,
-        reviewType,
-        rating,
-        title,
-        comment,
-        reviewPath: "/dashboard/reviews",
-      }).then((result) => {
-        if (!result.ok) console.error("Review received email failed:", result);
-      });
-      clearReviewListCacheForUsers([user.id, revieweeId]);
+      scheduleReviewEffects(review);
 
       return NextResponse.json({ review: enrichReview(review, reviewer || undefined) }, { status: 201 });
     }
@@ -424,6 +413,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (!revieweeId || revieweeId === user.id) {
+      return NextResponse.json({ error: "You cannot review yourself" }, { status: 400 });
+    }
+
     const { data: existingReview, error: existingError } = await admin
       .from("eloo_reviews")
       .select("id")
@@ -471,6 +464,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (reviewError || !review) {
+      if (reviewError?.code === "23505") return NextResponse.json({ error: "You have already submitted this review" }, { status: 409 });
       return NextResponse.json({ error: reviewError?.message || "Failed to create review" }, { status: 500 });
     }
 
@@ -480,24 +474,7 @@ export async function POST(request: NextRequest) {
       .eq("id", user.id)
       .maybeSingle();
 
-    void syncReviewRatings({ userId: revieweeId, reviewId: String(review.id || "") }).then((result) => {
-      if (!result.ok && !result.skipped) console.error("Review rating sync failed:", result.error);
-    });
-    void notifyJobEvent({
-      action: "review_received",
-      tenantSlug: "default",
-      reviewId: String(review.id || ""),
-      reviewerId: user.id,
-      revieweeId,
-      reviewType,
-      rating,
-      title,
-      comment,
-      reviewPath: "/dashboard/reviews",
-    }).then((result) => {
-      if (!result.ok) console.error("Review received email failed:", result);
-    });
-    clearReviewListCacheForUsers([user.id, revieweeId]);
+    scheduleReviewEffects(review);
 
     return NextResponse.json({ review: enrichReview(review, reviewer || undefined) }, { status: 201 });
   } catch (error) {
@@ -523,10 +500,9 @@ export async function GET(request: NextRequest) {
     const receivedOnly = searchParams.get("received") === "true" || searchParams.get("scope") === "received";
     const givenOnly = searchParams.get("given") === "true" || searchParams.get("scope") === "given";
     const limit = reviewListLimit(searchParams.get("limit"));
-    const cacheKey = reviewCacheKey(userId, searchParams, limit);
-    const cached = reviewListCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      return reviewsJson(cached.reviews);
+    if ([serviceInquiryId, shiftApplicationId, revieweeId].some((id) => id && !UUID.test(id))
+      || (serviceInquiryId && shiftApplicationId) || (reviewType && !isReviewType(reviewType))) {
+      return NextResponse.json({ error: "Invalid review filters" }, { status: 400 });
     }
 
     const admin = createAdminSupabaseClient() as unknown as LooseAdminClient;
@@ -626,11 +602,6 @@ export async function GET(request: NextRequest) {
         review.review_type === "seller_to_buyer" && businessProfile ? businessProfile : profilesById.get(String(review.reviewee_id || "")),
       );
     });
-    reviewListCache.set(cacheKey, {
-      expiresAt: Date.now() + REVIEW_LIST_CACHE_TTL_MS,
-      reviews: enrichedReviews,
-    });
-
     return reviewsJson(enrichedReviews);
   } catch (error) {
     console.error("Error in GET /api/reviews:", error);

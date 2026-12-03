@@ -95,20 +95,20 @@ export default function RequestDetailScreen() {
         if (result.type === "success") {
           const payment = Linking.parse(result.url).queryParams?.payment;
           Alert.alert(
-            payment === "success" ? "Payment confirmed" : "Payment not completed",
+            payment === "success" ? "Payment confirmed" : payment === "reconciliation_required" ? "Payment needs review" : "Payment confirmation pending",
             payment === "success"
               ? "The provider is confirmed and chat is now unlocked."
-              : "Your quote was not accepted and no payment was completed.",
+              : payment === "reconciliation_required"
+                ? "Your payment was received, but the booking needs review. Please contact support before paying again."
+                : "We could not confirm the booking yet. Refresh this request and check with support before paying again.",
           );
         }
         return;
       }
       await refresh();
       Alert.alert(
-        "Provider confirmed",
-        data.dummyPayment
-          ? "Test payment completed and chat is unlocked."
-          : "Return after payment to refresh the job.",
+        "Checkout unavailable",
+        "No checkout link was returned. Please try again later or contact support.",
       );
     },
     onError: (error: Error) => Alert.alert("Could not accept quote", error.message),
