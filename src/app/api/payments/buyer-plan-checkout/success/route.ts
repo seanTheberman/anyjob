@@ -5,6 +5,7 @@ import { recordCheckoutTransaction } from "@/lib/payments/transactions";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 function isoFromSeconds(value: unknown) {
   const seconds = Number(value);
@@ -99,6 +100,16 @@ export async function GET(request: NextRequest) {
       userId,
       amount: Number(session.amount_total || 0) / 100,
       description: `${plan.name} buyer subscription`,
+    });
+
+    void notifyJobEvent({
+      action: "buyer_plan_subscription_success",
+      userId,
+      eventId: session.id,
+      status: stripeStatus,
+      message: `${plan.name} is active on your AnyJob buyer account.`,
+      sourceTable: "buyer_plan_subscriptions",
+      actionPath: "/pricing",
     });
 
     if (client === "mobile") {

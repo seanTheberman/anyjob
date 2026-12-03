@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getBuyerKycStatus } from "@/lib/kyc/buyer-kyc";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 export async function GET() {
   const auth = await createServerSupabaseClient();
@@ -106,5 +107,16 @@ export async function PATCH(request: NextRequest) {
     .eq("id", user.id);
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
+  void notifyJobEvent({
+    action: "insurance_document_submitted",
+    userId: user.id,
+    eventId: user.id,
+    status: "submitted",
+    changedAt: new Date().toISOString(),
+    sourceTable: "sellers",
+    actionPath: "/pro/profile#kyc",
+  }).then((result) => {
+    if (!result.ok) console.error("Insurance submission email failed:", result);
+  });
   return NextResponse.json({ success: true });
 }

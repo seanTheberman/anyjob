@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 import { timingSafeEqual } from "node:crypto";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 cloudinary.config({
   cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -80,6 +81,19 @@ async function syncKycUpload(
     .from("eloo_profiles")
     .update({ ...(!buyerApproved && !sellerApproved && !profileApproved ? { kyc_status: "submitted" } : {}), kyc_submitted_at: timestamp })
     .eq("id", userId);
+}
+
+function notifyKycUpload(userId: string, imageType: UploadType, eventId: string) {
+  if (imageType !== "id_document" && imageType !== "selfie_video") return;
+  void notifyJobEvent({
+    action: "verification_documents_submitted",
+    userId,
+    eventId,
+    status: "submitted",
+    message: imageType === "id_document" ? "Your identity document was received for review." : "Your verification video was received for review.",
+    sourceTable: "user_images",
+    actionPath: "/pro/profile#kyc",
+  });
 }
 
 function marketplaceUploadLimit(imageType: UploadType) {
@@ -264,6 +278,7 @@ async function handleDirectUpload(
   }
 
   await syncKycUpload(supabase, userId, imageType, resource.secure_url);
+  notifyKycUpload(userId, imageType, String(image?.id || publicId));
   return NextResponse.json({ image }, { status: 201 });
 }
 
@@ -367,6 +382,7 @@ export async function POST(request: NextRequest) {
     }
 
     await syncKycUpload(supabase, user.id, imageType, uploadResult.secure_url);
+    notifyKycUpload(user.id, imageType, String(image?.id || uploadResult.public_id));
 
     return NextResponse.json({ image }, { status: 201 });
   } catch (error) {

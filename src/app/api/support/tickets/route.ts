@@ -216,7 +216,7 @@ export async function PATCH(request: NextRequest) {
     if (!ticketId || !message) return NextResponse.json({ error: "Ticket and message are required" }, { status: 400 });
 
     const admin = createAdminSupabaseClient() as never as AdminClient;
-    const { data: ticket } = await admin.from("support_tickets").select("id,user_id,status").eq("id", ticketId).eq("user_id", user.id).maybeSingle();
+    const { data: ticket } = await admin.from("support_tickets").select("id,user_id,status,title,category,priority").eq("id", ticketId).eq("user_id", user.id).maybeSingle();
     if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
 
     const now = new Date().toISOString();
@@ -224,15 +224,17 @@ export async function PATCH(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     await admin.from("support_tickets").update({ status: ticket.status === "resolved" ? "open" : ticket.status, last_user_response_at: now, updated_at: now }).eq("id", ticketId);
     void notifyJobEvent({
-      action: "support_ticket_replied",
+      action: ticket.status === "resolved" ? "support_ticket_reopened" : "support_user_replied",
       tenantSlug: "default",
       userId: user.id,
       email: user.email,
       ticketId,
       messageId: reply.id,
-      title: "Support ticket reply",
+      title: ticket.title,
       message,
       status: ticket.status === "resolved" ? "open" : ticket.status,
+      category: ticket.category,
+      priority: ticket.priority,
       actionPath: "/dashboard/account?tab=support",
     }).then((result) => {
       if (!result.ok) console.error("Support ticket reply email failed:", result);

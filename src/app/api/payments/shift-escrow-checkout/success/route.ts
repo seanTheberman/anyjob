@@ -3,6 +3,7 @@ import { recordCheckoutTransaction } from "@/lib/payments/transactions";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 type LooseAdminClient = {
   from: (table: string) => any;
@@ -103,6 +104,15 @@ export async function GET(request: NextRequest) {
       currency: payment.currency || "EUR",
       description: `${post?.role_title || "Shift work"} escrow payment`,
       metadata: { shift_application_id: applicationId },
+    });
+
+    void notifyJobEvent({
+      action: "shift_payment_received",
+      applicationId,
+      postId: post?.id,
+      ownerUserId: user.id,
+      providerUserId: payment.provider_user_id,
+      message: `${post?.role_title || "Shift work"} payment is secured.`,
     });
 
     fallbackUrl.searchParams.set("payment", "success");

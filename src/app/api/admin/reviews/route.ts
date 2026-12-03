@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
 import { syncReviewRatings } from "@/lib/reviews/sync-review-ratings";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 type LooseRow = Record<string, any>;
 
@@ -122,6 +123,13 @@ export async function DELETE(request: Request) {
 
     void syncReviewRatings({ userId: String(review.reviewee_id || "") }).then((result) => {
       if (!result.ok && !result.skipped) console.error("Review rating sync failed:", result.error);
+    });
+    void notifyJobEvent({
+      action: "review_removed",
+      userId: review.reviewer_id,
+      eventId: reviewId,
+      reason,
+      sourceTable: "eloo_reviews",
     });
 
     return NextResponse.json({ ok: true, reviewId });

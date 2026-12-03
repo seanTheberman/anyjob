@@ -8,6 +8,7 @@ import {
   mapSupportTicketRow,
   sanitizeSupportOption,
 } from "@/lib/support/tickets";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 type AdminClient = { from(table: string): any };
 type AnyRecord = Record<string, unknown>;
@@ -58,20 +59,28 @@ export async function PATCH(request: NextRequest) {
     if (response) update.last_admin_response_at = now;
 
     const admin = createAdminSupabaseClient() as never as AdminClient;
+    const { data: existingTicket, error: existingError } = await admin
+      .from("support_tickets")
+      .select("id,user_id,requester_email,title,status,category,priority")
+      .eq("id", ticketId)
+      .single();
+    if (existingError) return NextResponse.json({ error: existingError.message }, { status: 500 });
     if (Object.keys(update).length > 1) {
       const { error: updateError } = await admin.from("support_tickets").update(update).eq("id", ticketId);
       if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
     }
 
+    let responseMessageId = "";
     if (response) {
-      const { error: messageError } = await admin.from("support_ticket_messages").insert({
+      const { data: responseMessage, error: messageError } = await admin.from("support_ticket_messages").insert({
         ticket_id: ticketId,
         sender_user_id: adminUser.id,
         sender_role: "admin",
         body: response,
         internal_note: internalNote,
-      });
+      }).select("id").single();
       if (messageError) return NextResponse.json({ error: messageError.message }, { status: 500 });
+      responseMessageId = String(responseMessage?.id || "");
     }
 
     const { data: ticket, error: ticketError } = await admin.from("support_tickets").select(ticketSelect).eq("id", ticketId).single();
@@ -90,6 +99,41 @@ export async function PATCH(request: NextRequest) {
         assignToMe,
       },
     });
+
+    if (response && !internalNote) {
+      void notifyJobEvent({
+        action: "support_admin_replied",
+        userId: existingTicket.user_id,
+        email: existingTicket.requester_email,
+        ticketId,
+        messageId: responseMessageId,
+        title: existingTicket.title,
+        message: response,
+        status: hasStatus ? status : existingTicket.status,
+        category: existingTicket.category,
+        priority: hasPriority ? priority : existingTicket.priority,
+        actionPath: "/dashboard/account?tab=support",
+      }).then((result) => {
+        if (!result.ok) console.error("Support admin reply email failed:", result);
+      });
+    }
+
+    if (hasStatus && status !== existingTicket.status) {
+      void notifyJobEvent({
+        action: "support_status_changed",
+        userId: existingTicket.user_id,
+        email: existingTicket.requester_email,
+        ticketId,
+        title: existingTicket.title,
+        status,
+        category: existingTicket.category,
+        priority: hasPriority ? priority : existingTicket.priority,
+        changedAt: now,
+        actionPath: "/dashboard/account?tab=support",
+      }).then((result) => {
+        if (!result.ok) console.error("Support status email failed:", result);
+      });
+    }
 
     return NextResponse.json({ ticket: mapSupportTicketRow(ticket as AnyRecord) });
   } catch (error) {

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:mobile-content": "node scripts/check-mobile-content-contract.mjs",
     "test:edge-functions": "node scripts/check-edge-functions.mjs",
+    "test:notification-events": "node scripts/check-notification-events.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },

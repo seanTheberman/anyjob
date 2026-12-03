@@ -1,6 +1,7 @@
 import type { TenantContext } from "../tenant-email.ts";
 import {
   createInAppNotification,
+  escapeHtml,
   fullAppUrl,
   getServiceInquiry,
   profileForUser,
@@ -15,6 +16,42 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
   const providerUserId = cleanText(body.providerUserId);
   const buyerUserId = cleanText(body.buyerUserId || job.user_id);
   const providerProfile = await profileForUser(providerUserId);
+
+  if (cleanText(body.action) === "job_status_changed") {
+    const status = cleanText(body.status, "updated");
+    const statusLabel = status.replaceAll("_", " ");
+    const title = status === "completed" ? "Job marked complete" : status === "in_progress" ? "Job started" : status === "cancelled" ? "Job cancelled" : "Job status updated";
+    const recipients = [
+      { userId: buyerUserId, actionUrl: `/dashboard/requests/${job.id}`, role: "buyer" },
+      { userId: providerUserId, actionUrl: `/pro/jobs/${job.id}`, role: "provider" },
+    ].filter((recipient) => recipient.userId);
+
+    for (const recipient of recipients) {
+      await createInAppNotification({
+        userId: recipient.userId,
+        title,
+        message: `The job status is now ${statusLabel}.`,
+        type: "job_status_changed",
+        actionUrl: recipient.actionUrl,
+        data: { job_id: job.id, status },
+      });
+      await sendNotificationEmail(context, {
+        eventKey: "jobs.status_changed",
+        dedupeKey: `job-status:${job.id}:${status}:${recipient.userId}:${cleanText(body.changedAt)}`,
+        userId: recipient.userId,
+        email: recipient.role === "buyer" ? job.email : undefined,
+        subject: `${title}: ${job.category_slug || "AnyJob request"}`,
+        title,
+        body: `<p>The status of <strong>${escapeHtml(job.category_slug || "your AnyJob request")}</strong> is now <strong>${escapeHtml(statusLabel)}</strong>.</p>`,
+        actionLabel: "Open job",
+        actionUrl: fullAppUrl(context, recipient.actionUrl),
+        sourceTable: "service_inquiries",
+        sourceId: job.id,
+        metadata: { status, recipient_role: recipient.role },
+      });
+    }
+    return { ok: true, delivered: recipients.length };
+  }
 
   await createInAppNotification({
     userId: buyerUserId,

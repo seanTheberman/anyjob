@@ -3,14 +3,20 @@ import { Headphones, MessageSquare } from "lucide-react";
 import { AdminShell } from "../_components/AdminShell";
 import { AdminButtonLink } from "../_components/AdminPrimitives";
 import { AdminSupportTickets } from "../_components/AdminSupportTickets";
-import { getAdminSupport } from "../_lib/admin-live-data";
+import { AdminSafetyReports } from "../_components/AdminSafetyReports";
+import { getAdminSafetyReports, getAdminSupport } from "../_lib/admin-live-data";
 
 export const dynamic = "force-dynamic";
 
 async function SupportContent() {
-  const supportTickets = await getAdminSupport();
+  const [supportTickets, safetyReports] = await Promise.all([getAdminSupport(), getAdminSafetyReports()]);
 
-  return <AdminSupportTickets tickets={supportTickets} />;
+  return (
+    <div className="space-y-6">
+      <AdminSafetyReports reports={safetyReports} />
+      <AdminSupportTickets tickets={supportTickets} />
+    </div>
+  );
 }
 
 function SupportFallback() {

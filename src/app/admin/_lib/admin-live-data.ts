@@ -6,6 +6,7 @@ import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
 import { mapSupportTicketRow, type SupportTicket } from "@/lib/support/tickets";
 import type { AdminBusiness, AdminLiveJob, AdminProvider, AdminUser, KycReview } from "../_components/admin-data";
 import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
+import type { AdminSafetyReport } from "../_components/AdminSafetyReports";
 
 type AnyRecord = Record<string, unknown>;
 
@@ -1005,6 +1006,33 @@ export async function getAdminSupport(): Promise<SupportTicket[]> {
   } catch {
     return [];
   }
+}
+
+export async function getAdminSafetyReports(): Promise<AdminSafetyReport[]> {
+  const admin = createAdminSupabaseClient() as any;
+  const { data: reports, error } = await admin
+    .from("user_safety_reports")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error || !reports?.length) return [];
+
+  const reporterIds = [...new Set(reports.map((report: AnyRecord) => String(report.reporter_id || "")).filter(Boolean))];
+  const profiles = reporterIds.length
+    ? await admin.from("eloo_profiles").select("id,email").in("id", reporterIds)
+    : { data: [] };
+  const emailById = new Map((profiles.data || []).map((profile: AnyRecord) => [String(profile.id), String(profile.email || "")]));
+
+  return reports.map((report: AnyRecord) => ({
+    id: String(report.id),
+    reporterId: report.reporter_id ? String(report.reporter_id) : null,
+    reportedUserId: report.reported_user_id ? String(report.reported_user_id) : null,
+    reporterEmail: emailById.get(String(report.reporter_id || "")) || "",
+    reason: String(report.reason || "other"),
+    details: String(report.details || ""),
+    status: String(report.status || "open"),
+    createdAt: String(report.created_at || ""),
+  }));
 }
 
 export async function getAdminReports() {

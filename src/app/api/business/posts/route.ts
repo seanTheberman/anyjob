@@ -4,6 +4,7 @@ import { permitsOwnerDocumentWaiver } from "@/lib/auth/business-approval-policy"
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SHIFT_NICHES, WORK_TYPES } from "@/lib/shift-work";
 import { NextRequest, NextResponse } from "next/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 const VALID_WORK_TYPES = new Set(WORK_TYPES.map((type) => type.value));
 const VALID_NICHES = new Set(SHIFT_NICHES.map((niche) => niche.value));
@@ -201,6 +202,19 @@ export async function POST(request: NextRequest) {
     if (insertError) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
+
+    void notifyJobEvent({
+      action: "business_post_submitted",
+      userId: user.id,
+      postId: post?.id,
+      eventId: post?.id,
+      status: "submitted",
+      message: `${roleTitle} was submitted for review.`,
+      actionPath: "/dashboard/business",
+      sourceTable: "business_work_posts",
+    }).then((result) => {
+      if (!result.ok) console.error("Business post submission email failed:", result);
+    });
 
     return NextResponse.json({ post }, { status: 201 });
   } catch (error) {

@@ -77,6 +77,28 @@ export async function profileForUser(userId?: string | null) {
   return data;
 }
 
+export async function adminRecipients() {
+  const supabase = createAdminClient();
+  const [profiles, customUsers] = await Promise.all([
+    supabase.from("eloo_profiles").select("id,email").eq("role", "admin"),
+    supabase.from("custom_auth_users").select("supabase_user_id,email").eq("role", "admin").eq("status", "active"),
+  ]);
+  const recipients = new Map<string, { userId: string | null; email: string }>();
+
+  for (const row of profiles.data || []) {
+    const email = cleanText(row.email).toLowerCase();
+    if (email) recipients.set(email, { userId: cleanText(row.id) || null, email });
+  }
+  for (const row of customUsers.data || []) {
+    const email = cleanText(row.email).toLowerCase();
+    if (email && !recipients.has(email)) {
+      recipients.set(email, { userId: cleanText(row.supabase_user_id) || null, email });
+    }
+  }
+
+  return [...recipients.values()];
+}
+
 export async function createInAppNotification(input: {
   userId?: string | null;
   title: string;

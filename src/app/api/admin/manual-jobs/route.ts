@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { anyJobSelectRequirements } from "@/lib/anyjob-select";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -130,6 +131,16 @@ export async function POST(request: Request) {
       targetType: "service_inquiry",
       targetId: inquiry.id,
       metadata: { recipientEmail, categorySlug, subcategorySlug },
+    });
+
+    void notifyJobEvent({
+      action: "admin_select_job_created",
+      email: recipientEmail,
+      jobId: inquiry.id,
+      eventId: inquiry.id,
+      message: title || description.slice(0, 160),
+      actionPath: "/pro/jobs",
+      sourceTable: "service_inquiries",
     });
 
     if (isFormPost) {

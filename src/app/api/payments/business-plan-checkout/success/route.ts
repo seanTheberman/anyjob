@@ -5,6 +5,7 @@ import { getBusinessPlanById, getProviderPlanRules } from "@/lib/plans/provider-
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 function isoFromSeconds(value: unknown) {
   const seconds = Number(value);
@@ -69,6 +70,15 @@ export async function GET(request: NextRequest) {
       amount: Number(session.amount_total || 0) / 100,
       description: `${plan.name} business subscription`,
       metadata: { business_id: businessId },
+    });
+    void notifyJobEvent({
+      action: "business_plan_subscription_success",
+      userId,
+      eventId: session.id,
+      status,
+      message: `${plan.name} is active for your AnyJob business account.`,
+      sourceTable: "business_plan_subscriptions",
+      actionPath: "/pricing",
     });
     if (client === "mobile") {
       return new NextResponse(null, { status: 302, headers: { Location: `anyjob://plans?subscription=success&plan=${encodeURIComponent(plan.id)}` } });

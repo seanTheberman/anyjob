@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -228,6 +229,17 @@ export async function PATCH(
 
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 500 });
+    }
+
+    if (nextStatus !== currentStatus) {
+      void notifyJobEvent({
+        action: "job_status_changed",
+        jobId: id,
+        buyerUserId: inquiry.user_id,
+        providerUserId: acceptedBid?.provider_id,
+        status: nextStatus,
+        changedAt: new Date().toISOString(),
+      });
     }
 
     return NextResponse.json({

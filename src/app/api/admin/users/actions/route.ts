@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 const actions = ["message", "watchlist", "suspend", "block", "unsuspend", "unblock", "open"] as const;
 type UserAction = (typeof actions)[number];
@@ -78,6 +79,26 @@ export async function POST(request: Request) {
       targetId: userIds.join(","),
       metadata: { userIds },
     });
+
+    const notificationAction = action === "block" || action === "suspend"
+      ? "user_account_suspended"
+      : action === "unblock" || action === "unsuspend"
+        ? "user_account_restored"
+        : action === "message"
+          ? "user_account_message"
+          : null;
+    if (notificationAction) {
+      void Promise.all(userIds.map((userId) => notifyJobEvent({
+        action: notificationAction,
+        userId,
+        eventId: `${userId}:${now}`,
+        changedAt: now,
+        status: status || action,
+        sourceTable: "admin_user_flags",
+      }))).then((results) => {
+        for (const result of results) if (!result.ok) console.error("Admin user action email failed:", result);
+      });
+    }
 
     return NextResponse.json({
       ok: true,

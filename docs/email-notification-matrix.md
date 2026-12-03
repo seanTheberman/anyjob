@@ -2,6 +2,10 @@
 
 All email links use `https://www.anyjob.ie`. Delivery goes through the tenant SMTP configuration and `email_outbox`; every transactional event has a stable dedupe key.
 
+## Event contract
+
+The executable event registry is `src/lib/notifications/event-catalog.ts`. It currently defines **68 product events** across authentication, accounts, verification, business, jobs, direct hire, quotes, payments, subscriptions, shifts, reviews, messages, support, safety, legal, activity, operations, and consent-based marketing. `npm run test:notification-events` verifies that every literal API notification call is registered and every registered handler exists.
+
 ## Immediate transactional email
 
 | Area | Events |
@@ -13,7 +17,9 @@ All email links use `https://www.anyjob.ie`. Delivery goes through the tenant SM
 | Payments and plans | Booking payment confirmed, provider plan activated, shift payment held/released |
 | Provider and business verification | KYC documents requested, verification approved/rejected/suspended, business pending/approved/rejected/suspended |
 | Work shifts | Application received/accepted/rejected, payment received, completed, review received |
-| Reviews and support | Review received, support ticket created/replied/updated |
+| Reviews and support | Review received; support ticket acknowledgement; admin queue alert; user reply; admin reply; reopen; status change |
+| Safety and account enforcement | Report acknowledgement; admin safety alert; report status change; suspension; restoration; direct admin account message; deletion acknowledgement |
+| Payments and refunds | Reconciliation update; partial refund; full refund; buyer, provider, and business plan activation |
 | Legal | Provider terms accepted with version and timestamp |
 
 ## Scheduled email

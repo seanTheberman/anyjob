@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 const REPORT_REASONS = new Set([
   "harassment",
@@ -101,6 +102,29 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  void Promise.all([
+    notifyJobEvent({
+      action: "safety_report_received",
+      userId: user.id,
+      email: user.email,
+      reportId: data.id,
+      eventId: data.id,
+      status: "open",
+      reason,
+      sourceTable: "user_safety_reports",
+    }),
+    notifyJobEvent({
+      action: "safety_report_submitted_admin",
+      reportId: data.id,
+      eventId: data.id,
+      status: "open",
+      reason,
+      message: `A ${reason.replaceAll("_", " ")} report was submitted and requires review.`,
+      sourceTable: "user_safety_reports",
+    }),
+  ]).then((results) => {
+    for (const result of results) if (!result.ok) console.error("Safety report notification failed:", result);
+  });
   return NextResponse.json({ success: true, reportId: data.id }, { status: 201 });
 }
 

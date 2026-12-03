@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -133,6 +134,14 @@ export async function DELETE(request: NextRequest) {
   }
 
   const admin = createAdminSupabaseClient();
+  const deletionNotice = await notifyJobEvent({
+    action: "account_deletion_requested",
+    userId: user.id,
+    email: user.email,
+    eventId: `${user.id}:${new Date().toISOString()}`,
+    sourceTable: "auth.users",
+  });
+  if (!deletionNotice.ok) console.error("Account deletion email failed:", deletionNotice);
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) {
     console.error("Account deletion failed:", error);

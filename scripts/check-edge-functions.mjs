@@ -43,6 +43,7 @@ const notificationFunctions = [
   "job-reminder-notifications",
   "kyc-notifications",
   "legal-notifications",
+  "platform-notifications",
   "promo-notifications",
   "quote-notifications",
   "review-notifications",
