@@ -1,6 +1,6 @@
 # Payment, referral and notification continuation
 
-This change completes the local booking/shift fulfillment implementation and replaces both web referral stubs with a shared recommendation dialog. It also includes the preceding chat's uncommitted QA fixes. No website, Edge function, database migration or OTA update was deployed in this continuation. After the user separately requested the iOS build upload, signed build 1.0.7 (13) completed and submission to the existing App Store Connect / TestFlight app was scheduled; see the [iOS release record](../anyjob-mobile/release-notes/1.0.7-build-13.md) for its verified distribution status.
+This change completes the local booking/shift fulfillment implementation and replaces both web referral stubs with a shared recommendation dialog. It also includes the preceding chat's uncommitted QA fixes. No website, Edge function, database migration or OTA update was deployed in this continuation. After the user separately requested the iOS build upload, signed build 1.0.7 (13) was uploaded to the existing App Store Connect / TestFlight app, passed Apple processing and became available to the existing internal tester group. Testing notes and access were verified; see the [iOS release record](../anyjob-mobile/release-notes/1.0.7-build-13.md). No public App Store release was submitted.
 
 ## Payment fulfillment
 
