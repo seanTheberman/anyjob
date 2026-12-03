@@ -25,9 +25,8 @@
     "android": {
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff",
+        "backgroundColor": "#f50b20",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
@@ -38,6 +37,7 @@
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION"
       ],
+      "versionCode": 12,
       "package": "ie.anyjob.mobile"
     },
     "web": {

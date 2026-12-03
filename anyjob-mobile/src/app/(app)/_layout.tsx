@@ -9,10 +9,12 @@ import {
 } from "lucide-react-native";
 import { useAuth } from "@/providers/auth-provider";
 import { useAppTheme } from "@/providers/theme-provider";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function AppLayout() {
   const { loading, user } = useAuth();
   const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const provider =
     user?.role === "seller" ||
     user?.role === "provider" ||
@@ -29,9 +31,9 @@ export default function AppLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: "800" },
         tabBarItemStyle: { paddingTop: 3 },
         tabBarStyle: {
-          height: 70,
+          height: 62 + insets.bottom,
           paddingTop: 5,
-          paddingBottom: 8,
+          paddingBottom: Math.max(insets.bottom, 8),
           borderTopColor: colors.line,
           borderTopWidth: 1,
           backgroundColor: colors.tabBar,
