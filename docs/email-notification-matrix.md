@@ -24,6 +24,8 @@ All email links use `https://www.anyjob.ie`. Delivery goes through the tenant SM
 | Daily | Job reminder and expiration processing |
 | Monday 10:00 UTC | Weekly listing impressions and authenticated reach digest |
 | Monday 10:00 UTC | Visibility/boost prompt for low-impression provider profiles, marketing opt-in only |
+| Monday 10:00 UTC | Dormant-account reactivation after 14 days, marketing opt-in only |
+| Monday 10:00 UTC | Active buyer with no request in 30 days reminder, marketing opt-in only |
 | Monday 10:00 UTC | Retry pending/failed outbox rows with exponential backoff and five-attempt cap |
 
 ## Preferences and compliance

@@ -19,6 +19,15 @@ type UserSummary = {
   listingIds: Set<string>;
 };
 
+type LifecycleUserRow = {
+  supabase_user_id: string | null;
+  email: string;
+  role: string | null;
+  status: string;
+  last_login_at: string | null;
+  created_at: string | null;
+};
+
 function weekKey() {
   const now = new Date();
   const day = now.getUTCDay() || 7;
@@ -140,6 +149,77 @@ export async function processWeeklyActivityEmails(
     }));
   }
 
+  const lifecycleLimit = Math.min(Math.max(Number(body.lifecycleLimit || 500), 1), 1000);
+  const { data: lifecycleUsers, error: lifecycleUserError } = await supabase
+    .from("custom_auth_users")
+    .select("supabase_user_id,email,role,status,last_login_at,created_at")
+    .eq("status", "active")
+    .not("supabase_user_id", "is", null)
+    .limit(lifecycleLimit);
+  if (lifecycleUserError) throw lifecycleUserError;
+
+  const buyerIds = (lifecycleUsers || [])
+    .filter((user: LifecycleUserRow) => ["buyer", "client"].includes(cleanText(user.role).toLowerCase()))
+    .map((user: LifecycleUserRow) => user.supabase_user_id)
+    .filter(Boolean) as string[];
+  const recentJobCutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data: recentJobs, error: recentJobsError } = buyerIds.length
+    ? await supabase
+      .from("service_inquiries")
+      .select("user_id")
+      .in("user_id", buyerIds)
+      .gte("created_at", recentJobCutoff)
+      .limit(5000)
+    : { data: [], error: null };
+  if (recentJobsError) throw recentJobsError;
+  const buyersWithRecentJobs = new Set((recentJobs || []).map((job) => job.user_id).filter(Boolean));
+  const lifecycleResults = [];
+
+  for (const user of (lifecycleUsers || []) as LifecycleUserRow[]) {
+    const userId = cleanText(user.supabase_user_id);
+    const role = cleanText(user.role).toLowerCase();
+    if (!userId || role === "admin") continue;
+    const lastActive = new Date(user.last_login_at || user.created_at || 0).getTime();
+    const inactiveDays = Number.isFinite(lastActive) ? Math.floor((Date.now() - lastActive) / 86_400_000) : 0;
+
+    if (inactiveDays >= 14) {
+      lifecycleResults.push(await sendNotificationEmail(context, {
+        eventKey: "marketing.account_reactivation",
+        dedupeKey: `account-reactivation:${userId}:${currentWeek}`,
+        userId,
+        email: user.email,
+        subject: "Your AnyJob account and local marketplace are waiting",
+        title: "See what is new on AnyJob",
+        body: `<p>You have not visited AnyJob for about <strong>${inactiveDays} days</strong>.</p><p>Sign in to review new local jobs, messages, quotes, providers, and account updates.</p>`,
+        actionLabel: "Return to AnyJob",
+        actionUrl: fullAppUrl(context, "/login"),
+        sourceTable: "custom_auth_users",
+        sourceId: userId,
+        metadata: { inactive_days: inactiveDays, role },
+        category: "marketing",
+      }));
+      continue;
+    }
+
+    if (["buyer", "client"].includes(role) && !buyersWithRecentJobs.has(userId)) {
+      lifecycleResults.push(await sendNotificationEmail(context, {
+        eventKey: "marketing.buyer_post_job_prompt",
+        dedupeKey: `buyer-post-job:${userId}:${currentWeek}`,
+        userId,
+        email: user.email,
+        subject: "Need help this week? Post a job on AnyJob",
+        title: "Get local help when you need it",
+        body: `<p>Describe what you need, choose your schedule, and receive quotes from eligible local providers.</p><p>You stay in control of the provider and only pay the AnyJob booking token when you accept a quote.</p>`,
+        actionLabel: "Post a job",
+        actionUrl: fullAppUrl(context, "/booking/new"),
+        sourceTable: "custom_auth_users",
+        sourceId: userId,
+        metadata: { role, no_job_days: 30 },
+        category: "marketing",
+      }));
+    }
+  }
+
   return {
     periodStart: since,
     digests: {
@@ -149,6 +229,10 @@ export async function processWeeklyActivityEmails(
     boostPrompts: {
       processed: boostResults.length,
       sent: boostResults.filter((result) => (result as Record<string, unknown>).sent === true).length,
+    },
+    lifecycle: {
+      processed: lifecycleResults.length,
+      sent: lifecycleResults.filter((result) => (result as Record<string, unknown>).sent === true).length,
     },
   };
 }
