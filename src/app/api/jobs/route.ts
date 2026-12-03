@@ -4,6 +4,7 @@ import { isAnyJobSelectInquiry } from "@/lib/anyjob-select";
 import { getBuyerTrustForUsers } from "@/lib/badges/buyer-trust";
 import { viewerCountryCode } from "@/lib/location/market-location";
 import { NextRequest, NextResponse } from "next/server";
+import { recordListingImpressions } from "@/lib/analytics/listing-impressions";
 
 function coarsePostalCode(postalCode?: string | null) {
   const prefix = postalCode?.trim().slice(0, 3);
@@ -206,6 +207,19 @@ export async function GET(request: NextRequest) {
             : buyerTrustByUser.get(String(job.user_id || "")) || null,
       };
     });
+
+    try {
+      await recordListingImpressions(
+        visibleJobs.map((job) => ({
+          listingType: "job" as const,
+          listingId: String(job.id),
+          ownerUserId: String(job.user_id),
+        })),
+        user.id,
+      );
+    } catch (trackingError) {
+      console.error("Job impression tracking failed:", trackingError);
+    }
 
     return NextResponse.json({ jobs: jobsWithBidInfo });
   } catch (error) {

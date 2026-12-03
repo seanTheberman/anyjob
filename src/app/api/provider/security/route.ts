@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 type LooseAdminClient = {
   from(table: string): any;
@@ -104,6 +105,14 @@ export async function PATCH(request: NextRequest) {
       console.error("Custom auth password mirror update failed:", customAuthError);
     }
   }
+
+  await notifyJobEvent({
+    action: "password_changed",
+    userId: user.id,
+    email: user.email,
+    changedAt: new Date().toISOString(),
+    eventId: user.id,
+  });
 
   return NextResponse.json({ ok: true, message: "Password updated." });
 }

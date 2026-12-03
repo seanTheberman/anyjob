@@ -6,6 +6,7 @@ import { StatusBadge } from "../_components/AdminPrimitives";
 import {
   formatNotificationType,
   getAdminNotifications,
+  getEmailDeliveryHealth,
   markAdminNotificationRead,
   markAllAdminNotificationsRead,
   notificationTime,
@@ -23,7 +24,10 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
   const emailSent = firstParam(params, "email_sent", "");
   const pushSent = firstParam(params, "push_sent", "");
   const pushFailed = firstParam(params, "push_failed", "");
-  const { notifications, unreadCount } = await getAdminNotifications();
+  const [{ notifications, unreadCount }, emailHealth] = await Promise.all([
+    getAdminNotifications(),
+    getEmailDeliveryHealth(),
+  ]);
 
   return (
     <AdminShell
@@ -126,7 +130,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
         </form>
       </section>
 
-      <section className="mt-6 grid gap-4 md:grid-cols-3">
+      <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-slate-500">Unread</p>
           <p className="mt-2 text-3xl font-bold text-slate-950">{unreadCount}</p>
@@ -136,9 +140,16 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
           <p className="mt-2 text-3xl font-bold text-slate-950">{notifications.length}</p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm font-medium text-slate-500">Source</p>
-          <p className="mt-3 text-sm font-semibold text-slate-950">eloo_notifications</p>
-          <p className="mt-1 text-sm text-slate-500">Latest 100 records</p>
+          <p className="text-sm font-medium text-slate-500">Email delivery</p>
+          <p className={`mt-2 text-lg font-bold ${emailHealth.configured && emailHealth.failed === 0 ? "text-emerald-700" : "text-red-700"}`}>
+            {emailHealth.configured ? "SMTP active" : "SMTP needs attention"}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">{emailHealth.fromEmail} via {emailHealth.smtpHost}</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-sm font-medium text-slate-500">Email outbox</p>
+          <p className="mt-2 text-3xl font-bold text-slate-950">{emailHealth.sentLastSevenDays}</p>
+          <p className="mt-1 text-xs text-slate-500">Sent in 7 days · {emailHealth.pending} pending · {emailHealth.failed} failed</p>
         </div>
       </section>
 

@@ -1,6 +1,12 @@
 import { createAdminClient } from "../supabase-admin.ts";
 import { cleanText } from "../tokens.ts";
-import { brandedEmail, queueAndSendEmail, type TenantContext } from "../tenant-email.ts";
+import {
+  brandedEmail,
+  emailPreferenceForUser,
+  queueAndSendEmail,
+  type EmailCategory,
+  type TenantContext,
+} from "../tenant-email.ts";
 
 export type AnyRow = Record<string, any>;
 
@@ -37,7 +43,7 @@ export function fullTermsUrl(context: TenantContext, value: unknown) {
 }
 
 export function fullAppUrl(context: TenantContext, path: string) {
-  const baseUrl = cleanText(context.tenant.app_url, "https://anyjob.eu").replace(/\/$/, "");
+  const baseUrl = cleanText(context.tenant.app_url, "https://www.anyjob.ie").replace(/\/$/, "");
   return `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
@@ -113,10 +119,17 @@ export async function sendNotificationEmail(
     sourceTable?: string;
     sourceId?: string;
     metadata?: Record<string, unknown>;
+    category?: EmailCategory;
   }
 ) {
   const recipientEmail = await emailForUser(input.userId, input.email);
   if (!recipientEmail) return { skipped: true, reason: "missing_recipient_email" };
+  const category = input.category || "transactional";
+  const preference = await emailPreferenceForUser(input.userId, category);
+  if (!preference.allowed) return { skipped: true, reason: `${category}_email_disabled` };
+  const preferencesUrl = preference.token
+    ? fullAppUrl(context, `/email-preferences?token=${preference.token}`)
+    : null;
 
   return queueAndSendEmail(context, {
     eventKey: input.eventKey,
@@ -127,7 +140,8 @@ export async function sendNotificationEmail(
     html: brandedEmail(
       input.title,
       input.body,
-      input.actionUrl && input.actionLabel ? { label: input.actionLabel, url: input.actionUrl } : undefined
+      input.actionUrl && input.actionLabel ? { label: input.actionLabel, url: input.actionUrl } : undefined,
+      { preferencesUrl, category },
     ),
     sourceTable: input.sourceTable || null,
     sourceId: input.sourceId || null,

@@ -12,7 +12,8 @@
       "bundleIdentifier": "ie.anyjob.ios",
       "buildNumber": "12",
       "associatedDomains": [
-        "applinks:anyjob-mu.vercel.app"
+        "applinks:www.anyjob.ie",
+        "applinks:anyjob.ie"
       ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -36,6 +37,28 @@
       ],
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.anyjob.ie",
+              "pathPrefix": "/"
+            },
+            {
+              "scheme": "https",
+              "host": "anyjob.ie",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ],
       "versionCode": 12,
       "package": "ie.anyjob.mobile"

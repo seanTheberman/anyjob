@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 
 const allowedActions = ["approve", "reject", "suspend", "request_docs"] as const;
 type BusinessAction = (typeof allowedActions)[number];
@@ -133,6 +134,16 @@ export async function POST(request: Request) {
         }).eq("id", ownerId)
       )
     );
+
+    await Promise.all((businesses || []).map((business) => notifyJobEvent({
+      action: "business_status_changed",
+      userId: business.owner_user_id,
+      businessId: business.id,
+      status,
+      reason: businessUpdate.rejection_reason || "",
+      changedAt: now,
+      sourceTable: "business_profiles",
+    })));
 
     return NextResponse.json({ ok: true, action, businessIds, status });
   } catch (error) {

@@ -9,6 +9,7 @@ serveNotificationFunction(
     "quote_received",
     "quote_updated",
     "quote_declined",
+    "quote_withdrawn",
     "direct_request_received",
     "direct_request_accepted",
     "direct_request_rejected",

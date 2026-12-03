@@ -40,6 +40,8 @@ export type OutboxInput = {
   metadata?: Record<string, unknown>;
 };
 
+export type EmailCategory = "transactional" | "messages" | "activity" | "marketing";
+
 export async function getTenantContext(tenantSlug = "default"): Promise<TenantContext> {
   const supabase = createAdminClient();
 
@@ -163,11 +165,117 @@ export async function queueAndSendEmail(context: TenantContext, input: OutboxInp
   }
 }
 
-export function brandedEmail(title: string, body: string, action?: { label: string; url: string }) {
+export async function emailPreferenceForUser(userId: string | null | undefined, category: EmailCategory) {
+  if (!userId || category === "transactional") {
+    return { allowed: true, token: null as string | null };
+  }
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("user_notification_preferences")
+    .select("message_emails,activity_digest_emails,marketing_emails,unsubscribe_token")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) {
+    const { data: created, error: createError } = await supabase
+      .from("user_notification_preferences")
+      .upsert({ user_id: userId }, { onConflict: "user_id" })
+      .select("message_emails,activity_digest_emails,marketing_emails,unsubscribe_token")
+      .single();
+    if (createError) throw createError;
+    return {
+      allowed: category === "messages" ? created.message_emails !== false
+        : category === "activity" ? created.activity_digest_emails !== false
+        : created.marketing_emails === true,
+      token: created.unsubscribe_token || null,
+    };
+  }
+
+  return {
+    allowed: category === "messages" ? data.message_emails !== false
+      : category === "activity" ? data.activity_digest_emails !== false
+      : data.marketing_emails === true,
+    token: data.unsubscribe_token || null,
+  };
+}
+
+export async function retryPendingEmailOutbox(context: TenantContext, limit = 50) {
+  const supabase = createAdminClient();
+  const safeLimit = Math.min(Math.max(Number(limit || 50), 1), 200);
+  const retryCutoff = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const { data: rows, error } = await supabase
+    .from("email_outbox")
+    .select("id,event_key,dedupe_key,recipient_user_id,recipient_email,subject,html_body,text_body,source_table,source_id,metadata,attempts")
+    .eq("tenant_id", context.tenant.id)
+    .in("status", ["pending", "failed"])
+    .lte("send_after", new Date().toISOString())
+    .gte("created_at", retryCutoff)
+    .lt("attempts", 5)
+    .order("created_at", { ascending: true })
+    .limit(safeLimit);
+
+  if (error) throw error;
+  const results = [];
+
+  for (const row of rows || []) {
+    const attempts = Number(row.attempts || 0) + 1;
+    await supabase.from("email_outbox").update({ status: "sending", attempts }).eq("id", row.id);
+    try {
+      await sendTenantEmail(context, {
+        eventKey: row.event_key,
+        dedupeKey: row.dedupe_key,
+        recipientUserId: row.recipient_user_id,
+        recipientEmail: row.recipient_email,
+        subject: row.subject,
+        html: row.html_body,
+        text: row.text_body,
+        sourceTable: row.source_table,
+        sourceId: row.source_id,
+        metadata: row.metadata || {},
+      });
+      await supabase
+        .from("email_outbox")
+        .update({ status: "sent", sent_at: new Date().toISOString(), last_error: null })
+        .eq("id", row.id);
+      results.push({ id: row.id, sent: true });
+    } catch (sendError) {
+      const retryMinutes = Math.min(60 * 24, 5 * (2 ** Math.max(attempts - 1, 0)));
+      await supabase
+        .from("email_outbox")
+        .update({
+          status: "failed",
+          last_error: sendError instanceof Error ? sendError.message : "Email send failed",
+          send_after: new Date(Date.now() + retryMinutes * 60_000).toISOString(),
+        })
+        .eq("id", row.id);
+      results.push({ id: row.id, sent: false });
+    }
+  }
+
+  return {
+    processed: results.length,
+    sent: results.filter((result) => result.sent).length,
+    failed: results.filter((result) => !result.sent).length,
+  };
+}
+
+export function brandedEmail(
+  title: string,
+  body: string,
+  action?: { label: string; url: string },
+  options: { preferencesUrl?: string | null; category?: EmailCategory } = {},
+) {
   const actionUrl = action ? escapeHtml(action.url) : "";
   const actionLabel = action ? escapeHtml(action.label) : "";
   const actionHtml = action
     ? `<p style="margin:28px 0 10px"><a href="${actionUrl}" style="display:inline-block;background:#e11d2e;color:#fff;text-decoration:none;border-radius:12px;padding:13px 20px;font-weight:700">${actionLabel}</a></p><p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280">If the button does not open, use this secure link:<br><a href="${actionUrl}" style="color:#2563eb;word-break:break-all">${actionUrl}</a></p>`
+    : "";
+
+  const preferencesUrl = options.preferencesUrl ? escapeHtml(options.preferencesUrl) : "";
+  const preferencesHtml = preferencesUrl
+    ? `<p style="margin:10px 0 0;font-size:12px;line-height:1.5;color:#8b95a7"><a href="${preferencesUrl}" style="color:#6b7280">Manage email preferences</a>${options.category === "marketing" ? " or unsubscribe from marketing" : ""}.</p>`
     : "";
 
   return `<!doctype html>
@@ -178,15 +286,21 @@ export function brandedEmail(title: string, body: string, action?: { label: stri
         <td align="center">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#fff;border:1px solid #e4e8f0;border-radius:18px;overflow:hidden">
             <tr>
-              <td style="padding:28px 30px 12px;font-size:28px;font-weight:900;color:#e11d2e">AnyJob</td>
+              <td style="padding:24px 30px 12px">
+                <img src="https://www.anyjob.ie/anyjoblogo-wordmark.png" width="156" alt="AnyJob" style="display:block;max-width:156px;height:auto;border:0" />
+              </td>
             </tr>
             <tr>
               <td style="padding:12px 30px 32px">
                 <h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#111827">${title}</h1>
                 <div style="font-size:16px;line-height:1.65;color:#4b5563">${body}</div>
                 ${actionHtml}
-                <p style="margin:28px 0 0;font-size:12px;line-height:1.5;color:#8b95a7">This message was sent by AnyJob because of activity on your account or job posts.</p>
+                <p style="margin:28px 0 0;font-size:12px;line-height:1.5;color:#8b95a7">This message was sent by AnyJob because of activity on your account, listings, jobs, or communication preferences.</p>
+                ${preferencesHtml}
               </td>
+            </tr>
+            <tr>
+              <td style="border-top:1px solid #eef0f4;padding:16px 30px;text-align:center;font-size:11px;letter-spacing:1.8px;color:#c1c7d0">ANYJOB VERIFIED MARKETPLACE EMAIL</td>
             </tr>
           </table>
         </td>

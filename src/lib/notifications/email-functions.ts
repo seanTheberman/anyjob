@@ -44,6 +44,10 @@ export async function invokeEmailFunction({ functionName, payload, useServiceRol
 }
 
 const notificationFunctionByAction: Record<string, string> = {
+  provider_kyc_status_changed: "account-notifications",
+  business_status_changed: "account-notifications",
+  job_moderation_update: "account-notifications",
+  password_changed: "account-notifications",
   job_marked_live: "job-live-notifications",
   job_payment_accepted: "job-payment-notifications",
   job_status_changed: "job-payment-notifications",
@@ -54,11 +58,14 @@ const notificationFunctionByAction: Record<string, string> = {
   provider_plan_subscription_success: "billing-notifications",
   process_job_expirations: "job-expiry-notifications",
   process_unread_alerts: "unread-alert-notifications",
+  message_received: "unread-alert-notifications",
   anyjob_select_quote_received: "select-quote-notifications",
   welcome_email: "welcome-notifications",
   thank_you_email: "welcome-notifications",
   promo_campaign: "promo-notifications",
   admin_broadcast_email: "promo-notifications",
+  process_weekly_activity: "activity-notifications",
+  process_pending_email_outbox: "activity-notifications",
   review_received: "review-notifications",
   support_ticket_created: "support-notifications",
   support_ticket_replied: "support-notifications",
@@ -66,6 +73,7 @@ const notificationFunctionByAction: Record<string, string> = {
   quote_received: "quote-notifications",
   quote_updated: "quote-notifications",
   quote_declined: "quote-notifications",
+  quote_withdrawn: "quote-notifications",
   direct_request_received: "quote-notifications",
   direct_request_accepted: "quote-notifications",
   direct_request_rejected: "quote-notifications",

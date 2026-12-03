@@ -16,6 +16,7 @@ import {
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { api, jsonBody } from "@/lib/api";
+import { openNotificationDestination } from "@/lib/notification-links";
 import {
   Button,
   EmptyState,
@@ -180,8 +181,15 @@ export default function NotificationsScreen() {
               return (
                 <Pressable
                   accessibilityRole="button"
-                  disabled={item.isRead || mark.isPending}
-                  onPress={() => mark.mutate(item.id)}
+                  disabled={mark.isPending}
+                  onPress={() => {
+                    void (async () => {
+                      if (!item.isRead) {
+                        await mark.mutateAsync(item.id).catch(() => undefined);
+                      }
+                      await openNotificationDestination(item.actionUrl);
+                    })();
+                  }}
                   key={item.id}
                   style={({ pressed }) => [
                     styles.row,

@@ -615,6 +615,14 @@ export async function PATCH(request: NextRequest) {
         .single();
 
       if (error) throw error;
+      await notifyJobEvent({
+        action: "quote_withdrawn",
+        jobId: bid.inquiry_id,
+        bidId: bid.id,
+        buyerUserId: bid.inquiry.user_id,
+        providerUserId: bid.provider_id,
+        providerName: "A provider",
+      });
       return NextResponse.json({ bid: updated });
     }
 
@@ -648,6 +656,15 @@ export async function PATCH(request: NextRequest) {
         .single();
 
       if (error) throw error;
+
+      await notifyJobEvent({
+        action: "quote_declined",
+        jobId: bid.inquiry_id,
+        bidId: bid.id,
+        buyerUserId: bid.inquiry.user_id,
+        providerUserId: bid.provider_id,
+        message: "The buyer declined your quote.",
+      });
 
       return NextResponse.json({ bid: updated });
     }

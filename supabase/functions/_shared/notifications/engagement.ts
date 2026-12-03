@@ -79,5 +79,6 @@ export async function notifyPromoCampaign(context: TenantContext, body: Record<s
       campaign_id: campaignId,
       audience: cleanText(body.audience),
     },
+    category: "marketing",
   });
 }

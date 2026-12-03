@@ -33,6 +33,8 @@ if (anonPayload.role !== "anon" || parsedUrl.hostname !== `${anonPayload.ref}.su
 }
 
 const notificationFunctions = [
+  "account-notifications",
+  "activity-notifications",
   "billing-notifications",
   "job-expiry-notifications",
   "job-live-notifications",

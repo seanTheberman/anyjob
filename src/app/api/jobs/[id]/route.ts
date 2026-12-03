@@ -6,6 +6,7 @@ import { getBuyerTrustForUsers } from "@/lib/badges/buyer-trust";
 import { getProviderStatsMap } from "@/lib/provider-stats";
 import { NextRequest, NextResponse } from "next/server";
 import { countryCodeFromName, viewerCountryCode } from "@/lib/location/market-location";
+import { recordListingImpressions } from "@/lib/analytics/listing-impressions";
 
 function coarsePostalCode(postalCode?: string | null) {
   const prefix = postalCode?.trim().slice(0, 3);
@@ -121,6 +122,14 @@ export async function GET(
     );
     if (isPrivateRequest && !canViewPrivateRequest) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+
+    try {
+      await recordListingImpressions([
+        { listingType: "job", listingId: String(job.id), ownerUserId: String(job.user_id) },
+      ], user?.id);
+    } catch (trackingError) {
+      console.error("Job detail impression tracking failed:", trackingError);
     }
 
     const [

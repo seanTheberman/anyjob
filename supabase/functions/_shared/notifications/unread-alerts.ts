@@ -225,6 +225,7 @@ export async function processUnreadAlerts(
         unread_notifications: summary.notificationCount,
         conversation_ids: Array.from(summary.conversationIds),
       },
+      category: "activity",
     });
 
     results.push({
@@ -236,4 +237,34 @@ export async function processUnreadAlerts(
   }
 
   return { processed: results.length, results };
+}
+
+export async function notifyMessageReceived(context: TenantContext, body: Record<string, any>) {
+  const messageId = cleanText(body.messageId);
+  const recipientUserId = cleanText(body.recipientUserId || body.userId);
+  const senderName = cleanText(body.senderName, "Someone");
+  const content = latestSnippet(body.content, "Open AnyJob to read the message.");
+  const actionPath = cleanText(body.actionPath, "/dashboard/mail");
+
+  if (!messageId || !recipientUserId) {
+    return { error: "messageId and recipientUserId are required" };
+  }
+
+  return sendNotificationEmail(context, {
+    eventKey: "messages.received",
+    dedupeKey: `message-received:${messageId}:${recipientUserId}`,
+    userId: recipientUserId,
+    subject: `${senderName} sent you a message on AnyJob`,
+    title: "You received a new message",
+    body: `<p><strong>${escapeHtml(senderName)}</strong> sent you a message:</p><p style="border-left:3px solid #e11d2e;padding-left:14px">${escapeHtml(content)}</p>`,
+    actionLabel: "Read message",
+    actionUrl: fullAppUrl(context, actionPath),
+    sourceTable: "eloo_messages",
+    sourceId: messageId,
+    metadata: {
+      conversation_id: cleanText(body.conversationId),
+      sender_id: cleanText(body.senderId),
+    },
+    category: "messages",
+  });
 }

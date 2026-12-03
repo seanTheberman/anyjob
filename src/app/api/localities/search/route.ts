@@ -99,7 +99,7 @@ async function searchPhoton(query: string, countryCode: string): Promise<Service
   url.searchParams.set("lang", "en");
   url.searchParams.set("limit", "12");
   const response = await fetch(url, {
-    headers: { "User-Agent": "AnyJob Marketplace/1.0 (https://anyjob-mu.vercel.app)" },
+    headers: { "User-Agent": "AnyJob Marketplace/1.0 (https://www.anyjob.ie)" },
     signal: AbortSignal.timeout(7000),
   });
   if (!response.ok) throw new Error("Locality search is temporarily unavailable.");

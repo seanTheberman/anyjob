@@ -1,10 +1,11 @@
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 
 import { api, jsonBody } from "@/lib/api";
+import { openNotificationDestination } from "@/lib/notification-links";
 import { useAuth } from "@/providers/auth-provider";
 
 Notifications.setNotificationHandler({
@@ -18,6 +19,21 @@ Notifications.setNotificationHandler({
 
 export function PushNotificationProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
+  const handledResponses = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const handleResponse = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const identifier = response.notification.request.identifier;
+      if (handledResponses.current.has(identifier)) return;
+      handledResponses.current.add(identifier);
+      void openNotificationDestination(response.notification.request.content.data?.actionUrl);
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    void Notifications.getLastNotificationResponseAsync().then(handleResponse);
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (!session || Platform.OS === "web" || !Device.isDevice) return;

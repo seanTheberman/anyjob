@@ -6,6 +6,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { blockedParticipantIds } from "@/lib/safety/blocks";
 import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
+import { recordListingImpressions } from "@/lib/analytics/listing-impressions";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,15 @@ export async function GET(request: Request) {
       searchText: `${provider.searchText} ${serviceAreas.map((area) => area.label).join(" ")}`.toLowerCase(),
     };
   }).sort((left, right) => Number(right.worksInViewerArea) - Number(left.worksInViewerArea));
+
+  try {
+    await recordListingImpressions(
+      providers.map((provider) => ({ listingType: "provider", listingId: provider.id, ownerUserId: provider.id })),
+      viewer?.id,
+    );
+  } catch (error) {
+    console.error("Provider impression tracking failed:", error);
+  }
 
   return NextResponse.json({ providers });
 }

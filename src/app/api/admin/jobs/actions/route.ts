@@ -193,6 +193,22 @@ export async function POST(request: Request) {
       });
     }
 
+    if (recipientId && !["refresh", "approve", "mark_live"].includes(action)) {
+      await notifyJobEvent({
+        action: "job_moderation_update",
+        userId: recipientId,
+        jobId,
+        eventId: jobId,
+        status: nextStatus || action,
+        reason: typeof body.message === "string" && body.message.trim()
+          ? body.message.trim()
+          : `Your job was marked ${String(nextStatus || action).replaceAll("_", " ")}.`,
+        actionPath: source === "business_work_post" ? "/dashboard/business" : `/dashboard/requests/${jobId}`,
+        changedAt: now,
+        sourceTable: table,
+      });
+    }
+
     await logAdminAction({
       actorId: admin.id,
       action: `jobs.${action}`,

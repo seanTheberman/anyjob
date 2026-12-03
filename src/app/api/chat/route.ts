@@ -307,13 +307,18 @@ export async function POST(request: NextRequest) {
         });
 
         const emailResult = await notifyJobEvent({
-          action: "process_unread_alerts",
-          userId: recipientUserId,
-          limit: 100,
+          action: "message_received",
+          messageId: message.id,
+          conversationId: conversation_id,
+          recipientUserId,
+          senderId: user.id,
+          senderName,
+          content: content.trim(),
+          actionPath: recipientMessagesPath,
         });
 
         if (!emailResult.ok) {
-          console.error("Unread message email failed:", emailResult);
+          console.error("New message email failed:", emailResult);
         }
       } catch (notificationError) {
         console.error("Unread message notification failed:", notificationError);

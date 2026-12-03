@@ -30,7 +30,7 @@ Change the public app URL with one database update:
 
 ```sql
 update public.tenants
-set app_url = 'https://anyjob.eu',
+set app_url = 'https://www.anyjob.ie',
     updated_at = now()
 where slug = 'default';
 ```

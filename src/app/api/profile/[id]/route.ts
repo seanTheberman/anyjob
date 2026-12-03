@@ -7,6 +7,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { getSellerServiceAreas, serviceAreaMatches, serviceAreasForDisplay, viewerServiceLocation } from "@/lib/location/service-areas";
 import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
+import { recordListingImpressions } from "@/lib/analytics/listing-impressions";
 
 const getCachedProviderProfile = unstable_cache(
   (providerId: string) => getProviderProfileById(providerId),
@@ -70,6 +71,13 @@ export async function GET(
           (related) => countryCodeFromName(related.country) === marketCountry,
         ),
       };
+      try {
+        await recordListingImpressions([
+          { listingType: "provider", listingId: profileId, ownerUserId: profileId },
+        ], viewer?.id);
+      } catch (trackingError) {
+        console.error("Provider profile impression tracking failed:", trackingError);
+      }
       return NextResponse.json({ provider: visibleProvider, gigs: services || [] });
     };
 

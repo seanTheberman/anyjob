@@ -23,6 +23,16 @@ export type AdminNotification = {
   broadcastId?: string;
 };
 
+export type EmailDeliveryHealth = {
+  configured: boolean;
+  fromEmail: string;
+  smtpHost: string;
+  pending: number;
+  failed: number;
+  sentLastSevenDays: number;
+  latestSentAt: string | null;
+};
+
 type AnyRecord = Record<string, unknown>;
 type BroadcastAudience = "all" | "buyers" | "providers" | "businesses";
 
@@ -201,6 +211,28 @@ export async function getAdminNotifications() {
   };
 }
 
+export async function getEmailDeliveryHealth(): Promise<EmailDeliveryHealth> {
+  const supabase = createAdminSupabaseClient() as never as { from(table: string): any };
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const [configResult, pendingResult, failedResult, sentResult, latestResult] = await Promise.all([
+    supabase.from("tenant_email_configs").select("from_email,smtp_host,smtp_password,is_active").eq("is_active", true).limit(1).maybeSingle(),
+    supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "failed"),
+    supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", since),
+    supabase.from("email_outbox").select("sent_at").eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const config = configResult.data;
+  return {
+    configured: Boolean(config?.is_active && config?.smtp_host && config?.smtp_password),
+    fromEmail: String(config?.from_email || "Not configured"),
+    smtpHost: String(config?.smtp_host || "Not configured"),
+    pending: Number(pendingResult.count || 0),
+    failed: Number(failedResult.count || 0),
+    sentLastSevenDays: Number(sentResult.count || 0),
+    latestSentAt: latestResult.data?.sent_at || null,
+  };
+}
+
 export async function sendAdminBroadcastNotification(formData: FormData) {
   "use server";
 
@@ -270,7 +302,9 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
       })
     )
   ) : [];
-  const emailDelivered = emailResults.filter((result) => result.status === "fulfilled").length;
+  const emailDelivered = emailResults.filter((result) => (
+    result.status === "fulfilled" && result.value?.ok === true && !(result.value?.body as AnyRecord | undefined)?.skipped
+  )).length;
   const emailFailed = emailResults.length - emailDelivered;
   const pushResult = sendPush
     ? await sendExpoPushNotifications({ userIds: recipientIds, title, body: message, actionUrl, broadcastId })

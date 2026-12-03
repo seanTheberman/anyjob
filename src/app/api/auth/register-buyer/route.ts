@@ -135,6 +135,14 @@ export async function POST(request: NextRequest) {
 
     await persistUserMarketLocation(authData.user.id, location);
 
+    await (createAdminSupabaseClient() as never as { from(table: string): any })
+      .from("user_notification_preferences")
+      .upsert({
+        user_id: authData.user.id,
+        marketing_emails: newsletterSubscribed === true,
+        marketing_consent_at: newsletterSubscribed === true ? new Date().toISOString() : null,
+      }, { onConflict: "user_id" });
+
     await upsertCustomAuthUser({
       supabaseUserId: authData.user.id,
       email: email.toLowerCase(),

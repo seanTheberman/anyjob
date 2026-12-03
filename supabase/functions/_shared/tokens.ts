@@ -30,6 +30,6 @@ export function toPublicUrl(req: Request, path: string) {
     Deno.env.get("APP_URL") ||
     Deno.env.get("SITE_URL") ||
     req.headers.get("origin") ||
-    "https://anyjob.eu";
+    "https://www.anyjob.ie";
   return `${configured.replace(/\/$/, "")}${path}`;
 }

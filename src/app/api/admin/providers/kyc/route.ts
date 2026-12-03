@@ -284,14 +284,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: activeStateErrors[0] }, { status: 500 });
     }
 
-    const emailResult =
-      action === "request_docs"
-        ? await sendKycDocumentRequestEmails(
+    const emailResult = action === "request_docs"
+      ? await sendKycDocumentRequestEmails(
             adminDb,
             providerIds,
             typeof body.reason === "string" && body.reason.trim() ? body.reason.trim() : "Additional KYC documents requested"
           )
-        : null;
+      : await Promise.all(providerIds.map((providerId) => notifyJobEvent({
+          action: "provider_kyc_status_changed",
+          providerUserId: providerId,
+          status: action === "approve" ? "approved" : action === "reject" ? "rejected" : "suspended",
+          reason: typeof body.reason === "string" ? body.reason.trim() : "",
+          changedAt: now,
+          sourceTable: "sellers",
+          eventId: providerId,
+        })));
 
     return NextResponse.json({
       ok: true,

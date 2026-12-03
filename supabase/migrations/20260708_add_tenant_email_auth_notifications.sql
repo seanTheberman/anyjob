@@ -184,7 +184,7 @@ grant select, insert, update, delete on public.email_outbox to service_role;
 grant select, insert, update, delete on public.job_notification_cursors to service_role;
 
 insert into public.tenants (slug, name, primary_domain, app_url)
-values ('default', 'AnyJob', 'anyjob.eu', 'https://anyjob.eu')
+values ('default', 'AnyJob', 'www.anyjob.ie', 'https://www.anyjob.ie')
 on conflict (slug) do update
 set name = excluded.name,
     primary_domain = excluded.primary_domain,

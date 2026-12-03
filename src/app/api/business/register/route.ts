@@ -2,6 +2,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { notifyJobEvent } from "@/lib/notifications/email-functions";
 import {
   MarketLocationError,
   persistUserMarketLocation,
@@ -213,6 +214,17 @@ export async function POST(request: NextRequest) {
       }).eq("id", user.id),
       adminDb.from("user_profiles").update({ updated_at: new Date().toISOString() }).eq("id", user.id),
     ]);
+
+    await notifyJobEvent({
+      action: "business_status_changed",
+      userId: user.id,
+      email: contactEmail.toLowerCase(),
+      businessId: business?.id,
+      status: "pending",
+      reason: "We received your business registration and it is waiting for admin review.",
+      changedAt: new Date().toISOString(),
+      sourceTable: "business_profiles",
+    });
 
     return NextResponse.json({ business }, { status: 201 });
   } catch (error) {

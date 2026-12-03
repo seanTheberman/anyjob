@@ -164,7 +164,7 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<Reve
       headers: {
         Accept: "application/geocode+json, application/json",
         "Accept-Language": "en",
-        "User-Agent": "AnyJob Marketplace/1.0 (https://anyjob-mu.vercel.app)",
+        "User-Agent": "AnyJob Marketplace/1.0 (https://www.anyjob.ie)",
       },
       signal: AbortSignal.timeout(8000),
     });

@@ -10,6 +10,7 @@ import {
   LifeBuoy,
   LockKeyhole,
   LogOut,
+  MailCheck,
   Moon,
   Smartphone,
   Star,
@@ -269,6 +270,12 @@ export default function AccountScreen() {
           subtitle="Messages, quotes, reviews, support, payments and promos"
           icon={<Bell color="#2f88df" size={19} />}
           onPress={() => router.push("/notifications")}
+        />
+        <RowLink
+          title="Email preferences"
+          subtitle="Messages, weekly activity and marketing choices"
+          icon={<MailCheck color="#14966b" size={19} />}
+          onPress={() => router.push("/email-preferences" as never)}
         />
         <RowLink
           title="Security"

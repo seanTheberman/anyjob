@@ -6,6 +6,7 @@ import { User, MapPin, CreditCard, Bell, Shield, ChevronDown, BadgeCheck, LockKe
 import { ImageUploader } from "@/components/upload/ImageUploader";
 import { createClient } from "@/lib/supabase/client";
 import { ReceivedReviewsPanel } from "@/components/reviews/ReceivedReviewsPanel";
+import { EmailPreferencesPanel } from "@/components/account/EmailPreferencesPanel";
 
 interface UserProfile {
   firstName: string;
@@ -402,6 +403,9 @@ export default function AccountPage() {
                             <a href="/dashboard/notifications" className="mt-3 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700">
                               Open notifications
                             </a>
+                            <div className="mt-4 border-t border-gray-100 pt-4">
+                              <EmailPreferencesPanel />
+                            </div>
                           </div>
                         </div>
                       </div>

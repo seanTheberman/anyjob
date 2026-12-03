@@ -272,7 +272,7 @@ Set these values in `.env.local`:
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-key
-EXPO_PUBLIC_WEB_API_URL=https://anyjob-mu.vercel.app
+EXPO_PUBLIC_WEB_API_URL=https://www.anyjob.ie
 ```
 
 For a deployed Expo web client on a different origin, add its exact origin to the API deployment's comma-separated `MOBILE_APP_ORIGINS` value. Local Expo origins on `localhost` and `127.0.0.1` are allowed automatically.

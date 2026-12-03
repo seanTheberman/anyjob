@@ -69,14 +69,22 @@ export async function notifyQuoteActivity(context: TenantContext, body: Record<s
   const providerName = [provider?.first_name, provider?.last_name].filter(Boolean).join(" ") || cleanText(body.providerName, "A provider");
   const buyerUserId = cleanText(body.buyerUserId || job.user_id);
   const isReceived = action === "quote_received";
-  const recipientId = isReceived ? buyerUserId : providerUserId;
-  const recipientEmail = isReceived ? cleanText(job.email) : cleanText(body.providerEmail);
-  const actionPath = isReceived ? `/dashboard/requests/${job.id}` : `/pro/jobs/${job.id}`;
+  const isWithdrawn = action === "quote_withdrawn";
+  const buyerRecipient = isReceived || isWithdrawn;
+  const recipientId = buyerRecipient ? buyerUserId : providerUserId;
+  const recipientEmail = buyerRecipient ? cleanText(job.email) : cleanText(body.providerEmail || provider?.email);
+  const actionPath = buyerRecipient ? `/dashboard/requests/${job.id}` : `/pro/jobs/${job.id}`;
+  const notificationTitle = isReceived ? "New quote received" : isWithdrawn ? "Provider withdrew a quote" : "Quote update";
+  const notificationMessage = isReceived
+    ? `${providerName} sent a quote for your job.`
+    : isWithdrawn
+      ? `${providerName} withdrew a quote for your job.`
+      : "Your quote status changed.";
 
   await createInAppNotification({
     userId: recipientId,
-    title: isReceived ? "New quote received" : "Quote update",
-    message: isReceived ? `${providerName} sent a quote for your job.` : "Your quote status changed.",
+    title: notificationTitle,
+    message: notificationMessage,
     type: action,
     actionUrl: actionPath,
     data: { job_id: job.id, bid_id: bidId, provider_user_id: providerUserId },
@@ -87,10 +95,10 @@ export async function notifyQuoteActivity(context: TenantContext, body: Record<s
     dedupeKey: `${action}:${job.id}:${bidId}:${recipientId || recipientEmail}`,
     userId: recipientId,
     email: recipientEmail,
-    subject: isReceived ? "You received a new AnyJob quote" : "Your AnyJob quote was updated",
-    title: isReceived ? "New quote received" : "Quote update",
+    subject: isReceived ? "You received a new AnyJob quote" : isWithdrawn ? "An AnyJob provider withdrew a quote" : "Your AnyJob quote was updated",
+    title: notificationTitle,
     body: [
-      isReceived ? `<p>${escapeHtml(providerName)} sent a quote for your job.</p>` : `<p>Your quote has a new update on AnyJob.</p>`,
+      `<p>${escapeHtml(notificationMessage)}</p>`,
       body.amount ? `<p>Quote amount: <strong>${escapeHtml(body.amount)}</strong></p>` : "",
       body.message ? `<p>${escapeHtml(body.message)}</p>` : "",
     ].join(""),

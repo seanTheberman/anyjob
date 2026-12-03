@@ -6,7 +6,7 @@ import { addHours, cleanText, createToken, isValidEmail, normalizeEmail, sha256H
 import { brandedEmail, getTenantContext, queueAndSendEmail } from "../_shared/tenant-email.ts";
 
 function resetDestination(tenantAppUrl: string, resetPath: string) {
-  const appUrl = new URL(tenantAppUrl || "https://anyjob-mu.vercel.app");
+  const appUrl = new URL(tenantAppUrl || "https://www.anyjob.ie");
   if (appUrl.protocol !== "https:") throw new Error("Tenant app URL must use HTTPS");
   return new URL(resetPath, `${appUrl.origin}/`).toString();
 }
