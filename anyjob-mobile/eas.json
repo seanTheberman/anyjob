@@ -19,6 +19,16 @@
       "credentialsSource": "remote",
       "ios": {
         "distribution": "store"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "production-apk": {
+      "extends": "production",
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
       }
     }
   },
