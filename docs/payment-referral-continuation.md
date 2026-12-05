@@ -20,7 +20,7 @@ The user confirmed: recommend another freelancer inside the current chat. Buyer 
 - Chat notifications include the conversation ID; web and mobile links open that specific conversation; support, verification, reviews and public provider links map to native screens. Unknown custom-scheme destinations are rejected.
 - Notification opening waits for authentication, suppresses duplicate tap handling and clears the processed launch response. Android creates its channel before asking permission. App resume/device-token changes retry token registration.
 - Mobile notification load/read/navigation failures are visible. Push broadcasts respect opt-out, count missing/error Expo tickets as failures, use a bounded timeout, and deactivate DeviceNotRegistered tokens. The admin UI says Expo accepted a push rather than claiming device delivery.
-- App configuration is 1.0.7, iOS build 13 / Android versionCode 13. Local production JS/Hermes bundles for iOS, Android and web are in `output/mobile-1.0.7-build-13/`. These exports are not signed installable IPA/APK/AAB packages. The separately authorized EAS iOS build has since completed; the signed IPA is `output/ios-release/AnyJob-1.0.7-13.ipa`. Android remains at the local bundle verification stage.
+- App configuration is 1.0.7, iOS build 13 / Android versionCode 13. Local production JS/Hermes bundles are in `output/mobile-1.0.7-build-13/`. The separately authorized signed IPA is `output/ios-release/AnyJob-1.0.7-13.ipa`. Signed production Android APK/AAB files are now in `output/store-release-1.0.7/`, with signature, package/version, bundle validation and emulator launch checks recorded in the [public release record](../anyjob-mobile/release-notes/public-release-1.0.7.md).
 
 ## Verification
 
