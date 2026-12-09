@@ -23,10 +23,6 @@
     {
       "path": "/api/cron/email-engagement",
       "schedule": "0 10 * * 1"
-    },
-    {
-      "path": "/api/cron/payment-notifications",
-      "schedule": "*/5 * * * *"
     }
   ],
   "rewrites": [
@@ -42,10 +38,5 @@
       "source": "/api/:path*",
       "destination": "/api/:path*"
     }
-  ],
-  "git": {
-    "deploymentEnabled": {
-      "codex/payment-referral-notification-fixes": false
-    }
-  }
+  ]
 }
