@@ -7,7 +7,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
-  CircleDollarSign,
+  CircleEuro,
   ClipboardList,
   Clock3,
   Heart,
@@ -656,7 +656,7 @@ export default function WorkScreen() {
           style={[styles.summaryDivider, { backgroundColor: colors.line }]}
         />
         <View style={styles.summaryItem}>
-          <CircleDollarSign color={colors.info} size={19} />
+          <CircleEuro color={colors.info} size={19} />
           <Text style={[styles.summaryValue, { color: colors.ink }]}>
             {quoteCount}
           </Text>
@@ -735,7 +735,7 @@ export default function WorkScreen() {
             <QuickLink
               title="Earnings"
               subtitle="Balance and payouts"
-              Icon={CircleDollarSign}
+              Icon={CircleEuro}
               tint="#2f88df"
               onPress={() => router.push("/earnings")}
             />

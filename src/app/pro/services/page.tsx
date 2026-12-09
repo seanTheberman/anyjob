@@ -6,7 +6,7 @@ import {
   ArrowRight,
   Camera,
   Check,
-  CircleDollarSign,
+  Euro,
   Eye,
   FileQuestion,
   ImagePlus,
@@ -628,7 +628,7 @@ export default function ServicesPage() {
 
             {currentStep === "pricing" ? <div className="rounded-lg border border-slate-200 bg-white p-5">
               <div className="mb-5 flex items-center gap-2">
-                <CircleDollarSign className="h-5 w-5 text-blue-600" />
+                <Euro className="h-5 w-5 text-blue-600" />
                 <h2 className="text-lg font-black text-blue-950">Pricing and packages</h2>
               </div>
               <div className="grid gap-4 md:grid-cols-3">

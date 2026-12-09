@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import {
   BriefcaseBusiness,
   CalendarDays,
-  CircleDollarSign,
+  CircleEuro,
   Filter,
   MapPin,
   Search,
@@ -299,7 +299,7 @@ export default function ShiftsScreen() {
                   <ShiftFact icon={<MapPin />} label="City" value={job.city || "Shared by business"} />
                   <ShiftFact icon={<CalendarDays />} label="Date" value={formatDate(job.starts_at)} />
                   <ShiftFact icon={<Users />} label="Workers" value={String(job.headcount || 1)} />
-                  <ShiftFact icon={<CircleDollarSign />} label="Day" value={day ? `€${day}` : "Ask"} />
+                  <ShiftFact icon={<CircleEuro />} label="Day" value={day ? `€${day}` : "Ask"} />
                 </View>
 
                 {!application ? (

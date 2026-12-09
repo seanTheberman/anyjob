@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import {
   BriefcaseBusiness,
   CalendarDays,
-  CircleDollarSign,
+  CircleEuro,
   Clock3,
   Filter,
   Gavel,
@@ -715,7 +715,7 @@ function ShiftBoard({
                   <JobFact icon={<MapPin />} label="City" value={row.city || "Shared"} />
                   <JobFact icon={<CalendarDays />} label="Date" value={dateLabel(row.starts_at)} />
                   <JobFact icon={<Users />} label="Workers" value={String(row.headcount || 1)} />
-                  <JobFact icon={<CircleDollarSign />} label="Day" value={day ? `€${day}` : "Ask"} />
+                  <JobFact icon={<CircleEuro />} label="Day" value={day ? `€${day}` : "Ask"} />
                 </View>
                 {!application ? (
                   <Button

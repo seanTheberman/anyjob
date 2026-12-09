@@ -16,7 +16,7 @@ const CATEGORIES = [
     { slug: "animaux", contentKey: "pet_care", color: "#14B8A6" },
     { slug: "informatique", contentKey: "it_support", color: "#6366F1" },
     { slug: "aide-domicile", contentKey: "home_help", color: "#EF4444" },
-    { slug: "cours-particuliers", contentKey: "tutoring", color: "#0EA5E9" },
+    { slug: "custom", contentKey: "others", color: "#0EA5E9" },
 ];
 
 export function CategoryBar() {
@@ -56,6 +56,7 @@ export function CategoryBar() {
         const configured = content[`home.services.${contentKey}.name`]?.trim();
         if (configured) return configured;
         if (contentKey === "work_shifts") return "Work Shifts";
+        if (contentKey === "others") return "Others";
         const globalCat = GLOBAL_CATEGORIES.find(c => c.slug === slug);
         if (globalCat) {
             return globalCat.translations[language] || globalCat.name;

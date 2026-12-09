@@ -498,7 +498,7 @@ export default function ProfilePage() {
             <div>
               <label htmlFor="starting-rate" className="block text-sm font-medium text-gray-700 mb-1">Starting rate</label>
               <div className="flex rounded-lg border border-gray-200 focus-within:ring-2 focus-within:ring-blue-500">
-                <span className="flex items-center border-r border-gray-200 px-3 text-sm font-semibold text-gray-500">$</span>
+                <span className="flex items-center border-r border-gray-200 px-3 text-sm font-semibold text-gray-500">€</span>
                 <input
                   id="starting-rate"
                   type="number"

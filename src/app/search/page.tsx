@@ -285,7 +285,7 @@ function OriginalFindProviderPage({ providers }: { providers: ProviderCardData[]
                     <div className="absolute inset-0 bg-gradient-to-t from-gray-900/80 via-gray-900/30 to-transparent"></div>
                     <div className="absolute inset-0 flex items-center p-8 sm:p-12">
                         <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white max-w-3xl drop-shadow-md">
-                            Book a service in February and get a chance to win $1,000 for your next trip*
+                            Book a service in February and get a chance to win €1,000 for your next trip*
                         </h2>
                     </div>
                 </Link>

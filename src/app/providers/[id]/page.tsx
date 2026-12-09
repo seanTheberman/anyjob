@@ -68,7 +68,7 @@ function formatRate(value: number) {
   if (!value) return "Rate not set";
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "USD",
+    currency: "EUR",
     maximumFractionDigits: 0,
   }).format(value);
 }

@@ -59,7 +59,7 @@ function formatRate(value: number) {
   if (!value) return "Rate not set";
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "USD",
+    currency: "EUR",
     maximumFractionDigits: 0,
   }).format(value);
 }
@@ -537,9 +537,9 @@ function FilterControls({
 
       <FilterSelect label="Budget" value={maxRate} onChange={setMaxRate}>
         <option value="all">Any budget</option>
-        <option value="25">Up to $25/hr</option>
-        <option value="50">Up to $50/hr</option>
-        <option value="100">Up to $100/hr</option>
+        <option value="25">Up to €25/hr</option>
+        <option value="50">Up to €50/hr</option>
+        <option value="100">Up to €100/hr</option>
       </FilterSelect>
 
       <button type="button" onClick={clearFilters} className="mt-4 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50">

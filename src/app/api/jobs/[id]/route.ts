@@ -1,3 +1,4 @@
+import { PROVIDER_QUOTE_TERMS_VERSION } from "@/lib/legal/provider-terms";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { isAnyJobSelectInquiry } from "@/lib/anyjob-select";
@@ -339,7 +340,7 @@ export async function GET(
             badges: [{ label: "AnyJob Select", tone: "red", source: "system" }],
           }
         : buyerTrust,
-      quoteTermsVersion: "provider_quote_terms_v1",
+      quoteTermsVersion: PROVIDER_QUOTE_TERMS_VERSION,
     };
 
     return NextResponse.json({ job: transformedJob });

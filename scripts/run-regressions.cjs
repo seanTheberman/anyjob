@@ -16,6 +16,7 @@ const suites = [
   "test-business-checkout.cjs",
   "test-business-post-limit.cjs",
   "test-business-post-route.cjs",
+  "test-terms-consent.cjs",
   "test-chat-attachments.cjs",
   "test-chat-message-retries.cjs",
   "test-cron-authorization.cjs",

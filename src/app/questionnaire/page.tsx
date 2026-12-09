@@ -1,5 +1,8 @@
 "use client";
 
+import { JobPostingTerms } from "@/components/legal/JobPostingTerms";
+import { JOB_POSTING_TERMS_VERSION } from "@/lib/legal/job-posting-terms";
+
 import { useState, useEffect, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
@@ -399,6 +402,7 @@ function ServiceQuestionnaireContent() {
   const supabase = createClient();
   const isShiftQuestionnaire = searchParams.get("work_type") === "shifts";
 
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<FormData>(INITIAL_FORM_DATA);
   const [shiftAudience, setShiftAudience] = useState<ShiftAudience>("");
@@ -436,6 +440,7 @@ function ServiceQuestionnaireContent() {
 
   // Get pre-selected category from URL
   useEffect(() => {
+    setTermsAccepted(false);
     if (isShiftQuestionnaire) {
       setCurrentStep(1);
       setStepKey(1);
@@ -642,6 +647,7 @@ function ServiceQuestionnaireContent() {
   };
 
   const handleSubmit = async () => {
+    if (!termsAccepted) { setSubmitError("Agree to the Terms & Conditions before posting."); return; }
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -726,6 +732,8 @@ function ServiceQuestionnaireContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          terms_accepted: termsAccepted,
+          terms_version: JOB_POSTING_TERMS_VERSION,
           preferred_date: formData.preferred_date ? format(formData.preferred_date, "yyyy-MM-dd") : undefined,
           work_images: undefined,
           tag_input: undefined,
@@ -788,6 +796,7 @@ function ServiceQuestionnaireContent() {
   };
 
   const handleShiftSubmit = async () => {
+    if (!termsAccepted) { setSubmitError("Agree to the Terms & Conditions before posting."); return; }
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -795,7 +804,7 @@ function ServiceQuestionnaireContent() {
       const response = await fetch("/api/business/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(shiftFormData),
+        body: JSON.stringify({ ...shiftFormData, terms_accepted: termsAccepted, terms_version: JOB_POSTING_TERMS_VERSION }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -865,6 +874,8 @@ function ServiceQuestionnaireContent() {
         case 5:
           return (
             <ShiftPayRequirementsStep
+              termsAccepted={termsAccepted}
+              setTermsAccepted={setTermsAccepted}
               formData={shiftFormData}
               selectedNiche={selectedShiftNiche}
               updateFormData={updateShiftFormData}
@@ -960,6 +971,8 @@ function ServiceQuestionnaireContent() {
       case 9:
         return (
           <Step9Contact
+            termsAccepted={termsAccepted}
+            setTermsAccepted={setTermsAccepted}
             formData={formData}
             updateFormData={updateFormData}
             onSubmit={handleSubmit}
@@ -1366,6 +1379,8 @@ function ShiftScheduleLocationStep({
 }
 
 function ShiftPayRequirementsStep({
+  termsAccepted,
+  setTermsAccepted,
   formData,
   selectedNiche,
   updateFormData,
@@ -1374,6 +1389,8 @@ function ShiftPayRequirementsStep({
   isSubmitting,
   error,
 }: {
+  termsAccepted: boolean;
+  setTermsAccepted: (value: boolean) => void;
   formData: ShiftBusinessPostForm;
   selectedNiche: ReturnType<typeof getShiftNiche>;
   updateFormData: (field: keyof ShiftBusinessPostForm, value: string | boolean) => void;
@@ -1431,11 +1448,13 @@ function ShiftPayRequirementsStep({
 
       {error ? <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
 
+      <JobPostingTerms checked={termsAccepted} onChange={setTermsAccepted} disabled={isSubmitting} />
+
       <div className="flex justify-between pt-2">
         <Button variant="outline" onClick={onPrevious} disabled={isSubmitting}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
-        <Button onClick={onSubmit} disabled={isSubmitting} className="bg-red-600 px-8 text-white hover:bg-red-700">
+        <Button onClick={onSubmit} disabled={isSubmitting || !termsAccepted} className="bg-red-600 px-8 text-white hover:bg-red-700">
           {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           Post business shift
         </Button>
@@ -2455,6 +2474,8 @@ function Step8Images({
 
 // Step 9: Contact Information & Integrated Signup
 function Step9Contact({
+  termsAccepted,
+  setTermsAccepted,
   formData,
   updateFormData,
   onSubmit,
@@ -2473,6 +2494,8 @@ function Step9Contact({
   isSubmitting: boolean;
   error: string | null;
   isLoggedIn: boolean;
+  termsAccepted: boolean;
+  setTermsAccepted: (value: boolean) => void;
   displayEmail: string;
   providerId: string;
   providerName: string;
@@ -2653,6 +2676,8 @@ function Step9Contact({
         </div>}
       </div>
 
+      <JobPostingTerms checked={termsAccepted} onChange={setTermsAccepted} disabled={isSubmitting} />
+
       {/* Request Summary */}
       <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-xl">
         <h4 className="font-medium text-gray-900 dark:text-white mb-2">
@@ -2687,7 +2712,7 @@ function Step9Contact({
         </Button>
         <Button
           onClick={onSubmit}
-          disabled={isSubmitting || !validateStep()}
+          disabled={isSubmitting || !termsAccepted || !validateStep()}
           className="bg-red-600 hover:bg-red-700 text-white px-8"
         >
           {isSubmitting ? (

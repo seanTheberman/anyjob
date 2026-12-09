@@ -1,5 +1,8 @@
 "use client";
 
+import { JobPostingTerms } from "@/components/legal/JobPostingTerms";
+import { JOB_POSTING_TERMS_VERSION } from "@/lib/legal/job-posting-terms";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -48,6 +51,7 @@ export default function NewBusinessPostPage() {
   const router = useRouter();
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [upgradeRequired, setUpgradeRequired] = useState(false);
@@ -121,6 +125,7 @@ export default function NewBusinessPostPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!termsAccepted) { setError("Agree to the Terms & Conditions before posting."); return; }
     setSubmitting(true);
     setError(null);
     setUpgradeRequired(false);
@@ -156,7 +161,7 @@ export default function NewBusinessPostPage() {
       const response = await fetch("/api/business/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(submitPayload),
+        body: JSON.stringify({ ...submitPayload, terms_accepted: termsAccepted, terms_version: JOB_POSTING_TERMS_VERSION }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -328,8 +333,10 @@ export default function NewBusinessPostPage() {
           {error ? <div className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
           {upgradeRequired ? <Link href="/pricing" className="mt-3 inline-flex text-sm font-semibold text-red-700 underline">View business plans</Link> : null}
 
+          <div className="mt-6"><JobPostingTerms checked={termsAccepted} onChange={setTermsAccepted} disabled={submitting} /></div>
+
           <div className="mt-6 flex justify-end">
-            <button disabled={submitting} className="inline-flex items-center rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+            <button disabled={submitting || !termsAccepted} className="inline-flex items-center rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Post business work
             </button>

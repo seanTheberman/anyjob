@@ -1,3 +1,5 @@
+import { JobPostingTerms } from "@/components/job-posting-terms";
+import { JOB_POSTING_TERMS_VERSION } from "@/lib/legal/job-posting-terms";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
@@ -25,6 +27,7 @@ export default function NewShiftScreen() {
     queryKey: ["business-profile"],
     queryFn: () => api<any>("/api/business/register"),
   });
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [form, setForm] = useState({
     workType: "part_time_day_wage",
     niche: DEFAULT_NICHE.value,
@@ -69,11 +72,14 @@ export default function NewShiftScreen() {
     }));
   };
   const mutation = useMutation({
-    mutationFn: () =>
-      api("/api/business/posts", {
+    mutationFn: () => {
+      if (!termsAccepted) throw new Error("Agree to the Terms & Conditions before posting.");
+      return api("/api/business/posts", {
         method: "POST",
         ...jsonBody({
           ...form,
+          terms_accepted: termsAccepted,
+          terms_version: JOB_POSTING_TERMS_VERSION,
           headcount: Number(form.headcount),
           hourlyRate: form.hourlyRate ? Number(form.hourlyRate) : null,
           dayRate: form.dayRate ? Number(form.dayRate) : null,
@@ -82,8 +88,10 @@ export default function NewShiftScreen() {
           contactPhone:
             form.contactPhone || business.data?.business?.contact_phone || "",
         }),
-      }),
+      });
+    },
     onSuccess: () => {
+      setTermsAccepted(false);
       void client.invalidateQueries({ queryKey: ["business-posts"] });
       router.replace("/business");
       Alert.alert(
@@ -289,10 +297,11 @@ export default function NewShiftScreen() {
           onChangeText={set("contactPhone")}
         />
       </Card>
+      <JobPostingTerms checked={termsAccepted} onChange={setTermsAccepted} disabled={mutation.isPending} />
       <Button
         title="Publish business work"
         loading={mutation.isPending}
-        disabled={!valid}
+        disabled={!valid || !termsAccepted}
         onPress={() => mutation.mutate()}
       />
     </Screen>

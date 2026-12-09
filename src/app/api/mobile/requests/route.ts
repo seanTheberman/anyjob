@@ -1,3 +1,4 @@
+import { jobPostingTermsRecord, validateJobPostingTerms } from "@/lib/legal/job-posting-terms";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -62,6 +63,9 @@ export async function POST(request: NextRequest) {
     string,
     unknown
   >;
+  const termsError = validateJobPostingTerms(body);
+  if (termsError) return NextResponse.json({ error: termsError.error }, { status: termsError.status });
+
   const reviewLocation = reviewMarketLocationForUser(user);
   const location = reviewLocation || verifyMarketLocationToken(
     request,
@@ -184,6 +188,7 @@ export async function POST(request: NextRequest) {
   const { data, error } = await admin
     .from("service_inquiries")
     .insert({
+      ...jobPostingTermsRecord(),
       user_id: user.id,
       email: user.email || person.email,
       phone: text(body.phone) || person.phone || "",

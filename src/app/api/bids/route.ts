@@ -149,13 +149,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "You must accept the provider service terms before sending a quote." }, { status: 400 });
     }
 
-    const acceptedTermsVersion = String(terms_version || PROVIDER_QUOTE_TERMS_VERSION);
+    const acceptedTermsVersion = terms_version;
     if (acceptedTermsVersion !== PROVIDER_QUOTE_TERMS_VERSION) {
       return NextResponse.json({ error: "The provider service terms changed. Refresh and accept the latest terms before quoting." }, { status: 409 });
     }
 
-    if (amount <= 0) {
-      return NextResponse.json({ error: "Amount must be positive" }, { status: 400 });
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      return NextResponse.json({ error: "Amount must be positive and finite" }, { status: 400 });
     }
     const marketCountry = await viewerCountryCode(request, user.id);
 
@@ -254,8 +254,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Insert bid
-    const { data: bid, error: bidError } = await supabase
+    // Only the validated API may insert quotes; direct client inserts bypass consent.
+    const { data: bid, error: bidError } = await admin
       .from("bids")
       .insert({
         inquiry_id,

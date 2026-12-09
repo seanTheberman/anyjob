@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DollarSign, Clock, Calendar, Send, X, Loader2 } from "lucide-react";
+import { Euro, Clock, Calendar, Send, X, Loader2 } from "lucide-react";
 import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
 import { PROVIDER_QUOTE_TERMS_PATH, PROVIDER_QUOTE_TERMS_VERSION } from "@/lib/legal/provider-terms";
 
@@ -109,7 +109,7 @@ export function BidForm({ inquiryId, budgetMin, budgetMax, onSubmit, onCancel }:
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            <DollarSign className="w-4 h-4 inline mr-1" />
+            <Euro className="w-4 h-4 inline mr-1" />
             Your Quote (€) *
           </label>
           <input
@@ -200,6 +200,7 @@ export function BidForm({ inquiryId, budgetMin, budgetMax, onSubmit, onCancel }:
         <label className="flex gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-relaxed text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
           <input
             type="checkbox"
+            required
             checked={termsAccepted}
             onChange={(e) => {
               setTermsAccepted(e.target.checked);
@@ -218,7 +219,7 @@ export function BidForm({ inquiryId, budgetMin, budgetMax, onSubmit, onCancel }:
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || !termsAccepted}
           className="w-full flex items-center justify-center gap-2 bg-red-600 text-white px-6 py-3 rounded-xl font-medium hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {submitting ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, SlidersHorizontal, MapPin, DollarSign, Calendar, ChevronRight, UserCircle } from "lucide-react";
+import { Search, SlidersHorizontal, MapPin, Euro, Calendar, ChevronRight, UserCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { JobApplicationGuard } from "./JobApplicationGuard";
@@ -258,7 +258,7 @@ export function JobListing({ jobs }: JobListingProps) {
                 {/* Job Details */}
                 <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
                   <div className="flex items-center gap-1.5">
-                    <DollarSign className="w-4 h-4" />
+                    <Euro className="w-4 h-4" />
                     <span className="font-medium text-gray-900">
                       {job.budget.currency}
                       {job.budget.min}-{job.budget.max}

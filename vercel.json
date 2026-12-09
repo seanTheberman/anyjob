@@ -38,5 +38,10 @@
       "source": "/api/:path*",
       "destination": "/api/:path*"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "codex/euro-others-terms": false
+    }
+  }
 }

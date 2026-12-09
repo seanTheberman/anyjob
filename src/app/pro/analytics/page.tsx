@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Award, BarChart3, Briefcase, CheckCircle, DollarSign, Loader2, Star, Users } from "lucide-react";
+import { Award, BarChart3, Briefcase, CheckCircle, Euro, Loader2, Star, Users } from "lucide-react";
 
 import { ProviderLayout } from "@/components/provider/ProviderLayout";
 import { formatMoney } from "@/lib/booking-token";
@@ -80,7 +80,7 @@ export default function AnalyticsPage() {
 
   const cards = [
     { label: "Completed Jobs", value: String(bookings.length), icon: Briefcase, color: "bg-blue-50 text-blue-600" },
-    { label: "Collected On Site", value: formatMoney(metrics.totalRevenue), icon: DollarSign, color: "bg-emerald-50 text-emerald-600" },
+    { label: "Collected On Site", value: formatMoney(metrics.totalRevenue), icon: Euro, color: "bg-emerald-50 text-emerald-600" },
     { label: "Public Reviews", value: String(reviews.length), icon: Users, color: "bg-indigo-50 text-indigo-600" },
     { label: "Average Rating", value: metrics.averageRating ? `${metrics.averageRating.toFixed(1)}/5` : "New", icon: Star, color: "bg-yellow-50 text-yellow-600" },
     { label: "Badges Earned", value: String(badges.length), icon: Award, color: "bg-purple-50 text-purple-600" },
@@ -154,7 +154,7 @@ export default function AnalyticsPage() {
               <div className="rounded-xl border border-gray-200 bg-white p-6">
                 <h3 className="text-lg font-bold text-gray-900 mb-4">Readiness Notes</h3>
                 <div className="space-y-3 text-sm leading-6 text-gray-600">
-                  <p>Analytics are based only on live Supabase records. No sample jobs, GBP demo revenue, or old month labels are shown.</p>
+                  <p>Analytics are based only on live Supabase records. No sample jobs, demo revenue, or old month labels are shown.</p>
                   <p>Response-time and repeat-client metrics need timestamped booking lifecycle events before they can be calculated accurately.</p>
                   <p>When completed bookings and public reviews exist, this page updates automatically from `/api/provider/dashboard-data`.</p>
                 </div>

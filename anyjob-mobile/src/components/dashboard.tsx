@@ -10,7 +10,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
-  CircleDollarSign,
+  CircleEuro,
   ClipboardList,
   FileCheck2,
   Gavel,
@@ -138,10 +138,10 @@ const categoryItems: Array<{
     soft: "#fff0f1",
   },
   {
-    key: "tutoring",
-    title: "Tutoring",
-    category: "tutoring",
-    Icon: GraduationCap,
+    key: "others",
+    title: "Others",
+    category: "custom",
+    Icon: Sparkles,
     tint: "#1a9bd7",
     soft: "#eaf7fd",
   },
@@ -548,7 +548,7 @@ export function Dashboard() {
               { backgroundColor: colors.surface, borderColor: colors.line },
             ]}
           >
-            <CircleDollarSign color={colors.success} size={23} />
+            <CircleEuro color={colors.success} size={23} />
             <Text style={[styles.quickTitle, { color: colors.ink }]}>
               Earnings
             </Text>

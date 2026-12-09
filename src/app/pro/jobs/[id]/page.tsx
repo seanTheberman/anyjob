@@ -634,6 +634,7 @@ export default function JobDetailsPage() {
                     <label className="flex gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
                       <input
                         type="checkbox"
+                        required
                         checked={termsAccepted}
                         onChange={(e) => {
                           setTermsAccepted(e.target.checked);
@@ -658,7 +659,7 @@ export default function JobDetailsPage() {
 
                     <button 
                       type="submit" 
-                      disabled={submittingBid}
+                      disabled={submittingBid || !termsAccepted}
                       className="inline-flex h-12 w-full items-center justify-center rounded-full bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
                     >
                       {submittingBid ? (

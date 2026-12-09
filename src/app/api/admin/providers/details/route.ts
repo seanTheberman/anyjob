@@ -14,7 +14,7 @@ function fullName(row?: AnyRecord | null) {
 }
 
 function money(value: number) {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(value || 0);
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value || 0);
 }
 
 function compactDate(value?: unknown) {

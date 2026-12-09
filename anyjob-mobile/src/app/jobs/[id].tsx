@@ -1,3 +1,5 @@
+import * as WebBrowser from "expo-web-browser";
+import { API_URL } from "@/lib/config";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Image } from "expo-image";
@@ -35,7 +37,7 @@ import { api, jsonBody } from "@/lib/api";
 import { useAppTheme } from "@/providers/theme-provider";
 import { radius } from "@/theme/tokens";
 
-const PROVIDER_QUOTE_TERMS_VERSION = "provider_quote_terms_v1";
+const PROVIDER_QUOTE_TERMS_VERSION = "provider_quote_terms_v2";
 
 type TrustBadge = {
   label: string;
@@ -290,8 +292,9 @@ export default function JobDetailScreen() {
           : null;
 
   const submit = useMutation({
-    mutationFn: () =>
-      api("/api/bids", {
+    mutationFn: () => {
+      if (!termsAccepted) throw new Error("Accept the provider service terms before submitting your quote.");
+      return api("/api/bids", {
         method: "POST",
         ...jsonBody({
           inquiry_id: id,
@@ -302,7 +305,8 @@ export default function JobDetailScreen() {
           terms_accepted: termsAccepted,
           terms_version: PROVIDER_QUOTE_TERMS_VERSION,
         }),
-      }),
+      });
+    },
     onSuccess: () => {
       Alert.alert(
         job?.requestVisibility === "private" ? "Request accepted" : "Offer sent",
@@ -710,6 +714,7 @@ export default function JobDetailScreen() {
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: termsAccepted }}
+            aria-checked={termsAccepted}
             onPress={() => setTermsAccepted((current) => !current)}
             style={[
               styles.termsRow,
@@ -732,6 +737,11 @@ export default function JobDetailScreen() {
               acceptance is saved with this quote.
             </Text>
           </Pressable>
+          <Button
+            title="Read provider Terms & Conditions"
+            variant="ghost"
+            onPress={() => void WebBrowser.openBrowserAsync(`${API_URL}/terms-of-use`).catch(() => Alert.alert("Unable to open terms", "Please try again."))}
+          />
           <Button
             title={isPrivateRequest ? "Accept and send quote" : "Submit Bid"}
             icon={<Send color="white" size={17} />}

@@ -20,7 +20,7 @@ export function BecomeProvider() {
                             <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/20 rounded-full px-4 py-1.5 mb-6">
                                 <TrendingUp className="w-3.5 h-3.5 text-green-300" />
                                 <span className="text-xs sm:text-sm text-white/90 font-medium">
-                                    Earn $1,500/month on average
+                                    Earn €1,500/month on average
                                 </span>
                             </div>
 

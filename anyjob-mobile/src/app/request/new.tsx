@@ -1,3 +1,5 @@
+import { JobPostingTerms } from "@/components/job-posting-terms";
+import { JOB_POSTING_TERMS_VERSION } from "@/lib/legal/job-posting-terms";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -358,6 +360,7 @@ export default function NewRequestScreen() {
       }),
     [initialCategory, initialSubcategory, params.custom_query, params.providerId],
   );
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [step, setStep] = useState(initialStep);
   const [draftReady, setDraftReady] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState(false);
@@ -386,6 +389,7 @@ export default function NewRequestScreen() {
     let cancelled = false;
     setDraftReady(false);
     setRestoredDraft(false);
+    setTermsAccepted(false);
 
     const hydrateDraft = async () => {
       let draft: StoredRequestDraft | null = null;
@@ -586,6 +590,7 @@ export default function NewRequestScreen() {
   const discardDraft = async () => {
     setDiscardConfirmVisible(false);
     setForm(initialForm);
+    setTermsAccepted(false);
     setStep(initialStep);
     setRestoredDraft(false);
     await AsyncStorage.removeItem(PENDING_REQUEST_KEY).catch(() => undefined);
@@ -593,6 +598,7 @@ export default function NewRequestScreen() {
 
   const mutation = useMutation({
     mutationFn: async () => {
+      if (!termsAccepted) throw new Error("Agree to the Terms & Conditions before posting.");
       let sessionId = await AsyncStorage.getItem("inquiry_session_id");
       if (!sessionId) {
         sessionId = makeSessionId();
@@ -604,6 +610,8 @@ export default function NewRequestScreen() {
           method: "POST",
           ...jsonBody({
             ...form,
+            terms_accepted: termsAccepted,
+            terms_version: JOB_POSTING_TERMS_VERSION,
             work_images: undefined,
             tag_input: undefined,
             session_id: sessionId,
@@ -629,6 +637,7 @@ export default function NewRequestScreen() {
       return { ...result, failedUploads };
     },
     onSuccess: async (result) => {
+      setTermsAccepted(false);
       await AsyncStorage.removeItem(PENDING_REQUEST_KEY);
       void client.invalidateQueries({ queryKey: ["requests"] });
       router.replace(`/requests/${result.inquiry.id}`);
@@ -645,6 +654,7 @@ export default function NewRequestScreen() {
   });
 
   const submit = () => {
+    if (!termsAccepted) { Alert.alert("Terms & Conditions", "Please agree before posting your job."); return; }
     if (!user) {
       const saveAndContinue = async () => {
         const storedParams = {
@@ -1198,6 +1208,7 @@ export default function NewRequestScreen() {
                 value={`${form.work_images.length} attached`}
               />
             </Card>
+            <JobPostingTerms checked={termsAccepted} onChange={setTermsAccepted} disabled={mutation.isPending} />
             <View
               style={[
                 styles.accountNotice,
@@ -1386,6 +1397,7 @@ export default function NewRequestScreen() {
                 <Check color="white" size={19} />
               ) : undefined
             }
+            disabled={step === TOTAL_STEPS && !termsAccepted}
             onPress={step === TOTAL_STEPS ? submit : goNext}
           />
         </View>

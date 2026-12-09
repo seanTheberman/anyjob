@@ -1,3 +1,4 @@
+import { jobPostingTermsRecord, validateJobPostingTerms } from "@/lib/legal/job-posting-terms";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { permitsOwnerDocumentWaiver } from "@/lib/auth/business-approval-policy";
@@ -95,6 +96,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Sign in before posting business work" }, { status: 401 });
     }
 
+    const body = await request.json();
+    const termsError = validateJobPostingTerms(body);
+    if (termsError) return NextResponse.json({ error: termsError.error }, { status: termsError.status });
+
     const business = await getApprovedBusiness(user.id);
     if (!business) {
       return NextResponse.json({ error: "Register as a business before posting jobs" }, { status: 403 });
@@ -122,7 +127,6 @@ export async function POST(request: NextRequest) {
         );
     }
 
-    const body = await request.json();
     const workType = text(body.workType);
     const niche = text(body.niche);
     const industry = text(body.industry);
@@ -180,6 +184,7 @@ export async function POST(request: NextRequest) {
     const { data: post, error: insertError } = await adminDb
       .from("business_work_posts")
       .insert({
+        ...jobPostingTermsRecord(),
         business_id: business.id,
         owner_user_id: user.id,
         work_type: workType,

@@ -26,5 +26,5 @@ export const SERVICE_CATEGORY_CONTENT = [
   { key: "pet_care", webSlug: "animaux", defaultName: "Pet care", defaultIcon: "paw-print" },
   { key: "it_support", webSlug: "informatique", defaultName: "IT support", defaultIcon: "monitor-cog" },
   { key: "home_help", webSlug: "aide-domicile", defaultName: "Home help", defaultIcon: "house-heart" },
-  { key: "tutoring", webSlug: "cours-particuliers", defaultName: "Tutoring", defaultIcon: "graduation-cap" },
+  { key: "others", webSlug: "custom", defaultName: "Others", defaultIcon: "sparkles" },
 ] as const;
