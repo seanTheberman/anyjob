@@ -102,7 +102,7 @@ export async function PATCH(request: NextRequest) {
     });
 
     if (response && !internalNote) {
-      scheduleJobEvent({
+      await scheduleJobEvent({
         action: "support_admin_replied",
         userId: existingTicket.user_id,
         email: existingTicket.requester_email,
@@ -118,7 +118,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (hasStatus && status !== existingTicket.status) {
-      scheduleJobEvent({
+      await scheduleJobEvent({
         action: "support_status_changed",
         userId: existingTicket.user_id,
         email: existingTicket.requester_email,

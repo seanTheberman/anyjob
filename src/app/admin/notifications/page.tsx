@@ -11,6 +11,7 @@ import {
   markAllAdminNotificationsRead,
   notificationTime,
   sendAdminBroadcastNotification,
+  retryFailedNotification,
 } from "../_lib/admin-notifications";
 import { type AdminSearchParams, firstParam } from "../_lib/admin-query";
 
@@ -117,7 +118,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
               <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap gap-4 text-sm font-semibold text-slate-700">
                   <span>In-app always enabled</span>
-                  <label className="inline-flex items-center gap-2"><input type="checkbox" name="send_email" className="h-4 w-4 rounded border-slate-300 text-red-600" />Also email</label>
+                  <span>Email included for recipients who allow promotional email</span>
                   <label className="inline-flex items-center gap-2"><input type="checkbox" name="send_push" className="h-4 w-4 rounded border-slate-300 text-red-600" />Also push</label>
                 </div>
                 <button
@@ -145,15 +146,36 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-slate-500">Email delivery</p>
           <p className={`mt-2 text-lg font-bold ${emailHealth.configured && emailHealth.failed === 0 ? "text-emerald-700" : "text-red-700"}`}>
-            {emailHealth.configured ? "SMTP active" : "SMTP needs attention"}
+            {emailHealth.configured ? "SMTP configured" : "SMTP needs attention"}
           </p>
           <p className="mt-1 text-xs text-slate-500">{emailHealth.fromEmail} via {emailHealth.smtpHost}</p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-slate-500">Email outbox</p>
           <p className="mt-2 text-3xl font-bold text-slate-950">{emailHealth.sentLastSevenDays}</p>
-          <p className="mt-1 text-xs text-slate-500">Sent in 7 days · {emailHealth.pending} pending · {emailHealth.failed} failed</p>
+          <p className="mt-1 text-xs text-slate-500">SMTP accepted in 7 days · {emailHealth.pending} pending · {emailHealth.failed} failed</p>
         </div>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+        <h2 className="font-semibold">Notification processing</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          {emailHealth.dispatchPending === null || emailHealth.dispatchFailed === null
+            ? "Notification queue unavailable. Check the database migration and worker before releasing."
+            : `${emailHealth.dispatchPending} pending · ${emailHealth.dispatchFailed} need attention`}
+        </p>
+        {emailHealth.captureEnabled !== true && (
+          <p className="mt-2 text-sm text-amber-800">
+            {emailHealth.captureEnabled === null ? "Sitewide capture status is unavailable." : "Sitewide event capture is paused until deployment activation."}
+          </p>
+        )}
+        {emailHealth.deadLetters.map(event => (
+          <form key={event.id} action={retryFailedNotification} className="mt-3 flex items-center justify-between gap-3 text-sm">
+            <input type="hidden" name="dispatch_id" value={event.id} />
+            <span>{formatNotificationType(event.event_type || event.action)} · {event.attempts} attempts · {notificationTime(event.created_at)}</span>
+            <button type="submit" className="rounded border border-slate-300 px-3 py-1.5">Retry email event</button>
+          </form>
+        ))}
       </section>
 
       <section className="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">

@@ -22,8 +22,10 @@ export async function notifyShiftActivity(context: TenantContext, body: Record<s
     action === "shift_completed" ? "Shift completed" :
     "Shift update";
 
+  const notificationEmailKey1 = `${action}:${applicationId || postId}:${recipientId}`;
   if (recipientId) {
     await createInAppNotification({
+      emailDedupeKey: notificationEmailKey1,
       userId: recipientId,
       title,
       message: notifyBusiness ? `${providerName} has an update on your shift.` : "Your shift has an update.",
@@ -36,7 +38,7 @@ export async function notifyShiftActivity(context: TenantContext, body: Record<s
 
   return sendNotificationEmail(context, {
     eventKey: `shifts.${action}`,
-    dedupeKey: `${action}:${applicationId || postId}:${recipientId}`,
+    dedupeKey: notificationEmailKey1,
     userId: recipientId,
     subject: `AnyJob shift update: ${title}`,
     title,

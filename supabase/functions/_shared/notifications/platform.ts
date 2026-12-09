@@ -18,6 +18,8 @@ type EventSpec = {
 };
 
 export const platformEventSpecs: Record<string, EventSpec> = {
+  admin_record_updated: { title: "AnyJob account update", message: "An administrator updated a record connected to your account.", actionPath: "/dashboard/notifications" },
+  admin_operations_updated: { title: "AnyJob administration update", message: "An administrator updated a platform record.", actionPath: "/admin/history", audience: "admins" },
   user_account_suspended: { title: "Your AnyJob account was suspended", message: "Your account access has been suspended. Open support if you believe this needs review.", actionPath: "/dashboard/account?tab=support" },
   user_account_restored: { title: "Your AnyJob account was restored", message: "Your account access is active again.", actionPath: "/dashboard/account" },
   user_account_message: { title: "A message from AnyJob", message: "AnyJob sent you an account update.", actionPath: "/dashboard/account" },
@@ -52,9 +54,10 @@ export async function notifyPlatformEvent(context: TenantContext, body: Record<s
   const userId = cleanText(body.userId || body.ownerUserId || body.recipientUserId) || null;
   const profile = userId ? await profileForUser(userId) : null;
   const directEmail = cleanText(body.email || profile?.email);
+  const recipientUserId = action === "account_deletion_requested" ? null : userId;
   const recipients = spec.audience === "admins"
     ? await adminRecipients()
-    : (userId || directEmail ? [{ userId, email: directEmail }] : []);
+    : (userId || directEmail ? [{ userId: recipientUserId, email: directEmail }] : []);
   if (!recipients.length) return { error: "No notification recipient found" };
 
   const eventId = cleanText(body.eventId || body.reportId || body.paymentId || body.postId || body.jobId || body.applicationId || userId || directEmail);
@@ -64,8 +67,10 @@ export async function notifyPlatformEvent(context: TenantContext, body: Record<s
   const results = [];
 
   for (const recipient of recipients) {
+    const notificationEmailKey1 = `${action}:${eventId}:${cleanText(body.changedAt) || cleanText(body.status) || "created"}:${recipient.email}`;
     if (recipient.userId) {
       await createInAppNotification({
+        emailDedupeKey: notificationEmailKey1,
         userId: recipient.userId,
         title,
         message,
@@ -76,7 +81,7 @@ export async function notifyPlatformEvent(context: TenantContext, body: Record<s
     }
     results.push(await sendNotificationEmail(context, {
       eventKey: `platform.${action}`,
-      dedupeKey: `${action}:${eventId}:${cleanText(body.status) || cleanText(body.changedAt) || "created"}:${recipient.email}`,
+      dedupeKey: notificationEmailKey1,
       userId: recipient.userId,
       email: recipient.email,
       subject: title,

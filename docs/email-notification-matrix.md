@@ -4,7 +4,9 @@ All email links use `https://www.anyjob.ie`. Delivery goes through the tenant SM
 
 ## Event contract
 
-The executable event registry is `src/lib/notifications/event-catalog.ts`. It currently defines **68 product events** across authentication, accounts, verification, business, jobs, direct hire, quotes, payments, subscriptions, shifts, reviews, messages, support, safety, legal, activity, operations, and consent-based marketing. `npm run test:notification-events` verifies that every literal API notification call is registered and every registered handler exists.
+The dispatcher registry is `src/lib/notifications/event-catalog.ts` (**71 actions**, including worker commands). The additional database contract is `src/lib/notifications/domain-events.json` (**74 named rules / 91 insert-update-delete cases**). These are separate layers, not a claim of 145 independent product events. Every newly inserted `eloo_notifications` row also creates a durable email fallback. Existing message/activity opt-outs and explicit marketing consent remain enforced.
+
+`npm run test:notification-events` checks all source integrations, awaited scheduling, handler entry points, domain rule destinations and generated SQL consistency. Behavioral suites test recipients, retries and SQL transitions. None of these checks alone proves delivery to a production inbox. See [the 9 December implementation and release notes](notification-sitewide-2026-12-09.md).
 
 ## Immediate transactional email
 
@@ -32,7 +34,7 @@ The executable event registry is `src/lib/notifications/event-catalog.ts`. It cu
 | Monday 10:00 UTC | Visibility/boost prompt for low-impression provider profiles, marketing opt-in only |
 | Monday 10:00 UTC | Dormant-account reactivation after 14 days, marketing opt-in only |
 | Monday 10:00 UTC | Active buyer with no request in 30 days reminder, marketing opt-in only |
-| Monday 10:00 UTC | Retry pending/failed outbox rows with exponential backoff and five-attempt cap |
+| Every 5 minutes | Dispatch queued notification events and retry pending/failed SMTP outbox rows; capped attempts and explicit failure visibility |
 
 ## Preferences and compliance
 
@@ -40,11 +42,11 @@ The executable event registry is `src/lib/notifications/event-catalog.ts`. It cu
 - Message emails and weekly activity digests can be disabled independently.
 - Marketing and promotional emails require explicit opt-in; registration newsletter consent is synchronized to this preference.
 - Every preference-aware email contains a signed-random-token preference link.
-- Admin broadcasts marked for email use the same marketing consent check.
+- Admin broadcasts always include the email channel for recipients who have promotional consent.
 
 ## Branding and delivery
 
 - Sender: tenant configuration (`AnyJob <info@anyjob.eu>` in production at the time of verification).
 - Template: AnyJob wordmark, red CTA, fallback URL, marketplace-email watermark, and preferences footer.
-- Health: `/admin/notifications` shows SMTP readiness and sent/pending/failed outbox counts.
+- Health: `/admin/notifications` shows SMTP configuration, SMTP-accepted/pending/failed outbox counts, pending notification work, exhausted events and an authenticated retry action. Unavailable dispatch tables are shown as unavailable, not as zero failures.
 - Analytics: provider and job list/detail loads record total impressions and signed-in unique viewers; owners' own views are excluded.

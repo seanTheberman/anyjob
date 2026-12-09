@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
       description: `${plan.name} business subscription`,
       metadata: { business_id: businessId },
     });
-    scheduleJobEvent({
+    await scheduleJobEvent({
       action: "business_plan_subscription_success",
       userId,
       eventId: session.id,

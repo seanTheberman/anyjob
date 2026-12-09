@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  scheduleJobEvent({
+  await scheduleJobEvent({
     action: "safety_report_received",
     userId: user.id,
     email: user.email,
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
     reason,
     sourceTable: "user_safety_reports",
   });
-  scheduleJobEvent({
+  await scheduleJobEvent({
     action: "safety_report_submitted_admin",
     reportId: data.id,
     eventId: data.id,

@@ -88,7 +88,7 @@ export async function POST(request: Request) {
           ? "user_account_message"
           : null;
     if (notificationAction) {
-      void Promise.all(userIds.map((userId) => notifyJobEvent({
+      await Promise.all(userIds.map((userId) => notifyJobEvent({
         action: notificationAction,
         userId,
         eventId: `${userId}:${now}`,

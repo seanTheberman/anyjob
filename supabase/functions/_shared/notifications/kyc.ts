@@ -24,7 +24,9 @@ export async function notifyBuyerKycPending(context: TenantContext, body: Record
   const accountUrl = fullAppUrl(context, "/dashboard/account#kyc");
   const jobTitle = label(job.subcategory_slug || job.category_slug, "your job");
 
+  const notificationEmailKey1 = `buyer-kyc-pending:service_inquiries:${job.id}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey1,
     userId: buyerUserId,
     title: "KYC required before quotes",
     message: `Your ${jobTitle} request is saved, but providers cannot send quotes until buyer KYC is complete.`,
@@ -35,7 +37,7 @@ export async function notifyBuyerKycPending(context: TenantContext, body: Record
 
   return sendNotificationEmail(context, {
     eventKey: "kyc.buyer_pending_after_job_post",
-    dedupeKey: `buyer-kyc-pending:service_inquiries:${job.id}`,
+    dedupeKey: notificationEmailKey1,
     userId: buyerUserId,
     email: job.email,
     subject: "Complete KYC to receive quotes on AnyJob",
@@ -68,7 +70,9 @@ export async function notifyProviderKycDocsRequested(context: TenantContext, bod
   const profilePath = "/pro/profile#kyc";
   const profileUrl = fullAppUrl(context, profilePath);
 
+  const notificationEmailKey2 = `provider-kyc-docs-requested:${providerUserId || providerEmail}:${requestedAt}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey2,
     userId: providerUserId,
     title: "KYC documents requested",
     message: "Please check AnyJob and upload the requested KYC documents so your provider account can be reviewed.",
@@ -79,7 +83,7 @@ export async function notifyProviderKycDocsRequested(context: TenantContext, bod
 
   return sendNotificationEmail(context, {
     eventKey: "kyc.provider_docs_requested",
-    dedupeKey: `provider-kyc-docs-requested:${providerUserId || providerEmail}:${requestedAt}`,
+    dedupeKey: notificationEmailKey2,
     userId: providerUserId,
     email: providerEmail,
     subject: "Upload your AnyJob KYC documents",

@@ -152,32 +152,6 @@ export async function POST(request: Request) {
     nextStatus = nextStatus ? String(updateResult.data.status || nextStatus) : nextStatus;
 
     const recipientId = source === "business_work_post" ? job.owner_user_id : job.user_id;
-    if (action === "request_info" && recipientId) {
-      const note = typeof body.message === "string" && body.message.trim()
-        ? body.message.trim()
-        : "Please add more details, photos, timing, budget, or access instructions so providers can quote accurately.";
-
-      const { error: notificationError } = await supabase.from("eloo_notifications").insert({
-        user_id: recipientId,
-        title: "More information needed for your job",
-        message: note,
-        type: "job_more_info_requested",
-        action_url: source === "business_work_post" ? "/dashboard/business" : `/dashboard/requests/${jobId}`,
-        is_read: false,
-        data: {
-          job_id: jobId,
-          source,
-          status: nextStatus,
-          requested_by: admin.id,
-        },
-      });
-
-      if (notificationError) {
-        if (isFormPost) return redirectAfterFormPost(request, body.redirectTo, { adminJobError: notificationError.message });
-        return NextResponse.json({ error: notificationError.message }, { status: 500 });
-      }
-    }
-
     const runtimeSettings = await getMarketplaceRuntimeSettings(supabase);
     if (
       runtimeSettings.providerJobAlertsEnabled

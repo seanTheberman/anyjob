@@ -1,6 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { notifyJobEvent } from "@/lib/notifications/email-functions";
+import { scheduleJobEvent } from "@/lib/notifications/email-functions";
 import { syncReviewRatings } from "@/lib/reviews/sync-review-ratings";
 import { after, NextRequest, NextResponse } from "next/server";
 
@@ -209,26 +209,24 @@ function reviewsJson(reviews: LooseRow[], status = 200) {
   );
 }
 
-function scheduleReviewEffects(review: LooseRow) {
+async function scheduleReviewEffects(review: LooseRow) {
+  await scheduleJobEvent({
+    action: "review_received",
+    tenantSlug: "default",
+    reviewId: String(review.id),
+    reviewerId: String(review.reviewer_id),
+    revieweeId: String(review.reviewee_id),
+    reviewType: String(review.review_type),
+    rating: Number(review.rating),
+    title: String(review.title),
+    comment: String(review.comment),
+    reviewPath: review.review_type === "buyer_to_seller" ? "/pro/reviews" : "/dashboard/reviews",
+  });
   after(async () => {
-    const results = await Promise.allSettled([
-      syncReviewRatings({ userId: String(review.reviewee_id), reviewId: String(review.id) }),
-      notifyJobEvent({
-        action: "review_received",
-        tenantSlug: "default",
-        reviewId: String(review.id),
-        reviewerId: String(review.reviewer_id),
-        revieweeId: String(review.reviewee_id),
-        reviewType: String(review.review_type),
-        rating: Number(review.rating),
-        title: String(review.title),
-        comment: String(review.comment),
-        reviewPath: review.review_type === "buyer_to_seller" ? "/pro/reviews" : "/dashboard/reviews",
-      }),
-    ]);
-    for (const result of results) {
-      if (result.status === "rejected" || !result.value.ok) console.error("Review follow-up failed:", result);
-    }
+    try {
+      const result = await syncReviewRatings({ userId: String(review.reviewee_id), reviewId: String(review.id) });
+      if (!result.ok) console.error("Review rating follow-up failed");
+    } catch { console.error("Review rating follow-up failed"); }
   });
 }
 
@@ -360,7 +358,7 @@ export async function POST(request: NextRequest) {
         .eq("id", user.id)
         .maybeSingle();
 
-      scheduleReviewEffects(review);
+      await scheduleReviewEffects(review);
 
       return NextResponse.json({ review: enrichReview(review, reviewer || undefined) }, { status: 201 });
     }
@@ -474,7 +472,7 @@ export async function POST(request: NextRequest) {
       .eq("id", user.id)
       .maybeSingle();
 
-    scheduleReviewEffects(review);
+    await scheduleReviewEffects(review);
 
     return NextResponse.json({ review: enrichReview(review, reviewer || undefined) }, { status: 201 });
   } catch (error) {

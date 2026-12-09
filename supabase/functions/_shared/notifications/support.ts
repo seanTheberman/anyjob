@@ -18,8 +18,10 @@ async function deliver(
   input: { eventKey: string; title: string; message: string; actionPath: string; dedupeSuffix: string },
 ) {
   const ticketId = cleanText(body.ticketId);
+  const notificationEmailKey1 = `${input.eventKey}:${ticketId}:${input.dedupeSuffix}:${recipient.email}`;
   if (recipient.userId) {
     await createInAppNotification({
+      emailDedupeKey: notificationEmailKey1,
       userId: recipient.userId,
       title: input.title,
       message: input.message,
@@ -30,7 +32,7 @@ async function deliver(
   }
   return sendNotificationEmail(context, {
     eventKey: input.eventKey,
-    dedupeKey: `${input.eventKey}:${ticketId}:${input.dedupeSuffix}:${recipient.email}`,
+    dedupeKey: notificationEmailKey1,
     userId: recipient.userId,
     email: recipient.email,
     subject: input.title,

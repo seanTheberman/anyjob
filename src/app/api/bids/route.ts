@@ -97,6 +97,7 @@ async function queueProviderTermsFallback(
       terms_version: input.termsVersion,
       accepted_at: input.acceptedAt,
       fallback: true,
+      email_dedupe_key: `provider-terms-accepted:${input.inquiryId}:${input.providerUserId}:${input.termsVersion}`,
     },
   });
 

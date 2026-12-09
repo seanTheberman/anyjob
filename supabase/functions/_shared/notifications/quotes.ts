@@ -34,7 +34,9 @@ export async function notifyQuoteActivity(context: TenantContext, body: Record<s
         ? `${providerName} accepted your requirements and sent a quote. You can now review it and pay to confirm.`
         : `${providerName} declined your private request.${body.reason ? ` Reason: ${cleanText(body.reason)}` : ""}`;
 
+    const notificationEmailKey1 = `${action}:${job.id}:${recipientId || recipientEmail}`;
     await createInAppNotification({
+      emailDedupeKey: notificationEmailKey1,
       userId: recipientId,
       title,
       message,
@@ -45,7 +47,7 @@ export async function notifyQuoteActivity(context: TenantContext, body: Record<s
 
     return sendNotificationEmail(context, {
       eventKey: `private_requests.${action}`,
-      dedupeKey: `${action}:${job.id}:${recipientId || recipientEmail}`,
+      dedupeKey: notificationEmailKey1,
       userId: recipientId,
       email: recipientEmail,
       subject: title,
@@ -70,7 +72,8 @@ export async function notifyQuoteActivity(context: TenantContext, body: Record<s
   const buyerUserId = cleanText(body.buyerUserId || job.user_id);
   const isReceived = action === "quote_received";
   const isWithdrawn = action === "quote_withdrawn";
-  const buyerRecipient = isReceived || isWithdrawn;
+  const isUpdated = action === "quote_updated";
+  const buyerRecipient = isReceived || isWithdrawn || isUpdated;
   const recipientId = buyerRecipient ? buyerUserId : providerUserId;
   const recipientEmail = buyerRecipient ? cleanText(job.email) : cleanText(body.providerEmail || provider?.email);
   const actionPath = buyerRecipient ? `/dashboard/requests/${job.id}` : `/pro/jobs/${job.id}`;
@@ -79,9 +82,11 @@ export async function notifyQuoteActivity(context: TenantContext, body: Record<s
     ? `${providerName} sent a quote for your job.`
     : isWithdrawn
       ? `${providerName} withdrew a quote for your job.`
-      : "Your quote status changed.";
+      : isUpdated ? `${providerName} updated their quote for your job.` : "Your quote was declined.";
 
+  const notificationEmailKey2 = `${action}:${job.id}:${bidId}:${recipientId || recipientEmail}${isUpdated ? `:${cleanText(body.changedAt)}` : ""}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey2,
     userId: recipientId,
     title: notificationTitle,
     message: notificationMessage,
@@ -92,7 +97,7 @@ export async function notifyQuoteActivity(context: TenantContext, body: Record<s
 
   return sendNotificationEmail(context, {
     eventKey: `quotes.${action}`,
-    dedupeKey: `${action}:${job.id}:${bidId}:${recipientId || recipientEmail}`,
+    dedupeKey: notificationEmailKey2,
     userId: recipientId,
     email: recipientEmail,
     subject: isReceived ? "You received a new AnyJob quote" : isWithdrawn ? "An AnyJob provider withdrew a quote" : "Your AnyJob quote was updated",

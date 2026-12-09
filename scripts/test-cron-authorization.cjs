@@ -5,7 +5,7 @@ const { NextRequest } = require('next/server');
 async function run(route, secret, authorization, ok = true) {
   const calls = [];
   const module = { exports: {} };
-  const mocks = { '@/lib/payments/notification-outbox': { dispatchPaymentNotifications: async () => { calls.push({ action: 'payment_events' }); return { processed: 1, pending: ok ? 0 : 1 }; } }, '@/lib/notifications/email-functions': { notifyJobEvent: async input => { calls.push(input); return { ok, body: {}, error: ok ? undefined : 'QA simulated failure' }; } } };
+  const mocks = { '@/lib/payments/notification-outbox': { dispatchPaymentNotifications: async () => { calls.push({ action: 'payment_events' }); return { processed: 1, pending: ok ? 0 : 1 }; } }, '@/lib/notifications/email-functions': { dispatchNotificationEvents: async () => { calls.push({action: 'notification_events'}); return { processed: 1, pending: ok ? 0 : 1 }; }, notifyJobEvent: async input => { calls.push(input); return { ok, body: {}, error: ok ? undefined : 'QA simulated failure' }; } } };
   new Function('exports', 'require', 'module', 'process', ts.transpileModule(fs.readFileSync(`src/app/api/cron/${route}/route.ts`, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(module.exports, name => name in mocks ? mocks[name] : require(name), module, { env: { CRON_SECRET: secret } });
   const response = await module.exports.GET(new NextRequest(`http://localhost/api/cron/${route}`, { headers: authorization ? { authorization } : {} }));
   return { status: response.status, calls };
@@ -18,7 +18,7 @@ async function run(route, secret, authorization, ok = true) {
     for (const auth of [undefined, 'Bearer incorrect']) {
       const result = await run(route, 'qa-secret', auth); assert.equal(result.status, 401); assert.equal(result.calls.length, 0);
     }
-    const result = await run(route, 'qa-secret', 'Bearer qa-secret'); assert.equal(result.status, 200); assert.equal(result.calls.length, route === 'unread-alerts' ? 1 : 2);
+    const result = await run(route, 'qa-secret', 'Bearer qa-secret'); assert.equal(result.status, 200); assert.equal(result.calls.length, route === 'unread-alerts' ? 1 : route === 'payment-notifications' ? 3 : 2);
     assert.equal((await run(route, 'qa-secret', 'Bearer qa-secret', false)).status, 502);
   }
   console.log('PASS: missing cron secret fails closed, incorrect/missing credentials denied before any jobs or email, authorized invocation works, worker failures return 502. Mocked transport only.');

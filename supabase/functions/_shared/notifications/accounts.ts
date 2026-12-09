@@ -47,8 +47,10 @@ export async function notifyAccountEvent(context: TenantContext, body: Record<st
     actionPath = "/dashboard/account?tab=security";
   }
 
+  const notificationEmailKey1 = `${action}:${eventId}:${status}:${cleanText(body.changedAt) || new Date().toISOString().slice(0, 16)}`;
   if (userId) {
     await createInAppNotification({
+    emailDedupeKey: notificationEmailKey1,
       userId,
       title,
       message,
@@ -60,7 +62,7 @@ export async function notifyAccountEvent(context: TenantContext, body: Record<st
 
   return sendNotificationEmail(context, {
     eventKey: `accounts.${action}`,
-    dedupeKey: `${action}:${eventId}:${status}:${cleanText(body.changedAt) || new Date().toISOString().slice(0, 16)}`,
+    dedupeKey: notificationEmailKey1,
     userId,
     email: email || cleanText(profile?.email),
     subject: title,

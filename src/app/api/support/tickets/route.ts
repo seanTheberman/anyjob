@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
       internal_note: false,
     });
 
-    scheduleJobEvent({
+    await scheduleJobEvent({
       action: "support_ticket_created",
       tenantSlug: "default",
       userId: user.id,
@@ -234,7 +234,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (!result?.reply) throw new Error("Support reply result missing");
     const { reply, status: replyStatus } = result;
-    if (result.inserted) scheduleJobEvent({
+    if (result.inserted) await scheduleJobEvent({
       action: ["resolved", "closed"].includes(result.previousStatus) ? "support_ticket_reopened" : "support_user_replied",
       tenantSlug: "default",
       userId: user.id,

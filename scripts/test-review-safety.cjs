@@ -34,7 +34,7 @@ async function run(body = valid, options = {}) {
     '@/lib/supabase/server': { createServerSupabaseClient: async () => auth },
     '@/lib/supabase/admin': { createAdminSupabaseClient: () => db },
     '@/lib/reviews/sync-review-ratings': { syncReviewRatings: async input => { effects.push({ kind: 'sync', input }); return { ok: true }; } },
-    '@/lib/notifications/email-functions': { notifyJobEvent: async input => { effects.push({ kind: 'email', input }); return { ok: true }; } },
+    '@/lib/notifications/email-functions': { scheduleJobEvent: async input => { pending.push(async () => effects.push({ kind: 'email', input })); return 'persisted-event'; } },
   };
   const module = { exports: {} };
   new Function('exports', 'require', 'module', ts.transpileModule(fs.readFileSync('src/app/api/reviews/route.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(module.exports, name => name in mocks ? mocks[name] : require(name), module);
@@ -56,7 +56,7 @@ async function run(body = valid, options = {}) {
       const result = await run(body, options); assert.equal(result.status, status); assert.equal(result.pending.length, 0);
     }
     for (const [review_type, userId, path] of [['buyer_to_seller', buyer, '/pro/reviews'], ['seller_to_buyer', seller, '/dashboard/reviews']]) {
-      const result = await run({ ...body, review_type }, { userId }); assert.equal(result.status, 201); assert.equal(result.writes.length, 1); assert.equal(result.pending.length, 1);
+      const result = await run({ ...body, review_type }, { userId }); assert.equal(result.status, 201); assert.equal(result.writes.length, 1); assert.equal(result.pending.length, 2);
       assert.equal(result.effects.find(e => e.kind === 'email').input.reviewPath, path);
       assert.equal(result.writes[0].reviewee_id, userId === buyer ? seller : buyer);
     }

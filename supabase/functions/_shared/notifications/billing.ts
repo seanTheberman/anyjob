@@ -27,7 +27,9 @@ export async function notifyProviderPlanSubscriptionSuccess(context: TenantConte
   const periodEnd = cleanText(body.currentPeriodEnd);
   const periodText = periodEnd ? `<p>Your current billing period runs until <strong>${periodEnd}</strong>.</p>` : "";
 
+  const notificationEmailKey1 = `provider-plan-success:${userId}:${planId}:${cleanText(body.sessionId) || new Date().toISOString().slice(0, 10)}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey1,
     userId,
     title: "Provider plan activated",
     message: `${planName} is active. You can now use ${benefits}.`,
@@ -44,7 +46,7 @@ export async function notifyProviderPlanSubscriptionSuccess(context: TenantConte
 
   return sendNotificationEmail(context, {
     eventKey: "billing.provider_plan_subscription_success",
-    dedupeKey: `provider-plan-success:${userId}:${planId}:${cleanText(body.sessionId) || new Date().toISOString().slice(0, 10)}`,
+    dedupeKey: notificationEmailKey1,
     userId,
     email: cleanText(body.email || profile?.email),
     subject: `Your AnyJob ${planName} plan is active`,

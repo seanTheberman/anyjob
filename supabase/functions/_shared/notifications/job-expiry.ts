@@ -5,6 +5,7 @@ import {
   type AnyRow,
   createInAppNotification,
   fullAppUrl,
+  escapeHtml,
   label,
   LIVE_STATUSES,
   sendNotificationEmail,
@@ -48,7 +49,9 @@ async function expireServiceInquiry(context: TenantContext, job: AnyRow, expiryD
 
   if (error) throw error;
 
+  const notificationEmailKey1 = `buyer-job-expired:service_inquiries:${job.id}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey1,
     userId: String(job.user_id || ""),
     title: "Job expired",
     message: `Your ${label(job.subcategory_slug || job.category_slug)} request expired because it was open for ${expiryDays} days.`,
@@ -59,12 +62,12 @@ async function expireServiceInquiry(context: TenantContext, job: AnyRow, expiryD
 
   const emailResult = await sendNotificationEmail(context, {
     eventKey: "jobs.buyer_job_expired",
-    dedupeKey: `buyer-job-expired:service_inquiries:${job.id}`,
+    dedupeKey: notificationEmailKey1,
     userId: String(job.user_id || ""),
     email: cleanText(job.email),
     subject: "Your AnyJob request expired",
     title: "Job expired",
-    body: `<p>Your ${label(job.subcategory_slug || job.category_slug)} request expired because it was open for ${expiryDays} days.</p><p>You can post the job again whenever you are ready.</p>`,
+    body: `<p>Your ${escapeHtml(label(job.subcategory_slug || job.category_slug))} request expired because it was open for ${expiryDays} days.</p><p>You can post the job again whenever you are ready.</p>`,
     actionLabel: "Open request",
     actionUrl: fullAppUrl(context, `/dashboard/requests/${job.id}`),
     sourceTable: "service_inquiries",
@@ -85,7 +88,9 @@ async function expireBusinessPost(context: TenantContext, post: AnyRow, expiryDa
 
   if (error) throw error;
 
+  const notificationEmailKey2 = `business-post-expired:business_work_posts:${post.id}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey2,
     userId: String(post.owner_user_id || ""),
     title: "Business post expired",
     message: `${label(post.role_title || post.niche)} expired because it was open for ${expiryDays} days.`,
@@ -96,11 +101,11 @@ async function expireBusinessPost(context: TenantContext, post: AnyRow, expiryDa
 
   const emailResult = await sendNotificationEmail(context, {
     eventKey: "jobs.business_post_expired",
-    dedupeKey: `business-post-expired:business_work_posts:${post.id}`,
+    dedupeKey: notificationEmailKey2,
     userId: String(post.owner_user_id || ""),
     subject: "Your AnyJob business post expired",
     title: "Business post expired",
-    body: `<p>Your ${label(post.role_title || post.niche)} business post expired because it was open for ${expiryDays} days.</p><p>You can post the role again from the business portal.</p>`,
+    body: `<p>Your ${escapeHtml(label(post.role_title || post.niche))} business post expired because it was open for ${expiryDays} days.</p><p>You can post the role again from the business portal.</p>`,
     actionLabel: "Open business portal",
     actionUrl: fullAppUrl(context, "/dashboard/business"),
     sourceTable: "business_work_posts",

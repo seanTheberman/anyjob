@@ -13,7 +13,9 @@ export async function notifyReviewReceived(context: TenantContext, body: Record<
   const reviewerName = [reviewer?.first_name, reviewer?.last_name].filter(Boolean).join(" ") || "Someone";
   const reviewPath = cleanText(body.reviewPath, "/dashboard/reviews");
 
+  const notificationEmailKey1 = `review-received:${reviewId}:${revieweeId}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey1,
     userId: revieweeId,
     title: "New review received",
     message: `${reviewerName} left you a ${rating || "new"} star review.`,
@@ -24,7 +26,7 @@ export async function notifyReviewReceived(context: TenantContext, body: Record<
 
   return sendNotificationEmail(context, {
     eventKey: "reviews.received",
-    dedupeKey: `review-received:${reviewId}:${revieweeId}`,
+    dedupeKey: notificationEmailKey1,
     userId: revieweeId,
     subject: "You received a new AnyJob review",
     title: "New review received",

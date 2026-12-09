@@ -31,6 +31,10 @@ export type EmailDeliveryHealth = {
   failed: number;
   sentLastSevenDays: number;
   latestSentAt: string | null;
+  captureEnabled: boolean | null;
+  dispatchPending: number | null;
+  dispatchFailed: number | null;
+  deadLetters: { id: string; action: string; event_type: string | null; attempts: number; created_at: string }[];
 };
 
 type AnyRecord = Record<string, unknown>;
@@ -212,14 +216,18 @@ export async function getAdminNotifications() {
 }
 
 export async function getEmailDeliveryHealth(): Promise<EmailDeliveryHealth> {
+  await requireAdmin();
   const supabase = createAdminSupabaseClient() as never as { from(table: string): any };
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [configResult, pendingResult, failedResult, sentResult, latestResult] = await Promise.all([
+  const [configResult, pendingResult, failedResult, sentResult, latestResult, dispatchPending, dispatchFailed, captureResult] = await Promise.all([
     supabase.from("tenant_email_configs").select("from_email,smtp_host,smtp_password,is_active").eq("is_active", true).limit(1).maybeSingle(),
     supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "failed"),
     supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", since),
     supabase.from("email_outbox").select("sent_at").eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("notification_dispatch_events").select("id", { count: "exact", head: true }).in("status", ["pending", "processing"]),
+    supabase.from("notification_dispatch_events").select("id,action,event_type:payload->>notificationType,attempts,created_at", { count: "exact" }).eq("status", "dead_letter").order("created_at", { ascending: false }).limit(20),
+    supabase.from("notification_capture_settings").select("enabled").eq("singleton", true).maybeSingle(),
   ]);
   const config = configResult.data;
   return {
@@ -230,6 +238,10 @@ export async function getEmailDeliveryHealth(): Promise<EmailDeliveryHealth> {
     failed: Number(failedResult.count || 0),
     sentLastSevenDays: Number(sentResult.count || 0),
     latestSentAt: latestResult.data?.sent_at || null,
+    captureEnabled: captureResult.error || !captureResult.data ? null : captureResult.data.enabled === true,
+    dispatchPending: dispatchPending.error ? null : Number(dispatchPending.count || 0),
+    dispatchFailed: dispatchFailed.error ? null : Number(dispatchFailed.count || 0),
+    deadLetters: dispatchFailed.data || [],
   };
 }
 
@@ -242,7 +254,7 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
   const rawAudience = String(formData.get("audience") || "all");
   const audience = (broadcastAudiences.has(rawAudience) ? rawAudience : "all") as BroadcastAudience;
   const actionUrl = normalizeActionUrl(String(formData.get("action_url") || ""));
-  const sendEmail = formData.get("send_email") === "on";
+  const sendEmail = true;
   const sendPush = formData.get("send_push") === "on";
 
   if (!title || !message) {
@@ -270,6 +282,8 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
       audience,
       audience_label: audienceLabel(audience),
       sent_by: admin.id,
+      email_dedupe_key: `promo:${broadcastId}:${userId}`,
+      email_category: "marketing",
     },
   }));
 
@@ -355,5 +369,19 @@ export async function markAllAdminNotificationsRead() {
   const supabase = createAdminSupabaseClient();
   await supabase.from("eloo_notifications").update({ is_read: true }).eq("is_read", false);
   revalidatePath("/admin");
+  revalidatePath("/admin/notifications");
+}
+
+export async function retryFailedNotification(formData: FormData) {
+  "use server";
+  const admin = await requireAdmin();
+  const id = String(formData.get("dispatch_id") || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Invalid notification identifier");
+  const client = createAdminSupabaseClient() as never as { from(table: string): any };
+  const { data, error } = await client.from("notification_dispatch_events")
+    .update({ status: "pending", attempts: 0, available_at: new Date().toISOString(), lease_token: null, last_error: null })
+    .eq("id", id).eq("status", "dead_letter").select("id").maybeSingle();
+  if (error) throw new Error("The notification could not be queued for retry");
+  if (data) await logAdminAction({ actorId: admin.id, action: "notifications.retry", targetType: "notification_dispatch_events", targetId: id });
   revalidatePath("/admin/notifications");
 }

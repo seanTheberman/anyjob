@@ -107,7 +107,7 @@ export async function PATCH(request: NextRequest) {
     .eq("id", user.id);
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
-  scheduleJobEvent({
+  await scheduleJobEvent({
     action: "insurance_document_submitted",
     userId: user.id,
     eventId: user.id,

@@ -29,7 +29,9 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
 
     const results = [];
     for (const recipient of recipients) {
+      const notificationEmailKey1 = `job-status:${job.id}:${status}:${recipient.userId}:${cleanText(body.changedAt)}`;
       await createInAppNotification({
+        emailDedupeKey: notificationEmailKey1,
         userId: recipient.userId,
         title,
         message: `The job status is now ${statusLabel}.`,
@@ -39,7 +41,7 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
       });
       results.push(await sendNotificationEmail(context, {
         eventKey: "jobs.status_changed",
-        dedupeKey: `job-status:${job.id}:${status}:${recipient.userId}:${cleanText(body.changedAt)}`,
+        dedupeKey: notificationEmailKey1,
         userId: recipient.userId,
         email: recipient.role === "buyer" ? job.email : undefined,
         subject: `${title}: ${job.category_slug || "AnyJob request"}`,
@@ -55,7 +57,9 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
     return { ok: true, ...emailResultCounts(results) };
   }
 
+  const notificationEmailKey2 = `buyer-payment-accepted:${job.id}:${body.bidId || ""}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey2,
     userId: buyerUserId,
     title: "Booking confirmed",
     message: "Your first payment is complete. Chat and job coordination are now unlocked.",
@@ -65,7 +69,9 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
     data: { job_id: job.id, provider_user_id: providerUserId },
   });
 
+  const notificationEmailKey3 = `provider-quote-accepted:${job.id}:${body.bidId || ""}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey3,
     userId: providerUserId,
     title: "Your quote was accepted",
     message: "The buyer has paid the booking confirmation. You can now coordinate the job.",
@@ -77,7 +83,7 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
 
   await sendNotificationEmail(context, {
     eventKey: "jobs.buyer_payment_accepted",
-    dedupeKey: `buyer-payment-accepted:${job.id}:${body.bidId || ""}`,
+    dedupeKey: notificationEmailKey2,
     userId: buyerUserId,
     email: job.email,
     subject: "Your AnyJob booking is confirmed",
@@ -91,7 +97,7 @@ export async function notifyPaymentAccepted(context: TenantContext, body: Record
 
   await sendNotificationEmail(context, {
     eventKey: "jobs.provider_quote_accepted",
-    dedupeKey: `provider-quote-accepted:${job.id}:${body.bidId || ""}`,
+    dedupeKey: notificationEmailKey3,
     userId: providerUserId,
     subject: "Your AnyJob quote was accepted",
     title: "Quote accepted",

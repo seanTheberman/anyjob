@@ -43,7 +43,7 @@ export async function PATCH(request: NextRequest) {
     });
 
     if (status !== report.status && report.reporter_id) {
-      scheduleJobEvent({
+      await scheduleJobEvent({
         action: "safety_report_status_changed",
         userId: report.reporter_id,
         reportId,

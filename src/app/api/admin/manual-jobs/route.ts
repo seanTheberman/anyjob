@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       metadata: { recipientEmail, categorySlug, subcategorySlug },
     });
 
-    scheduleJobEvent({
+    await scheduleJobEvent({
       action: "admin_select_job_created",
       email: recipientEmail,
       jobId: inquiry.id,

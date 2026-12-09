@@ -83,9 +83,9 @@ async function syncKycUpload(
     .eq("id", userId);
 }
 
-function notifyKycUpload(userId: string, imageType: UploadType, eventId: string) {
+async function notifyKycUpload(userId: string, imageType: UploadType, eventId: string) {
   if (imageType !== "id_document" && imageType !== "selfie_video") return;
-  scheduleJobEvent({
+  await scheduleJobEvent({
     action: "verification_documents_submitted",
     userId,
     eventId,
@@ -278,7 +278,7 @@ async function handleDirectUpload(
   }
 
   await syncKycUpload(supabase, userId, imageType, resource.secure_url);
-  notifyKycUpload(userId, imageType, String(image?.id || publicId));
+  await notifyKycUpload(userId, imageType, String(image?.id || publicId));
   return NextResponse.json({ image }, { status: 201 });
 }
 
@@ -382,7 +382,7 @@ export async function POST(request: NextRequest) {
     }
 
     await syncKycUpload(supabase, user.id, imageType, uploadResult.secure_url);
-    notifyKycUpload(user.id, imageType, String(image?.id || uploadResult.public_id));
+    await notifyKycUpload(user.id, imageType, String(image?.id || uploadResult.public_id));
 
     return NextResponse.json({ image }, { status: 201 });
   } catch (error) {

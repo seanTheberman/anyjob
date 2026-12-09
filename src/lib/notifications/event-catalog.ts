@@ -13,6 +13,9 @@ const channels: NotificationChannel[] = ["email", "in_app", "push"];
 // This is the product-level event contract. Route-level tests use it to prevent
 // new user-visible state transitions from silently losing notification coverage.
 export const notificationEventCatalog = {
+  admin_record_updated: { functionName: "platform-notifications", area: "administration", audience: "user", channels },
+  admin_operations_updated: { functionName: "platform-notifications", area: "administration", audience: "admins", channels },
+  notification_email: { functionName: "platform-notifications", area: "delivery", audience: "user", channels: ["email"] },
   email_verification_requested: { functionName: "email-verification", area: "authentication", audience: "user", channels: ["email"] },
   password_reset_requested: { functionName: "forgot-password", area: "authentication", audience: "user", channels: ["email"] },
   password_changed: { functionName: "account-notifications", area: "authentication", audience: "user", channels },
@@ -21,7 +24,7 @@ export const notificationEventCatalog = {
   user_account_suspended: { functionName: "platform-notifications", area: "account", audience: "user", channels },
   user_account_restored: { functionName: "platform-notifications", area: "account", audience: "user", channels },
   user_account_message: { functionName: "platform-notifications", area: "account", audience: "user", channels },
-  account_deletion_requested: { functionName: "platform-notifications", area: "account", audience: "user", channels },
+  account_deletion_requested: { functionName: "platform-notifications", area: "account", audience: "user", channels: ["email"] },
   provider_kyc_status_changed: { functionName: "account-notifications", area: "verification", audience: "user", channels },
   provider_kyc_docs_requested: { functionName: "kyc-notifications", area: "verification", audience: "user", channels },
   buyer_kyc_pending: { functionName: "kyc-notifications", area: "verification", audience: "user", channels },

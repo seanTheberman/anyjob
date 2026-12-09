@@ -1,3 +1,4 @@
+import { notifyAdminRecordChange } from "@/lib/notifications/admin-record-events";
 import { NextResponse } from "next/server";
 
 import { getAdminJobs, getAdminPayments, getAdminSupport, getKycReviews } from "@/app/admin/_lib/admin-live-data";
@@ -1296,14 +1297,19 @@ async function runConfirmedAction(action: PendingAction, actorId: string) {
 
   if (action.operation === "update_record") {
     if (!action.id) throw new Error("Missing record id.");
+    const previous = await admin.from(tableName).select(Object.keys(values).join(",")).eq(config.idColumn, action.id).maybeSingle();
+    if (previous.error) throw new Error(previous.error.message);
+    const changedValues = Object.fromEntries(Object.entries(values).filter(([key, value]) => JSON.stringify(previous.data?.[key]) !== JSON.stringify(value)));
     const { data, error } = await admin.from(tableName).update(values).eq(config.idColumn, action.id).select(selectColumns).maybeSingle();
     if (error) throw new Error(error.message);
+    if (data) await notifyAdminRecordChange(admin, tableName, String(data[config.idColumn] || action.id), changedValues, "UPDATE");
     await safeLogAdminAction(admin, actorId, action, data || values);
     return { rows: data ? [redact(data) as ToolRow] : [], count: data ? 1 : 0 };
   }
 
   const { data, error } = await admin.from(tableName).insert(values).select(selectColumns).maybeSingle();
   if (error) throw new Error(error.message);
+  if (data) await notifyAdminRecordChange(admin, tableName, String(data[config.idColumn]), values, "INSERT");
   await safeLogAdminAction(admin, actorId, action, data || values);
   return { rows: data ? [redact(data) as ToolRow] : [], count: data ? 1 : 0 };
 }

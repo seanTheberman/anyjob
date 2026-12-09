@@ -803,7 +803,12 @@ export async function updateBadgeDefinition(formData: FormData) {
     if (insertRulesError) throw new Error(insertRulesError.message);
   }
 
-  await adminClient().from("user_badges").delete().eq("badge_id", badgeId).eq("source", "rule");
+  // Reconcile the existing awards: deleting/recreating unchanged badges would
+  // produce false removal and award notifications.
+  if (!isActive || !["automatic", "system"].includes(awardType) || !ruleRows.length) {
+    const { error } = await adminClient().from("user_badges").delete().eq("badge_id", badgeId).eq("source", "rule");
+    if (error) throw new Error(error.message);
+  }
   await syncAutomaticBadges();
   await rebuildProviderBadgeMirrorForBadge(badgeId);
 

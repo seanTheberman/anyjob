@@ -236,7 +236,7 @@ export async function PATCH(
       if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
       if (!updated) return NextResponse.json({ error: "This request changed. Refresh it before trying again." }, { status: 409 });
       updatedInquiry = updated;
-      scheduleJobEvent({
+      await scheduleJobEvent({
         action: "job_status_changed",
         jobId: id,
         buyerUserId: inquiry.user_id,

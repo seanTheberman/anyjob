@@ -28,7 +28,9 @@ export async function notifyProviderTermsAccepted(context: TenantContext, body: 
   const jobTitle = label(job.subcategory_slug || job.category_slug, "AnyJob job");
   const jobDescription = compactDescription(job.job_description);
 
+  const notificationEmailKey1 = `provider-terms-accepted:${job.id}:${providerUserId}:${termsVersion}`;
   await createInAppNotification({
+    emailDedupeKey: notificationEmailKey1,
     userId: providerUserId,
     title: "Provider terms accepted",
     message: `You accepted the provider service terms on ${acceptedAtLabel} for ${jobTitle}.`,
@@ -39,7 +41,7 @@ export async function notifyProviderTermsAccepted(context: TenantContext, body: 
 
   return sendNotificationEmail(context, {
     eventKey: "legal.provider_terms_accepted",
-    dedupeKey: `provider-terms-accepted:${job.id}:${providerUserId}:${termsVersion}`,
+    dedupeKey: notificationEmailKey1,
     userId: providerUserId,
     email: providerEmail,
     subject: "You accepted AnyJob provider terms",

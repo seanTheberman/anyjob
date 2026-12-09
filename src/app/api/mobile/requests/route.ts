@@ -253,7 +253,7 @@ export async function POST(request: NextRequest) {
       throw conversationError;
     }
 
-    scheduleJobEvent({
+    await scheduleJobEvent({
       action: "direct_request_received",
       jobId: data.id,
       inquiryId: data.id,

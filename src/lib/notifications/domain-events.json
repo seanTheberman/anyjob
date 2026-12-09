@@ -1,0 +1,1428 @@
+[
+  {
+    "table": "buyers",
+    "event": "buyer_profile_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "first_name",
+      "last_name",
+      "phone",
+      "address",
+      "profile_image_url",
+      "email"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your account details were updated",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "sellers",
+    "event": "provider_profile_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "first_name",
+      "last_name",
+      "phone",
+      "address",
+      "profile_image_url",
+      "description",
+      "service_category",
+      "experience_level",
+      "hourly_rate",
+      "service_area_radius_km",
+      "email"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your provider profile was updated",
+    "path": "/pro/profile"
+  },
+  {
+    "table": "eloo_profiles",
+    "event": "account_profile_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "first_name",
+      "last_name",
+      "phone",
+      "avatar_url",
+      "bio"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your account details were updated",
+    "path": "/dashboard/account",
+    "canonicalProfile": true
+  },
+  {
+    "table": "sellers",
+    "event": "provider_availability_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "availability"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your availability was updated",
+    "path": "/pro/profile"
+  },
+  {
+    "table": "sellers",
+    "event": "provider_work_mode_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "provider_work_mode",
+      "can_work_freelance",
+      "can_work_shifts"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your work preferences were updated",
+    "path": "/pro/profile"
+  },
+  {
+    "table": "eloo_provider_services",
+    "event": "provider_service_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "title",
+      "description",
+      "hourly_rate",
+      "min_hours",
+      "max_radius_km",
+      "tags",
+      "is_active",
+      "gig_details"
+    ],
+    "recipients": [
+      "provider_id"
+    ],
+    "title": "Your service created",
+    "path": "/pro/services"
+  },
+  {
+    "table": "eloo_provider_services",
+    "event": "provider_service_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "title",
+      "description",
+      "hourly_rate",
+      "min_hours",
+      "max_radius_km",
+      "tags",
+      "is_active",
+      "gig_details"
+    ],
+    "recipients": [
+      "provider_id"
+    ],
+    "title": "Your service updated",
+    "path": "/pro/services"
+  },
+  {
+    "table": "eloo_provider_services",
+    "event": "provider_service_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "title",
+      "description",
+      "hourly_rate",
+      "min_hours",
+      "max_radius_km",
+      "tags",
+      "is_active",
+      "gig_details"
+    ],
+    "recipients": [
+      "provider_id"
+    ],
+    "title": "Your service removed",
+    "path": "/pro/services"
+  },
+  {
+    "table": "seller_service_areas",
+    "event": "provider_service_area_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "provider_place_id",
+      "label",
+      "radius_km",
+      "locality",
+      "region",
+      "country_name",
+      "country_code",
+      "postal_code",
+      "latitude",
+      "longitude",
+      "is_primary"
+    ],
+    "recipients": [
+      "seller_id"
+    ],
+    "title": "Your service area created",
+    "path": "/pro/profile"
+  },
+  {
+    "table": "seller_service_areas",
+    "event": "provider_service_area_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "provider_place_id",
+      "label",
+      "radius_km",
+      "locality",
+      "region",
+      "country_name",
+      "country_code",
+      "postal_code",
+      "latitude",
+      "longitude",
+      "is_primary"
+    ],
+    "recipients": [
+      "seller_id"
+    ],
+    "title": "Your service area updated",
+    "path": "/pro/profile"
+  },
+  {
+    "table": "seller_service_areas",
+    "event": "provider_service_area_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "provider_place_id",
+      "label",
+      "radius_km",
+      "locality",
+      "region",
+      "country_name",
+      "country_code",
+      "postal_code",
+      "latitude",
+      "longitude",
+      "is_primary"
+    ],
+    "recipients": [
+      "seller_id"
+    ],
+    "title": "Your service area removed",
+    "path": "/pro/profile"
+  },
+  {
+    "table": "user_market_locations",
+    "event": "verified_location_updated",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "country_code",
+      "region",
+      "city",
+      "postal_code"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your verified location was updated",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "user_notification_preferences",
+    "event": "notification_preferences_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "message_emails",
+      "activity_digest_emails",
+      "marketing_emails",
+      "push_notifications"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your notification preferences were updated",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "user_blocks",
+    "event": "user_blocked",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [],
+    "recipients": [
+      "blocker_id"
+    ],
+    "title": "Your block list was updated",
+    "path": "/dashboard/account?tab=support"
+  },
+  {
+    "table": "user_blocks",
+    "event": "user_unblocked",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [],
+    "recipients": [
+      "blocker_id"
+    ],
+    "title": "A user was removed from your block list",
+    "path": "/dashboard/account?tab=support"
+  },
+  {
+    "table": "user_images",
+    "event": "account_image_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "title",
+      "description",
+      "display_order",
+      "image_url"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your uploaded image created",
+    "path": "/dashboard/account",
+    "excludeWhere": {
+      "image_type": [
+        "id_document",
+        "selfie_video",
+        "profile"
+      ]
+    }
+  },
+  {
+    "table": "user_images",
+    "event": "account_image_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "title",
+      "description",
+      "display_order",
+      "image_url"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your uploaded image updated",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "user_images",
+    "event": "account_image_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "title",
+      "description",
+      "display_order",
+      "image_url"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your uploaded image removed",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "user_badges",
+    "event": "badge_awarded",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "You received an AnyJob badge",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "user_badges",
+    "event": "badge_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "expires_at",
+      "awarded_reason",
+      "user_id",
+      "badge_id",
+      "target_role",
+      "award_type",
+      "source"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your AnyJob badge was updated",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "user_badges",
+    "event": "badge_removed",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "An AnyJob badge was removed",
+    "path": "/dashboard/account"
+  },
+  {
+    "table": "business_profiles",
+    "event": "business_profile_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "business_name",
+      "contact_name",
+      "contact_email",
+      "contact_phone",
+      "address",
+      "city",
+      "postal_code",
+      "legal_name",
+      "business_type",
+      "industry",
+      "typical_work_types",
+      "typical_roles_needed"
+    ],
+    "recipients": [
+      "owner_user_id"
+    ],
+    "title": "Your business profile was updated",
+    "path": "/dashboard/business"
+  },
+  {
+    "table": "shift_worker_profiles",
+    "event": "shift_worker_profile_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "work_mode",
+      "niches",
+      "preferred_roles",
+      "skills",
+      "certifications",
+      "availability",
+      "travel_radius_km",
+      "preferred_hourly_rate",
+      "preferred_day_rate",
+      "open_to_freelance_jobs",
+      "open_to_urgent_shifts",
+      "open_to_recurring_shifts",
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your shift worker profile was updated",
+    "path": "/pro/profile"
+  },
+  {
+    "table": "eloo_bookings",
+    "event": "booking_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "address",
+      "city",
+      "postal_code",
+      "scheduled_date",
+      "estimated_hours",
+      "provider_id",
+      "status",
+      "is_paid",
+      "scheduled_time_start",
+      "scheduled_time_end",
+      "total_price",
+      "notes"
+    ],
+    "recipients": [
+      "client_id",
+      "provider_id"
+    ],
+    "title": "Your booking created",
+    "path": "/dashboard"
+  },
+  {
+    "table": "eloo_bookings",
+    "event": "booking_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "address",
+      "city",
+      "postal_code",
+      "scheduled_date",
+      "estimated_hours",
+      "provider_id",
+      "status",
+      "is_paid",
+      "scheduled_time_start",
+      "scheduled_time_end",
+      "total_price",
+      "notes"
+    ],
+    "recipients": [
+      "client_id",
+      "provider_id"
+    ],
+    "title": "Your booking updated",
+    "path": "/dashboard"
+  },
+  {
+    "table": "eloo_bookings",
+    "event": "booking_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "address",
+      "city",
+      "postal_code",
+      "scheduled_date",
+      "estimated_hours",
+      "provider_id",
+      "status",
+      "is_paid",
+      "scheduled_time_start",
+      "scheduled_time_end",
+      "total_price",
+      "notes"
+    ],
+    "recipients": [
+      "client_id",
+      "provider_id"
+    ],
+    "title": "Your booking removed",
+    "path": "/dashboard"
+  },
+  {
+    "table": "support_tickets",
+    "event": "support_priority_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "priority"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "Support ticket priority changed",
+    "path": "/admin/support"
+  },
+  {
+    "table": "support_tickets",
+    "event": "support_assignment_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "assigned_admin_id"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "Support ticket assignment changed",
+    "path": "/admin/support"
+  },
+  {
+    "table": "support_ticket_messages",
+    "event": "support_internal_note_added",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "An internal support note was added",
+    "path": "/admin/support",
+    "where": {
+      "internal_note": true
+    }
+  },
+  {
+    "table": "blog_posts",
+    "event": "blog_post_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "title",
+      "slug",
+      "excerpt",
+      "content",
+      "cover_image_url",
+      "category",
+      "author_name",
+      "status"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A blog post created",
+    "path": "/admin/blog"
+  },
+  {
+    "table": "blog_posts",
+    "event": "blog_post_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "title",
+      "slug",
+      "excerpt",
+      "content",
+      "cover_image_url",
+      "category",
+      "author_name",
+      "status"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A blog post updated",
+    "path": "/admin/blog"
+  },
+  {
+    "table": "blog_posts",
+    "event": "blog_post_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "title",
+      "slug",
+      "excerpt",
+      "content",
+      "cover_image_url",
+      "category",
+      "author_name",
+      "status"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A blog post removed",
+    "path": "/admin/blog"
+  },
+  {
+    "table": "app_content_entries",
+    "event": "app_content_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "content_key",
+      "section",
+      "label",
+      "value",
+      "default_value",
+      "description",
+      "content_type",
+      "is_active"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "App content created",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "app_content_entries",
+    "event": "app_content_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "content_key",
+      "section",
+      "label",
+      "value",
+      "default_value",
+      "description",
+      "content_type",
+      "is_active"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "App content updated",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "app_content_entries",
+    "event": "app_content_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "content_key",
+      "section",
+      "label",
+      "value",
+      "default_value",
+      "description",
+      "content_type",
+      "is_active"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "App content removed",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "app_content_media",
+    "event": "app_media_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "public_id",
+      "secure_url",
+      "format",
+      "width",
+      "height",
+      "bytes"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "An app media asset created",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "app_content_media",
+    "event": "app_media_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "public_id",
+      "secure_url",
+      "format",
+      "width",
+      "height",
+      "bytes"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "An app media asset updated",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "app_content_media",
+    "event": "app_media_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "public_id",
+      "secure_url",
+      "format",
+      "width",
+      "height",
+      "bytes"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "An app media asset removed",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "admin_settings",
+    "event": "platform_setting_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "value"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A platform setting created",
+    "path": "/admin/settings"
+  },
+  {
+    "table": "admin_settings",
+    "event": "platform_setting_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "value"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A platform setting updated",
+    "path": "/admin/settings"
+  },
+  {
+    "table": "admin_settings",
+    "event": "platform_setting_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "value"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A platform setting removed",
+    "path": "/admin/settings"
+  },
+  {
+    "table": "admin_report_schedules",
+    "event": "report_schedule_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "report_type",
+      "cadence",
+      "is_active",
+      "recipients"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "An admin report schedule created",
+    "path": "/admin/reports"
+  },
+  {
+    "table": "admin_report_schedules",
+    "event": "report_schedule_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "report_type",
+      "cadence",
+      "is_active",
+      "recipients"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "An admin report schedule updated",
+    "path": "/admin/reports"
+  },
+  {
+    "table": "admin_report_schedules",
+    "event": "report_schedule_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "report_type",
+      "cadence",
+      "is_active",
+      "recipients"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "An admin report schedule removed",
+    "path": "/admin/reports"
+  },
+  {
+    "table": "badge_definitions",
+    "event": "badge_definition_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "name",
+      "description",
+      "icon",
+      "color",
+      "audience",
+      "award_type",
+      "is_active",
+      "is_public"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A badge definition created",
+    "path": "/admin/badges"
+  },
+  {
+    "table": "badge_definitions",
+    "event": "badge_definition_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "name",
+      "description",
+      "icon",
+      "color",
+      "audience",
+      "award_type",
+      "is_active",
+      "is_public"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A badge definition updated",
+    "path": "/admin/badges"
+  },
+  {
+    "table": "badge_definitions",
+    "event": "badge_definition_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "name",
+      "description",
+      "icon",
+      "color",
+      "audience",
+      "award_type",
+      "is_active",
+      "is_public"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A badge definition removed",
+    "path": "/admin/badges"
+  },
+  {
+    "table": "badge_rules",
+    "event": "badge_rule_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "metric",
+      "operator",
+      "threshold"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A badge rule created",
+    "path": "/admin/badges"
+  },
+  {
+    "table": "badge_rules",
+    "event": "badge_rule_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "metric",
+      "operator",
+      "threshold"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A badge rule updated",
+    "path": "/admin/badges"
+  },
+  {
+    "table": "badge_rules",
+    "event": "badge_rule_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [
+      "metric",
+      "operator",
+      "threshold"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "A badge rule removed",
+    "path": "/admin/badges"
+  },
+  {
+    "table": "auth.users",
+    "event": "account_signed_in",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "last_sign_in_at"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "New sign-in to your AnyJob account",
+    "path": "/dashboard/account",
+    "notNull": "last_sign_in_at"
+  },
+  {
+    "table": "auth.users",
+    "event": "email_verified",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "email_confirmed_at"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your email address was verified",
+    "path": "/dashboard/account",
+    "notNull": "email_confirmed_at"
+  },
+  {
+    "table": "auth.users",
+    "event": "account_email_changed",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "email"
+    ],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your AnyJob sign-in email was changed",
+    "path": "/dashboard/account",
+    "oldEmail": true
+  },
+  {
+    "table": "auth.users",
+    "event": "account_deleted",
+    "operations": [
+      "DELETE"
+    ],
+    "fields": [],
+    "recipients": [
+      "id"
+    ],
+    "title": "Your AnyJob account was deleted",
+    "path": "/",
+    "deletedRecipient": true
+  },
+  {
+    "table": "buyer_plan_subscriptions",
+    "event": "buyer_plan_past_due",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your buyer plan is past due",
+    "path": "/pricing",
+    "where": {
+      "status": "past_due"
+    }
+  },
+  {
+    "table": "buyer_plan_subscriptions",
+    "event": "buyer_plan_cancelled",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your buyer plan is cancelled",
+    "path": "/pricing",
+    "where": {
+      "status": "cancelled"
+    }
+  },
+  {
+    "table": "buyer_plan_subscriptions",
+    "event": "buyer_plan_expired",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your buyer plan is expired",
+    "path": "/pricing",
+    "where": {
+      "status": "expired"
+    }
+  },
+  {
+    "table": "buyer_plan_subscriptions",
+    "event": "buyer_plan_paused",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your buyer plan is paused",
+    "path": "/pricing",
+    "where": {
+      "status": "paused"
+    }
+  },
+  {
+    "table": "provider_plan_subscriptions",
+    "event": "provider_plan_past_due",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your provider plan is past due",
+    "path": "/pricing",
+    "where": {
+      "status": "past_due"
+    }
+  },
+  {
+    "table": "provider_plan_subscriptions",
+    "event": "provider_plan_cancelled",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your provider plan is cancelled",
+    "path": "/pricing",
+    "where": {
+      "status": "cancelled"
+    }
+  },
+  {
+    "table": "provider_plan_subscriptions",
+    "event": "provider_plan_expired",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your provider plan is expired",
+    "path": "/pricing",
+    "where": {
+      "status": "expired"
+    }
+  },
+  {
+    "table": "provider_plan_subscriptions",
+    "event": "provider_plan_paused",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your provider plan is paused",
+    "path": "/pricing",
+    "where": {
+      "status": "paused"
+    }
+  },
+  {
+    "table": "business_plan_subscriptions",
+    "event": "business_plan_past_due",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your business plan is past due",
+    "path": "/pricing",
+    "where": {
+      "status": "past_due"
+    }
+  },
+  {
+    "table": "business_plan_subscriptions",
+    "event": "business_plan_cancelled",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your business plan is cancelled",
+    "path": "/pricing",
+    "where": {
+      "status": "cancelled"
+    }
+  },
+  {
+    "table": "business_plan_subscriptions",
+    "event": "business_plan_expired",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your business plan is expired",
+    "path": "/pricing",
+    "where": {
+      "status": "expired"
+    }
+  },
+  {
+    "table": "payment_transactions",
+    "event": "payment_failed",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your payment was unsuccessful",
+    "path": "/dashboard/account",
+    "where": {
+      "status": "failed"
+    }
+  },
+  {
+    "table": "payment_transactions",
+    "event": "payment_cancelled",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "user_id"
+    ],
+    "title": "Your payment was cancelled",
+    "path": "/dashboard/account",
+    "where": {
+      "status": "cancelled"
+    }
+  },
+  {
+    "table": "app_content_revisions",
+    "event": "app_content_revision_saved",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "App content revision saved",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "app_content_revisions",
+    "event": "app_content_revision_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "@admins"
+    ],
+    "title": "App content revision updated",
+    "path": "/admin/mobile-content"
+  },
+  {
+    "table": "provider_wallet_entries",
+    "event": "wallet_credit_created",
+    "operations": [
+      "INSERT"
+    ],
+    "fields": [],
+    "recipients": [
+      "provider_user_id"
+    ],
+    "title": "Your earnings balance was updated",
+    "path": "/pro/earnings"
+  },
+  {
+    "table": "provider_wallet_entries",
+    "event": "wallet_credit_updated",
+    "operations": [
+      "UPDATE"
+    ],
+    "fields": [
+      "status",
+      "amount",
+      "available_at",
+      "paid_out_at"
+    ],
+    "recipients": [
+      "provider_user_id"
+    ],
+    "title": "Your earnings entry was updated",
+    "path": "/pro/earnings"
+  },
+  {
+    "table": "shift_escrow_payments",
+    "event": "shift_payment_receipt",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "owner_user_id"
+    ],
+    "title": "Your shift payment was received",
+    "path": "/dashboard/business",
+    "where": {
+      "status": "held"
+    }
+  },
+  {
+    "table": "shift_escrow_payments",
+    "event": "shift_payment_refunded",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "owner_user_id",
+      "provider_user_id"
+    ],
+    "title": "A shift payment was refunded",
+    "path": "/dashboard/notifications",
+    "where": {
+      "status": "refunded"
+    }
+  },
+  {
+    "table": "shift_escrow_payments",
+    "event": "shift_payment_cancelled",
+    "operations": [
+      "INSERT",
+      "UPDATE"
+    ],
+    "fields": [
+      "status"
+    ],
+    "recipients": [
+      "owner_user_id",
+      "provider_user_id"
+    ],
+    "title": "A shift payment was cancelled",
+    "path": "/dashboard/notifications",
+    "where": {
+      "status": "cancelled"
+    }
+  }
+]

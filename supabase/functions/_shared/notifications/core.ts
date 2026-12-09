@@ -117,13 +117,16 @@ export async function createInAppNotification(input: {
   actionUrl?: string | null;
   data?: Record<string, unknown>;
   dedupeKey?: string;
+  emailDedupeKey?: string;
+  emailCategory?: EmailCategory;
 }) {
   if (!input.userId) return;
   const supabase = createAdminClient();
   // A stable primary key makes a retried durable event safe without resetting read state.
   let id: string | undefined;
-  if (input.dedupeKey) {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${input.userId}:${input.dedupeKey}`));
+  const notificationKey = input.dedupeKey || input.emailDedupeKey;
+  if (notificationKey) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${input.userId}:${notificationKey}`));
     const hex = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
     id = `${hex.slice(0,8)}-${hex.slice(8,12)}-5${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
   }
@@ -135,7 +138,7 @@ export async function createInAppNotification(input: {
     type: input.type,
     action_url: input.actionUrl || null,
     is_read: false,
-    data: input.data || {},
+    data: { ...input.data, ...(input.emailDedupeKey ? { email_dedupe_key: input.emailDedupeKey } : {}), email_category: input.emailCategory || "transactional" },
   });
   if (result?.error && !(id && result.error.code === "23505")) throw result.error;
 }
@@ -165,7 +168,7 @@ export async function sendNotificationEmail(
   }
 ) {
   const recipientEmail = await emailForUser(input.userId, input.email);
-  if (!recipientEmail) return { skipped: true, reason: "missing_recipient_email" };
+  if (!recipientEmail) throw new Error("Notification recipient email is missing");
   const category = input.category || "transactional";
   const preference = await emailPreferenceForUser(input.userId, category);
   if (!preference.allowed) return { skipped: true, reason: `${category}_email_disabled` };

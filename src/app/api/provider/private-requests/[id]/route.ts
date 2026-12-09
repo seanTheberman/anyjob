@@ -75,7 +75,7 @@ export async function PATCH(
       .select("first_name,last_name,email")
       .eq("id", user.id)
       .maybeSingle();
-    scheduleJobEvent({
+    await scheduleJobEvent({
       action: "direct_request_rejected",
       jobId: id,
       inquiryId: id,

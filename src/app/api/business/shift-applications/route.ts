@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       if (!data) return NextResponse.json({ error: "This application has changed. Refresh and retry." }, { status: 409 });
-      scheduleJobEvent({
+      await scheduleJobEvent({
         action: "shift_application_rejected",
         tenantSlug: "default",
         applicationId,
@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
         p_application_id: applicationId, p_owner_user_id: user.id, p_action: "accept", p_amount: agreedAmount, p_currency: "EUR",
       });
       if (error) return transitionFailure(error);
-      if (result.changed) scheduleJobEvent({
+      if (result.changed) await scheduleJobEvent({
         action: "shift_application_accepted",
         tenantSlug: "default",
         applicationId,
@@ -282,7 +282,7 @@ export async function POST(request: NextRequest) {
         p_application_id: applicationId, p_owner_user_id: user.id, p_action: "complete",
       });
       if (error) return transitionFailure(error);
-      if (result.changed) scheduleJobEvent({
+      if (result.changed) await scheduleJobEvent({
         action: "shift_completed",
         tenantSlug: "default",
         applicationId,

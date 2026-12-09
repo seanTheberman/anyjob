@@ -1,0 +1,43 @@
+const fs=require('node:fs'), assert=require('node:assert/strict'), {PGlite}=require('@electric-sql/pglite');
+const uid='11111111-1111-4111-8111-111111111111', other='22222222-2222-4222-8222-222222222222';
+(async()=>{
+ const db=new PGlite();
+ try {
+ await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
+ create table auth.users(id uuid primary key,email text);
+ create table public.eloo_profiles(id uuid primary key,email text,role text);
+ create table public.eloo_notifications(id uuid primary key default gen_random_uuid(),user_id uuid,title text,message text,type text,action_url text,data jsonb default '{}',is_read boolean default false);
+ insert into auth.users values('${uid}','verified@example.invalid'); insert into eloo_profiles values('${uid}','unverified@example.invalid','client');`);
+ await db.exec(fs.readFileSync('supabase/migrations/20261209090000_sitewide_notification_dispatch.sql','utf8'));
+ await db.query("insert into eloo_notifications(user_id,title,type) values($1,'Before rollout','qa')",[uid]);
+ assert.equal((await db.query('select * from notification_dispatch_events')).rows.length,0,'Capture stays off until coordinated activation');
+ await db.exec('update notification_capture_settings set enabled=true');
+ await db.exec(`grant usage on schema public to service_role,authenticated; set role authenticated`);
+ for(const sql of ['select * from notification_dispatch_events','select * from claim_notification_dispatch()','select finish_notification_dispatch(gen_random_uuid(),gen_random_uuid())'])await assert.rejects(()=>db.query(sql),e=>e.code==='42501');
+ await db.exec('reset role');
+ const insert=async(data={})=>(await db.query("insert into eloo_notifications(user_id,title,message,type,action_url,data) values($1,'Update','Safe copy','message_received','/dashboard',$2) returning id",[uid,data])).rows[0].id;
+ await db.exec('begin');await insert();await db.exec('rollback');assert.equal((await db.query('select * from notification_dispatch_events')).rows.length,0);
+ const id=await insert({email_dedupe_key:'shared:key',email_category:'messages'});
+ let event=(await db.query('select * from notification_dispatch_events')).rows[0];
+ assert.equal(event.payload.email,'verified@example.invalid');assert.equal(event.payload.dedupeKey,'shared:key');assert.equal(event.payload.category,'messages');
+ assert.equal((await db.query('select * from claim_notification_dispatch()')).rows.length,0,'Fallback gives rich template time to queue');
+ await db.query('update eloo_notifications set is_read=true where id=$1',[id]);assert.equal((await db.query('select * from notification_dispatch_events')).rows.length,1,'Reading never sends another email');
+ await db.exec("update notification_dispatch_events set available_at=now()-interval '1 second';set role service_role");
+ const claim=(await db.query('select * from claim_notification_dispatch()')).rows[0];assert.equal(claim.attempts,1);
+ assert.equal((await db.query('select * from claim_notification_dispatch()')).rows.length,0);
+ await db.exec("update notification_dispatch_events set available_at=now()-interval '1 second'");
+ const second=(await db.query('select * from claim_notification_dispatch()')).rows[0];
+ assert.equal((await db.query('select finish_notification_dispatch($1,$2)',[claim.id,claim.lease_token])).rows[0].finish_notification_dispatch,false);
+ assert.equal((await db.query("select finish_notification_dispatch($1,$2,'temporary')",[second.id,second.lease_token])).rows[0].finish_notification_dispatch,true);
+ event=(await db.query('select * from notification_dispatch_events')).rows[0];assert.equal(event.status,'pending');assert.ok(new Date(event.available_at)>new Date());
+ await db.exec("update notification_dispatch_events set available_at=now()-interval '1 second', attempts=11");
+ const last=(await db.query('select * from claim_notification_dispatch()')).rows[0];await db.query("select finish_notification_dispatch($1,$2,'failed')",[last.id,last.lease_token]);
+ assert.equal((await db.query('select status from notification_dispatch_events')).rows[0].status,'dead_letter');
+ assert.equal((await db.query('select * from claim_notification_dispatch()')).rows.length,0);
+ await db.exec('reset role; grant insert,select on eloo_notifications to authenticated; set role authenticated');
+ await insert({email_dedupe_key:'victim-key',email_category:'transactional'});await db.exec('reset role');
+ const untrusted=(await db.query("select payload from notification_dispatch_events where payload->>'dedupeKey'<>'shared:key'")).rows[0].payload;
+ assert.match(untrusted.dedupeKey,/^notification:/);assert.equal(untrusted.category,'messages','Client metadata must not override message opt-out');
+ console.log('PASS: transactional mirror/rollback, verified recipient, delay, read-state exclusion, service-only access, exclusive/recoverable leases, stale acknowledgements, exponential retry, dead letters and untrusted metadata.');
+ }finally{await db.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

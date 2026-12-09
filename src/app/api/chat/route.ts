@@ -318,10 +318,12 @@ export async function POST(request: NextRequest) {
             conversation_id,
             message_id: message.id,
             sender_id: user.id,
+            email_dedupe_key: `message-received:${message.id}:${recipientUserId}`,
+            email_category: "messages",
           },
         });
 
-        scheduleJobEvent({
+        await scheduleJobEvent({
           action: "message_received",
           messageId: message.id,
           conversationId: conversation_id,

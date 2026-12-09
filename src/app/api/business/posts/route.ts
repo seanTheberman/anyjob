@@ -216,7 +216,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
-    scheduleJobEvent({
+    await scheduleJobEvent({
       action: "business_post_submitted",
       userId: user.id,
       postId: post?.id,

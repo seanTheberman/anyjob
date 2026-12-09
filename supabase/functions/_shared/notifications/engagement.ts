@@ -19,8 +19,10 @@ export async function notifyWelcomeOrThankYou(context: TenantContext, body: Reco
 
   if (!userId && !email) return { error: "userId or email is required" };
 
+  const notificationEmailKey1 = `${isThanks ? "thank-you" : "welcome"}:${userId || email}:${cleanText(body.dedupeKey) || (cleanText(body.changedAt) || new Date().toISOString()).slice(0, 10)}`;
   if (userId) {
     await createInAppNotification({
+    emailDedupeKey: notificationEmailKey1,
       userId,
       title,
       message: isThanks ? "Thanks for using AnyJob. Your update has been received." : "Your AnyJob account is ready.",
@@ -32,7 +34,7 @@ export async function notifyWelcomeOrThankYou(context: TenantContext, body: Reco
 
   return sendNotificationEmail(context, {
     eventKey: isThanks ? "engagement.thank_you" : "engagement.welcome",
-    dedupeKey: `${isThanks ? "thank-you" : "welcome"}:${userId || email}:${cleanText(body.dedupeKey) || new Date().toISOString().slice(0, 10)}`,
+    dedupeKey: notificationEmailKey1,
     userId,
     email,
     subject,

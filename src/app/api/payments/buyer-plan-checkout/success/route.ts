@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
       description: `${plan.name} buyer subscription`,
     });
 
-    scheduleJobEvent({
+    await scheduleJobEvent({
       action: "buyer_plan_subscription_success",
       userId,
       eventId: session.id,

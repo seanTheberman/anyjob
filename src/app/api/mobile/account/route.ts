@@ -66,7 +66,7 @@ export async function PATCH(request: NextRequest) {
   };
   const { data: verifiedProfile, error: verifiedProfileError } = await admin
     .from("eloo_profiles")
-    .select("city,postal_code,country,country_code,region,location_verified_at")
+    .select("role,city,postal_code,country,country_code,region,location_verified_at")
     .eq("id", user.id)
     .maybeSingle();
   if (verifiedProfileError) {
@@ -100,7 +100,7 @@ export async function PATCH(request: NextRequest) {
       })
       .eq("id", user.id),
     admin
-      .from("buyers")
+      .from(verifiedProfile.role === "provider" ? "sellers" : "buyers")
       .update({
         first_name: firstName,
         last_name: lastName,
