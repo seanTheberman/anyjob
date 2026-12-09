@@ -37,7 +37,7 @@ async function scenario(options={}){
   // Real SDK signature verification, with network/fulfillment replaced by mocks.
   const stripe=new Stripe('sk_test_not_a_real_key'),secret='whsec_local_qa',prior=process.env.STRIPE_BOOKING_WEBHOOK_SECRET;
   let fulfilled=0,fail=false;
-  const webhook=load('src/app/api/payments/booking-webhook/route.ts',{'@/lib/stripe/server':{getStripe:()=>stripe},'@/lib/payments/fulfill-shift':{fulfillShiftCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA shift failure');}},'@/lib/payments/fulfill-booking':{BOOKING_CHECKOUT_TYPES:fresh.helper.BOOKING_CHECKOUT_TYPES,fulfillBookingCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA failure');}}});
+  const webhook=load('src/app/api/payments/booking-webhook/route.ts',{'@/lib/payments/webhook-secret':{getBookingWebhookSecret:async()=>process.env.STRIPE_BOOKING_WEBHOOK_SECRET||null},'@/lib/stripe/server':{getStripe:()=>stripe},'@/lib/payments/fulfill-shift':{fulfillShiftCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA shift failure');}},'@/lib/payments/fulfill-booking':{BOOKING_CHECKOUT_TYPES:fresh.helper.BOOKING_CHECKOUT_TYPES,fulfillBookingCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA failure');}}});
   const send=async(event,signature)=>{const payload=JSON.stringify(event);return webhook.POST(new NextRequest('http://localhost/api/payments/booking-webhook',{method:'POST',body:payload,headers:{'stripe-signature':signature||stripe.webhooks.generateTestHeaderString({payload,secret})}}));};
   const event={id:'evt_qa',object:'event',type:'checkout.session.completed',data:{object:base}};
   try{

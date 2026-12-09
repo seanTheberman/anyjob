@@ -3,11 +3,14 @@ import { getStripe } from "@/lib/stripe/server";
 import { BOOKING_CHECKOUT_TYPES, fulfillBookingCheckout } from "@/lib/payments/fulfill-booking";
 import { fulfillShiftCheckout } from "@/lib/payments/fulfill-shift";
 import type Stripe from "stripe";
+import { getBookingWebhookSecret } from "@/lib/payments/webhook-secret";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.STRIPE_BOOKING_WEBHOOK_SECRET;
+  let secret: string | null;
+  try { secret = await getBookingWebhookSecret(); }
+  catch { return NextResponse.json({ error: "Webhook configuration unavailable" }, { status: 503 }); }
   if (!secret) return NextResponse.json({ error: "Webhook not configured" }, { status: 503 });
   const signature = request.headers.get("stripe-signature");
   if (!signature) return NextResponse.json({ error: "Missing signature" }, { status: 400 });
