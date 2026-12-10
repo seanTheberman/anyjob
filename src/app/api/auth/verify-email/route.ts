@@ -24,7 +24,8 @@ export async function POST(request: NextRequest) {
     });
 
     if (!result.ok) {
-      return NextResponse.json({ error: result.error || "Email could not be verified." }, { status: 502 });
+      const status = result.status === 400 || result.status === 429 ? result.status : 502;
+      return NextResponse.json({ error: result.error || "Email could not be verified." }, { status });
     }
 
     return NextResponse.json({ ok: true, message: "Email verified successfully." });

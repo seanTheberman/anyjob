@@ -30,7 +30,8 @@ export async function POST(request: NextRequest) {
 
     if (!result.ok) {
       console.error("Reset password function failed:", result);
-      return NextResponse.json({ error: result.error || "Password could not be reset." }, { status: 502 });
+      const status = result.status === 400 || result.status === 429 ? result.status : 502;
+      return NextResponse.json({ error: result.error || "Password could not be reset." }, { status });
     }
 
     return NextResponse.json({ ok: true, message: "Password reset successful." });
