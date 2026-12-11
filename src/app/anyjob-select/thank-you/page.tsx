@@ -4,6 +4,12 @@ import { CheckCircle2, CreditCard, MailCheck } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 function messageFor(status: string) {
+  if (status === "request_posted") {
+    return { title: "Your request is posted", body: "AnyJob has posted your request. Provider quotes will arrive by email. Choose a quote using its email link, pay only the AnyJob fee online, and pay the provider separately in cash/on-site.", icon: MailCheck };
+  }
+  if (status === "payment_unavailable") {
+    return { title: "Online fee payment is temporarily unavailable", body: "Your quote choice is saved. No payment was taken. Try again later or contact AnyJob support. Only the AnyJob fee is paid online; pay the provider separately in cash/on-site.", icon: CreditCard };
+  }
   if (status === "paid") {
     return {
       title: "Payment received",
@@ -14,7 +20,7 @@ function messageFor(status: string) {
   if (status === "selected") {
     return {
       title: "Quote choice sent",
-      body: "Your quote choice has been sent to AnyJob admin. You can pay now to start the job and confirm the provider.",
+      body: "Your quote choice has been sent to AnyJob admin. Pay only the AnyJob fee online to confirm the provider. Pay the provider’s quote separately in cash/on-site.",
       icon: MailCheck,
     };
   }
@@ -65,7 +71,7 @@ export default async function AnyJobSelectThankYouPage({ searchParams }: { searc
               className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-red-600 px-5 text-sm font-black text-white hover:bg-red-700"
             >
               <CreditCard className="h-4 w-4" />
-              Pay to start the job
+              Pay AnyJob fee
             </Link>
           ) : null}
           <Link href="/" className="inline-flex h-12 items-center justify-center rounded-full border border-slate-200 px-5 text-sm font-black text-slate-700 hover:bg-slate-50">

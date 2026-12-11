@@ -40,7 +40,7 @@ export const platformEventSpecs: Record<string, EventSpec> = {
   shift_application_withdrawn: { title: "Shift application withdrawn", message: "A worker withdrew their application from your shift.", actionPath: "/dashboard/business" },
   shift_post_cancelled: { title: "Shift cancelled", message: "A shift connected to your application was cancelled.", actionPath: "/pro/shifts" },
   review_removed: { title: "Your review was removed", message: "An AnyJob moderator removed your review because it did not meet marketplace guidelines.", actionPath: "/dashboard/reviews" },
-  admin_select_job_created: { title: "AnyJob sent you a job request", message: "A new AnyJob Select request is ready for you to review.", actionPath: "/pro/jobs" },
+  admin_select_job_created: { title: "AnyJob posted your job request", message: "Your request is posted. Provider quotes will arrive by email for you to choose from.", actionPath: "/anyjob-select/thank-you?status=request_posted" },
   safety_report_received: { title: "Safety report received", message: "AnyJob received your safety report. Our team will review it and may contact you for more information.", actionPath: "/dashboard/account?tab=support" },
   safety_report_submitted_admin: { title: "New safety report", message: "A user submitted a safety report that requires review.", actionPath: "/admin/users", audience: "admins" },
   safety_report_status_changed: { title: "Safety report updated", message: "The status of your AnyJob safety report changed.", actionPath: "/dashboard/account?tab=support" },

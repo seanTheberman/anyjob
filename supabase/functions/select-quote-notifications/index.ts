@@ -15,6 +15,7 @@ serveNotificationFunction("select-quote-notifications", ["anyjob_select_quote_re
   const providerName = String(body.providerName || "Provider");
   const jobTitle = String(body.jobTitle || "AnyJob Select job");
   const buyerTotal = String(body.buyerTotal || "");
+  const anyJobFee = String(body.anyJobFee || "");
   const sellerQuote = String(body.sellerQuote || "");
   const message = String(body.message || "No quote note added.");
 
@@ -28,7 +29,9 @@ serveNotificationFunction("select-quote-notifications", ["anyjob_select_quote_re
     `<p><strong>Job:</strong> ${escapeHtml(jobTitle)}</p>`,
     `<p><strong>Provider:</strong> ${escapeHtml(providerName)}</p>`,
     buyerTotal ? `<p><strong>Total shown to you:</strong> ${escapeHtml(buyerTotal)}</p>` : "",
-    sellerQuote ? `<p><strong>Provider quote:</strong> ${escapeHtml(sellerQuote)}</p>` : "",
+    sellerQuote ? `<p><strong>Pay provider in cash/on-site:</strong> ${escapeHtml(sellerQuote)}</p>` : "",
+    anyJobFee ? `<p><strong>AnyJob fee to pay online:</strong> ${escapeHtml(anyJobFee)}</p>` : "",
+    `<p>Only the AnyJob fee is collected online. Pay the provider separately in cash/on-site.</p>`,
     `<p><strong>Provider message:</strong></p>`,
     `<p style="padding:14px 16px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px">${escapeHtml(message)}</p>`,
     `<p>Use the button below to tell AnyJob admin you want to continue with this quote.</p>`,

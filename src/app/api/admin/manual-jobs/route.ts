@@ -46,7 +46,8 @@ export async function POST(request: Request) {
     const description = clean(body.job_description || body.description);
     const categorySlug = clean(body.category_slug || body.category) || "custom";
     const subcategorySlug = clean(body.subcategory_slug || body.subcategory) || "custom-job";
-    const city = clean(body.city) || "Ireland launch area";
+    const city = clean(body.city);
+    const countryCode = clean(body.country_code || "IE").toUpperCase();
     const title = clean(body.job_title || body.title);
 
     if (!emailPattern.test(recipientEmail)) {
@@ -57,6 +58,12 @@ export async function POST(request: Request) {
     if (description.length < 10) {
       if (isFormPost) return redirectAfter(request, { manualJobError: "Job description must be at least 10 characters." });
       return NextResponse.json({ error: "Job description must be at least 10 characters." }, { status: 400 });
+    }
+
+    if (!city || countryCode !== "IE") {
+      const error = "Enter the job city or area in Ireland.";
+      if (isFormPost) return redirectAfter(request, { manualJobError: error });
+      return NextResponse.json({ error }, { status: 400 });
     }
 
     const now = new Date().toISOString();
@@ -79,6 +86,8 @@ export async function POST(request: Request) {
         flexible_timing: body.flexible_timing === "on" || body.flexible_timing === true,
         address: clean(body.address) || null,
         city,
+        country_code: countryCode,
+        country: "Ireland",
         postal_code: clean(body.postal_code) || null,
         coarse_location_label: clean(body.coarse_location_label) || city,
         estimated_duration_hours: numberOrNull(body.estimated_duration_hours),
@@ -101,22 +110,11 @@ export async function POST(request: Request) {
         select_quote_note: clean(body.select_quote_note) || null,
         select_quote_payment_status: "unpaid",
       };
-    let insertResult = await supabase
+    const insertResult = await supabase
       .from("service_inquiries")
       .insert(selectInsert)
       .select("id")
       .single();
-
-    if (
-      insertResult.error &&
-      (insertResult.error.code === "PGRST204" || /admin_posted|anyjob_select|select_quote/i.test(insertResult.error.message || ""))
-    ) {
-      insertResult = await supabase
-        .from("service_inquiries")
-        .insert(baseInsert)
-        .select("id")
-        .single();
-    }
 
     const { data: inquiry, error } = insertResult;
 
@@ -138,8 +136,9 @@ export async function POST(request: Request) {
       email: recipientEmail,
       jobId: inquiry.id,
       eventId: inquiry.id,
-      message: title || description.slice(0, 160),
-      actionPath: "/pro/jobs",
+      message: `AnyJob posted your request: ${title || description.slice(0, 160)}. Provider quotes will arrive by email; you can choose a quote from its email link.`,
+      actionPath: "/anyjob-select/thank-you?status=request_posted",
+      actionLabel: "What happens next",
       sourceTable: "service_inquiries",
     });
 

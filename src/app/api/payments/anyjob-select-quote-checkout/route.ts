@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
 
     if (process.env.ANYJOB_SELECT_STRIPE_ENABLED !== "true" || !getStripeSecretKey()) {
       fallbackUrl.searchParams.set("status", "payment_unavailable");
+      fallbackUrl.searchParams.set("token", token);
       return NextResponse.redirect(fallbackUrl);
     }
 
@@ -90,8 +91,8 @@ export async function GET(request: NextRequest) {
             currency: "eur",
             unit_amount: Math.round(breakdown.bookingToken * 100),
             product_data: {
-              name: "AnyJob Select booking confirmation",
-              description: "Confirms the provider selected from an AnyJob Select quote email.",
+              name: "AnyJob Select booking fee",
+              description: `AnyJob fee only. Pay the provider €${breakdown.sellerQuote.toFixed(2)} separately in cash/on-site.`,
             },
           },
         },

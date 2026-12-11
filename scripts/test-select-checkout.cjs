@@ -23,7 +23,10 @@ async function scenario(o={}){
     for(const [o,status] of [[{noStripe:true},'payment_unavailable'],[{status:'cancelled'},'unavailable'],[{bidStatus:'accepted'},'unavailable'],[{blocked:true},'unavailable'],[{inquiry:{request_visibility:'private',provider_decision_status:null,target_provider_id:'provider'}},'unavailable'],[{lookupError:{message:'table missing'}},'failed'],[{missing:true,invalidToken:true},'unavailable'],[{missing:true,recipient:'other@anyjob.test'},'unavailable'],[{missing:true,persistError:{message:'write failed'}},'failed']]){
       const r=await scenario(o);assert.equal(new URL(r.location).searchParams.get('status'),status);assert.equal(r.created,0);
     }
-    const r=await scenario({missing:true});assert.equal(r.created,1);assert.equal(r.persisted,1);assert.equal(r.lastInput.metadata.selection_id,'durable-selection');assert.equal(r.lastInput.line_items[0].price_data.unit_amount,3000);
+    process.env.ANYJOB_SELECT_STRIPE_ENABLED='false';
+    const disabled=await scenario();assert.equal(new URL(disabled.location).searchParams.get('status'),'payment_unavailable');assert.equal(new URL(disabled.location).searchParams.get('token'),'token');assert.equal(disabled.created,0);
+    process.env.ANYJOB_SELECT_STRIPE_ENABLED='true';
+    const r=await scenario({missing:true});assert.equal(r.created,1);assert.equal(r.persisted,1);assert.equal(r.lastInput.metadata.selection_id,'durable-selection');assert.equal(r.lastInput.line_items[0].price_data.unit_amount,3000);assert.match(r.lastInput.line_items[0].price_data.product_data.description,/€150.00 separately in cash/);
     for(const k of ['ANYJOB_SELECT_TOKEN_SECRET','SUPABASE_SERVICE_ROLE_KEY','NEXTAUTH_SECRET'])delete process.env[k];
     const tokens=load('src/lib/anyjob-select.ts');
     assert.throws(()=>tokens.createAnyJobSelectToken({bidId:'bid',inquiryId:'inquiry',recipientEmail:'qa@anyjob.test'}),/not configured/);

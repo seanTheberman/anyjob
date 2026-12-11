@@ -384,7 +384,7 @@ export function AdminJobsWorklist({
             <p className="text-sm font-black uppercase tracking-wide text-red-600">AnyJob Select</p>
             <h2 className="mt-1 text-xl font-black text-slate-950">Post a manual job for an email recipient</h2>
             <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
-              Admin-posted service jobs go live immediately, show an AnyJob Select badge, and send every provider quote to the selected email.
+              Admin-posted service jobs go live immediately, show an AnyJob Select badge, and send every provider quote to the selected email. Enter the customer’s job location in Ireland; your own location is not used.
             </p>
           </div>
         </div>
@@ -392,7 +392,7 @@ export function AdminJobsWorklist({
           <input name="job_title" placeholder="Job title" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
           <input name="select_quote_recipient_email" type="email" placeholder="Recipient email for quotes" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
           <input name="select_quote_recipient_name" placeholder="Recipient name" className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
-          <input name="city" placeholder="City / area" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
+          <input name="city" placeholder="Job city / area (Ireland)" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
           <input name="category_slug" defaultValue="custom" placeholder="Category slug" className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
           <input name="subcategory_slug" defaultValue="custom-job" placeholder="Subcategory slug" className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
           <input name="budget_range_min" type="number" min="0" step="1" placeholder="Budget min" className="h-11 rounded-lg border border-slate-200 px-3 text-sm font-semibold outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
