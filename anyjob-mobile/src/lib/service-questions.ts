@@ -1,4 +1,5 @@
 export type ServiceQuestion = {
+  excluded_subcategory_slugs?: string[];
   id: string; category_slug: string; subcategory_slug: string | null; question_key: string; label: string;
   field_type: "text" | "textarea" | "number" | "select" | "toggle";
   placeholder: string | null; options: string[] | null; required: boolean; display_order: number; is_active: boolean;
@@ -22,7 +23,11 @@ export function validateAnswers(questions: ServiceQuestion[], input: unknown) {
 
 /** Physical services never ask customers to choose a remote option. */
 export function supportsOnlineWork(category: string, service: string) {
-  return category === "cours-particuliers" || category === "custom" ||
+  return category === "online-tasks" || ["virtual-assistant", "data-entry", "computer-help", "office-administration", "interior-design"].includes(service) || category === "cours-particuliers" || category === "custom" ||
     (category === "informatique" && ["depannage-pc", "cours-informatique", "other-informatique"].includes(service)) ||
     (category === "enfants" && service === "aide-devoirs");
+}
+
+export function questionAppliesToService(question: ServiceQuestion, service: string) {
+  return (!question.subcategory_slug || question.subcategory_slug === service) && !question.excluded_subcategory_slugs?.includes(service);
 }

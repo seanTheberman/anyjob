@@ -11,6 +11,7 @@ const answerTypes = { text: "Short text", textarea: "Long text", number: "Number
 
 export default function ServiceQuestionsAdmin() {
   const [questions, setQuestions] = useState<ServiceQuestion[]>([]);
+  const [serviceFilter, setServiceFilter] = useState("");
   const [category, setCategory] = useState("menage");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState("");
@@ -18,18 +19,20 @@ export default function ServiceQuestionsAdmin() {
   const [busy, setBusy] = useState(false);
   const editorRef = useRef<HTMLElement>(null);
   const categoryName = categories.find(item => item.slug === category)?.name || category;
-  const visibleQuestions = questions.filter(question => question.category_slug === category)
+  const visibleQuestions = questions.filter(question => question.category_slug === category && (!serviceFilter || ((!question.subcategory_slug || question.subcategory_slug === serviceFilter) && !question.excluded_subcategory_slugs?.includes(serviceFilter))))
     .sort((a, b) => a.display_order - b.display_order || a.label.localeCompare(b.label));
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/service-questions").then(async response => {
+    const refresh = () => fetch("/api/admin/service-questions").then(async response => {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Could not load questions.");
       if (active) setQuestions(body.questions);
     }).catch(error => { if (active) setMessage(error.message); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    void refresh();
+    window.addEventListener("anyjob:admin-data-changed", refresh);
+    return () => { active = false; window.removeEventListener("anyjob:admin-data-changed", refresh); };
   }, []);
 
   function showEditor(next: Draft) {
@@ -41,12 +44,13 @@ export default function ServiceQuestionsAdmin() {
 
   function changeCategory(value: string) {
     setCategory(value);
+    setServiceFilter("");
     setDraft(null);
     setMessage("");
   }
 
   function newQuestion() {
-    showEditor({ category_slug: category, subcategory_slug: null,
+    showEditor({ category_slug: category, subcategory_slug: serviceFilter || null,
       question_key: `question_${Date.now().toString(36)}`, label: "", field_type: "text",
       placeholder: "", options: [], required: false, display_order: visibleQuestions.length
         ? Math.min(999, Math.max(...visibleQuestions.map(question => question.display_order)) + 1) : 1,
@@ -91,6 +95,11 @@ export default function ServiceQuestionsAdmin() {
           {categories.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}
         </select>
       </label>
+      <label className="min-w-64 text-sm font-semibold">Service filter
+        <select className={fieldClass} value={serviceFilter} disabled={busy} onChange={e => { setServiceFilter(e.target.value); setDraft(null); }}>
+          <option value="">All services in this category</option>{(SUBCATEGORIES[category] || []).map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+        </select>
+      </label>
       <button type="button" disabled={busy || loading} onClick={newQuestion} className="rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">Add question to {categoryName}</button>
     </div>
     {message && <p role="status" className="rounded-lg border bg-white p-3 text-sm">{message}</p>}
@@ -119,6 +128,7 @@ export default function ServiceQuestionsAdmin() {
               <label className="block text-sm font-semibold">Applies to<select className={fieldClass} value={draft.subcategory_slug || ""} onChange={event => field("subcategory_slug", event.target.value || null)}>
                 <option value="">All {categoryName} services</option>{(SUBCATEGORIES[category] || []).map(service => <option key={service.slug} value={service.slug}>{service.name}</option>)}<option value={category === "custom" ? "custom-job" : `other-${category}`}>Other</option>
               </select></label>
+              {!draft.subcategory_slug && <details className="rounded-lg border p-3 text-sm"><summary>Excluded services ({draft.excluded_subcategory_slugs?.length || 0})</summary><p className="my-2 text-slate-600">This category question will not appear for checked services.</p><div className="grid max-h-48 gap-2 overflow-auto">{(SUBCATEGORIES[category] || []).map(service => <label key={service.slug}><input type="checkbox" checked={draft.excluded_subcategory_slugs?.includes(service.slug) || false} onChange={event => field("excluded_subcategory_slugs", event.target.checked ? [...(draft.excluded_subcategory_slugs || []),service.slug] : (draft.excluded_subcategory_slugs || []).filter(slug => slug !== service.slug))} /> {service.name}</label>)}</div></details>}
               <label className="block text-sm font-semibold">Answer type<select className={fieldClass} value={draft.field_type} onChange={event => field("field_type", event.target.value as ServiceQuestion["field_type"])}>{Object.entries(answerTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
               {draft.field_type === "select" && <label className="block text-sm font-semibold">Answer options (one per line)<textarea className={fieldClass} rows={5} required value={(draft.options || []).join("\n")} onChange={event => field("options", event.target.value.split("\n"))} /></label>}
               {["text", "textarea", "number"].includes(draft.field_type) && <label className="block text-sm font-semibold">Hint (optional)<input className={fieldClass} value={draft.placeholder || ""} maxLength={250} onChange={event => field("placeholder", event.target.value)} /></label>}

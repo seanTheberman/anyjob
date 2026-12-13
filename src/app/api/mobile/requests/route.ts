@@ -1,4 +1,4 @@
-import { supportsOnlineWork, validateAnswers } from "@/lib/questionnaire/questions";
+import { questionAppliesToService, supportsOnlineWork, validateAnswers } from "@/lib/questionnaire/questions";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -175,7 +175,7 @@ export async function POST(request: NextRequest) {
   if (body.questionnaire_version === 1) {
     const {data: questions, error: questionError} = await admin.from("service_questions").select("*").eq("category_slug", category).eq("is_active",true).order("display_order");
     if (questionError) return NextResponse.json({error:"Could not validate service questions. Please retry."},{status:503});
-    const validated = validateAnswers((questions || []).filter((q:any)=>!q.subcategory_slug || q.subcategory_slug === subcategory),body.service_answers);
+    const validated = validateAnswers((questions || []).filter((q:any)=>questionAppliesToService(q,subcategory)),body.service_answers);
     if (validated.error) return NextResponse.json({error:validated.error},{status:400});
     serviceAnswers = validated.snapshot;
   }

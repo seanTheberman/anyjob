@@ -6,18 +6,7 @@ import { CATEGORIES as GLOBAL_CATEGORIES, getUserLanguageAndCountry } from "@/li
 import { SERVICE_CATEGORY_CONTENT } from "@/lib/mobile-content/service-categories";
 import { useEffect, useMemo, useState } from "react";
 
-const CATEGORIES = [
-    { slug: "hiver", contentKey: "work_shifts", color: "#60A5FA" },
-    { slug: "bricolage", contentKey: "handyman", color: "#F59E0B" },
-    { slug: "jardinage", contentKey: "gardening", color: "#22C55E" },
-    { slug: "demenagement", contentKey: "moving", color: "#8B5CF6" },
-    { slug: "menage", contentKey: "cleaning", color: "#EC4899" },
-    { slug: "enfants", contentKey: "childcare", color: "#F97316" },
-    { slug: "animaux", contentKey: "pet_care", color: "#14B8A6" },
-    { slug: "informatique", contentKey: "it_support", color: "#6366F1" },
-    { slug: "aide-domicile", contentKey: "home_help", color: "#EF4444" },
-    { slug: "cours-particuliers", contentKey: "tutoring", color: "#0EA5E9" },
-];
+const CATEGORIES = SERVICE_CATEGORY_CONTENT.map(item => ({slug:item.webSlug,contentKey:item.key,color:GLOBAL_CATEGORIES.find(c=>c.slug===item.webSlug)?.color || "#DC2626"}));
 
 export function CategoryBar() {
     const [language, setLanguage] = useState("en");
@@ -80,7 +69,7 @@ export function CategoryBar() {
                             const definition = SERVICE_CATEGORY_CONTENT.find((item) => item.key === cat.contentKey);
                             return (
                             <Link
-                                key={cat.slug}
+                                key={cat.contentKey}
                                 href={cat.contentKey === "work_shifts" ? "/questionnaire?work_type=shifts" : `/questionnaire?category=${cat.slug}`}
                                 className="group flex flex-col items-center gap-1.5 sm:gap-2 p-2 sm:p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"
                             >

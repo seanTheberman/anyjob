@@ -2,6 +2,7 @@
 const { spawnSync } = require('node:child_process');
 const suites = [
   "test-service-questions.cjs",
+  "test-expanded-catalogue.cjs",
   "test-locationiq-autocomplete.cjs",
   "test-google-auth.cjs",
   "test-admin-select-location.cjs",

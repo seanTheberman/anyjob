@@ -1,3 +1,4 @@
+import { CATEGORY_ALIASES, SERVICE_LINKS } from "./questionnaire/catalogue";
 export type TaskrabbitService = {
   title: string;
   slug: string;
@@ -321,14 +322,10 @@ export const TASKRABBIT_CATEGORIES: TaskrabbitCategory[] = [
   },
 ];
 
-function customJobHref(query: string) {
-  return `/questionnaire?category=custom&subcategory=custom-job&custom_query=${encodeURIComponent(query)}&source=taskrabbit`;
-}
-
 export function getTaskrabbitCategoryHref(category: TaskrabbitCategory) {
-  return customJobHref(category.title);
+  return `/questionnaire?category=${CATEGORY_ALIASES[category.slug] || category.slug}`;
 }
-
 export function getTaskrabbitServiceHref(service: TaskrabbitService) {
-  return customJobHref(service.title);
+  const target = SERVICE_LINKS[service.taskrabbitPath];
+  return target ? `/questionnaire?category=${target.category}&subcategory=${target.subcategory}` : `/questionnaire?category=custom&subcategory=custom-job&custom_query=${encodeURIComponent(service.title)}`;
 }

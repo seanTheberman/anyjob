@@ -52,6 +52,7 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAppContent } from "@/lib/content";
+import { CATEGORIES, normalizeCategory } from "@/lib/questionnaire";
 import { serviceCover } from "@/lib/service-assets";
 import { isProviderRole, useAuth } from "@/providers/auth-provider";
 import { useAppTheme } from "@/providers/theme-provider";
@@ -146,6 +147,11 @@ const categoryItems: Array<{
     soft: "#eaf7fd",
   },
 ];
+for (const category of CATEGORIES) {
+  if(categoryItems.some(item => normalizeCategory(item.category) === category.slug)) continue;
+  categoryItems.push({key:category.slug.replaceAll("-","_"),title:category.name,category:category.slug,Icon:Sparkles,tint:category.color,soft:"#fff1f2"});
+}
+
 
 const serviceIcons: Record<string, LucideIcon> = {
   "calendar-days": CalendarDays,

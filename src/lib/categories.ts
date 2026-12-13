@@ -1,3 +1,4 @@
+import { CATEGORIES as bookingCategories, SUBCATEGORIES } from "./questionnaire/catalogue";
 // Multi-language categories data
 export interface Subcategory {
   id: string;
@@ -352,6 +353,12 @@ export const CATEGORIES: Category[] = [
     countries: LAUNCH_COUNTRIES
   }
 ];
+
+for (const category of bookingCategories) {
+  const existing = CATEGORIES.find(item => item.slug === category.slug);
+  if (existing) { existing.keywords.en.push(...(SUBCATEGORIES[category.slug] || []).map(item => item.name.toLowerCase())); continue; }
+  CATEGORIES.push({ ...category, translations: { en: category.name }, keywords: { en: (SUBCATEGORIES[category.slug] || []).map(item => item.name.toLowerCase()) }, countries: LAUNCH_COUNTRIES });
+}
 
 // Language detection and configuration
 export const SUPPORTED_LANGUAGES = [

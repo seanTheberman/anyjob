@@ -33,3 +33,14 @@ Browser checks covered Cleaning, IT Support and Home Help, including selected st
 Admin login now handles network failures and an eight-second request timeout, resets its loading state on failures and uses a single fresh navigation after successful authentication. API timing from this machine to production was 1.574 seconds; this is one measurement, not an instant-login guarantee. The admin frame no longer eagerly prefetches every administration page at sign-in; it prefetches the specific navigation item on hover/focus. Layout authorization and notification-count reads run concurrently while rendering remains gated by authorization.
 
 Production commit cfb7643 was verified READY through GitHub/Vercel. Live questions returned six Cleaning questions and LocationIQ returned five Dublin suggestions. The new iOS EAS build 1d5ff615-7db4-4ad8-aefa-e1b082b47598 completed; no App Store submission was made.
+
+## Expanded service catalogue and question scope
+
+- Preserved existing category/service IDs and added all 195 links in the supplied service directory to real booking selections. The shared data now has 21 categories and 224 category/service entries (178 distinct display names); discovery groups intentionally cross-list services.
+- Web booking, native booking, admin question editor, directory links, search and home category lists use the expanded catalogue. Web/native JSON copies are checked for exact parity.
+- Added 546 service-specific editable questions. Existing seeded category-wide questions exclude the newly added services so, for example, car washing does not ask for home size. Admin can edit exclusions and filter questions by service.
+- Question selection retains category, has visible selected state, and the service/category relationship is validated on save.
+- Added an atomic service-role-only reorder function with an audit entry and range validation. Existing answers remain unchanged.
+- Catalogue migration and reorder migration applied to the existing AnyJob Supabase project. No new hosting destination created.
+- Validation: 55 isolated regression suites, web/native TypeScript, production Next build; browser confirmed Car Washing shows three relevant questions and IT Support remains selected after selecting Device type.
+- Native build 15 (version 1.0.8) includes this expanded catalogue. Build 14 artifacts predate this expansion.

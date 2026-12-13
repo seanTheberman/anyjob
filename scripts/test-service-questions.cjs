@@ -1,8 +1,9 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
+const path=require('node:path');
 const ts=require('typescript');
 const {PGlite}=require('@electric-sql/pglite');
-function load(file,mocks={}){const m={exports:{}};new Function('exports','require','module',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m.exports,n=>n in mocks?mocks[n]:require(n),m);return m.exports;}
+function load(file,mocks={}){const m={exports:{}};new Function('exports','require','module',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText)(m.exports,n=>n in mocks?mocks[n]:n.startsWith('@/')?load('src/'+n.slice(2)+'.ts',mocks):n.endsWith('.json')?require(path.resolve(path.dirname(file),n)):n.startsWith('.')?load(path.resolve(path.dirname(file),n+'.ts'),mocks):require(n),m);return m.exports;}
 (async()=>{
  const {validateAnswers,supportsOnlineWork}=load('src/lib/questionnaire/questions.ts');
  for (const [category,service] of [['menage','menage-regulier'],['demenagement','transport'],['jardinage','tondre-pelouse'],['enfants','babysitting'],['informatique','installation-wifi'],['bricolage','peinture'],['animaux','promenade-chien']]) assert.equal(supportsOnlineWork(category,service),false);

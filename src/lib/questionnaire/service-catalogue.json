@@ -1,0 +1,2307 @@
+{
+  "categories": [
+    {
+      "id": "1",
+      "slug": "menage",
+      "name": "Cleaning",
+      "color": "#EC4899"
+    },
+    {
+      "id": "2",
+      "slug": "bricolage",
+      "name": "Handyman",
+      "color": "#F59E0B"
+    },
+    {
+      "id": "3",
+      "slug": "jardinage",
+      "name": "Gardening",
+      "color": "#22C55E"
+    },
+    {
+      "id": "4",
+      "slug": "demenagement",
+      "name": "Moving",
+      "color": "#8B5CF6"
+    },
+    {
+      "id": "5",
+      "slug": "enfants",
+      "name": "Childcare",
+      "color": "#F97316"
+    },
+    {
+      "id": "6",
+      "slug": "animaux",
+      "name": "Pet care",
+      "color": "#14B8A6"
+    },
+    {
+      "id": "7",
+      "slug": "informatique",
+      "name": "IT Support",
+      "color": "#6366F1"
+    },
+    {
+      "id": "8",
+      "slug": "aide-domicile",
+      "name": "Home help",
+      "color": "#EF4444"
+    },
+    {
+      "id": "9",
+      "slug": "cours-particuliers",
+      "name": "Private tutoring",
+      "color": "#0EA5E9"
+    },
+    {
+      "id": "10",
+      "slug": "hiver",
+      "name": "Winter services",
+      "color": "#60A5FA"
+    },
+    {
+      "id": "11",
+      "slug": "featured",
+      "name": "Featured Tasks",
+      "color": "#DC2626"
+    },
+    {
+      "id": "12",
+      "slug": "furniture-assembly",
+      "name": "Furniture Assembly",
+      "color": "#DC2626"
+    },
+    {
+      "id": "13",
+      "slug": "mounting",
+      "name": "Mounting & Installation",
+      "color": "#DC2626"
+    },
+    {
+      "id": "14",
+      "slug": "shopping-delivery",
+      "name": "Shopping + Delivery",
+      "color": "#DC2626"
+    },
+    {
+      "id": "15",
+      "slug": "ikea-services",
+      "name": "IKEA Services",
+      "color": "#DC2626"
+    },
+    {
+      "id": "16",
+      "slug": "holidays",
+      "name": "Holidays",
+      "color": "#DC2626"
+    },
+    {
+      "id": "17",
+      "slug": "personal-assistant",
+      "name": "Personal Assistant",
+      "color": "#DC2626"
+    },
+    {
+      "id": "18",
+      "slug": "baby-prep",
+      "name": "Baby Prep",
+      "color": "#DC2626"
+    },
+    {
+      "id": "19",
+      "slug": "online-tasks",
+      "name": "Virtual & Online Tasks",
+      "color": "#DC2626"
+    },
+    {
+      "id": "20",
+      "slug": "office",
+      "name": "Office Services",
+      "color": "#DC2626"
+    },
+    {
+      "id": "21",
+      "slug": "contactless",
+      "name": "Contactless Tasks",
+      "color": "#DC2626"
+    }
+  ],
+  "subcategories": {
+    "menage": [
+      {
+        "id": "m1",
+        "slug": "menage-regulier",
+        "name": "Regular cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "m2",
+        "slug": "grand-menage",
+        "name": "Deep cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "m3",
+        "slug": "nettoyage-vitres",
+        "name": "Window cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "m4",
+        "slug": "repassage",
+        "name": "Ironing",
+        "category_id": "1"
+      },
+      {
+        "id": "m5",
+        "slug": "nettoyage-apres-travaux",
+        "name": "End of construction cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-disinfecting-service",
+        "slug": "disinfecting-service",
+        "name": "Disinfecting Services",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-move-in",
+        "slug": "move-in",
+        "name": "Move In Cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-move-out",
+        "slug": "move-out",
+        "name": "Move Out Cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-airbnb",
+        "slug": "airbnb",
+        "name": "Vacation Rental Cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-carpet-cleaning",
+        "slug": "carpet-cleaning",
+        "name": "Carpet Cleaning Service",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-garage-cleaning",
+        "slug": "garage-cleaning",
+        "name": "Garage Cleaning",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-one-time",
+        "slug": "one-time",
+        "name": "One Time Cleaning Services",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-mobile-car-wash",
+        "slug": "mobile-car-wash",
+        "name": "Car Washing",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-laundry-help",
+        "slug": "laundry-help",
+        "name": "Laundry Help",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-pressure-washing",
+        "slug": "pressure-washing",
+        "name": "Pressure Washing",
+        "category_id": "1"
+      },
+      {
+        "id": "menage-spring-cleaning",
+        "slug": "spring-cleaning",
+        "name": "Spring Cleaning",
+        "category_id": "1"
+      }
+    ],
+    "bricolage": [
+      {
+        "id": "b1",
+        "slug": "petite-reparation",
+        "name": "Small repair",
+        "category_id": "2"
+      },
+      {
+        "id": "b2",
+        "slug": "montage-meubles",
+        "name": "Furniture assembly",
+        "category_id": "2"
+      },
+      {
+        "id": "b3",
+        "slug": "pose-etageres",
+        "name": "Shelf mounting",
+        "category_id": "2"
+      },
+      {
+        "id": "b4",
+        "slug": "peinture",
+        "name": "Painting",
+        "category_id": "2"
+      },
+      {
+        "id": "b5",
+        "slug": "electricite",
+        "name": "Electrical",
+        "category_id": "2"
+      },
+      {
+        "id": "b6",
+        "slug": "plomberie",
+        "name": "Plumbing",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-door-and-cabinet-repair",
+        "slug": "door-and-cabinet-repair",
+        "name": "Door, Cabinet, & Furniture Repair",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-appliance-repairs",
+        "slug": "appliance-repairs",
+        "name": "Appliance Installation & Repairs",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-wall-mount-tv",
+        "slug": "wall-mount-tv",
+        "name": "TV Mounting",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-drywall-repair",
+        "slug": "drywall-repair",
+        "name": "Drywall Repair Service",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-flooring-tiling-help",
+        "slug": "flooring-tiling-help",
+        "name": "Flooring & Tiling Help",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-sealing-caulking",
+        "slug": "sealing-caulking",
+        "name": "Sealing & Caulking",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-window-repair",
+        "slug": "window-repair",
+        "name": "Window & Blinds Repair",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-ceiling-fan-installation",
+        "slug": "ceiling-fan-installation",
+        "name": "Ceiling Fan Installation",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-smart-home-installation",
+        "slug": "smart-home-installation",
+        "name": "Smart Home Installation",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-heavy-lifting",
+        "slug": "heavy-lifting",
+        "name": "Heavy Lifting",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-install-air-conditioner",
+        "slug": "install-air-conditioner",
+        "name": "Install Air Conditioner",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-home-maintenance",
+        "slug": "home-maintenance",
+        "name": "Home Maintenance",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-blinds-installation",
+        "slug": "blinds-installation",
+        "name": "Install Blinds & Window Treatments",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-baby-proofing",
+        "slug": "baby-proofing",
+        "name": "Baby Proofing",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-yard-work-removal",
+        "slug": "yard-work-removal",
+        "name": "Yard Work Services",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-light-installation",
+        "slug": "light-installation",
+        "name": "Light Installation",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-carpentry-construction",
+        "slug": "carpentry-construction",
+        "name": "Carpentry Services",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-hang-pictures",
+        "slug": "hang-pictures",
+        "name": "Hang Art, Mirror & Decor",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-mounting-all",
+        "slug": "mounting-all",
+        "name": "General Mounting",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-cabinet-installation",
+        "slug": "cabinet-installation",
+        "name": "Cabinet Installation",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-wallpapering",
+        "slug": "wallpapering",
+        "name": "Wallpapering Service",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-fence-installation",
+        "slug": "fence-installation",
+        "name": "Fence Installation & Repair Services",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-deck-restoration",
+        "slug": "deck-restoration",
+        "name": "Deck Restoration Services",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-doorbell-installation",
+        "slug": "doorbell-installation",
+        "name": "Doorbell Installation",
+        "category_id": "2"
+      },
+      {
+        "id": "bricolage-home-theater-setup",
+        "slug": "home-theater-setup",
+        "name": "Home Theater Installing",
+        "category_id": "2"
+      }
+    ],
+    "jardinage": [
+      {
+        "id": "j1",
+        "slug": "tondre-pelouse",
+        "name": "Lawn mowing",
+        "category_id": "3"
+      },
+      {
+        "id": "j2",
+        "slug": "taille-haies",
+        "name": "Hedge trimming",
+        "category_id": "3"
+      },
+      {
+        "id": "j3",
+        "slug": "desherbage",
+        "name": "Weeding",
+        "category_id": "3"
+      },
+      {
+        "id": "j4",
+        "slug": "ramassage-feuilles",
+        "name": "Leaf picking",
+        "category_id": "3"
+      },
+      {
+        "id": "j5",
+        "slug": "plantation",
+        "name": "Planting",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-gardening",
+        "slug": "gardening",
+        "name": "Gardening Services",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-lawn-care",
+        "slug": "lawn-care",
+        "name": "Lawn Care Services",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-landscaping",
+        "slug": "landscaping",
+        "name": "Landscaping Services",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-gutter-cleaning",
+        "slug": "gutter-cleaning",
+        "name": "Gutter Cleaning",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-tree-trimming",
+        "slug": "tree-trimming",
+        "name": "Tree Trimming Service",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-vacation-plant-watering",
+        "slug": "vacation-plant-watering",
+        "name": "Vacation Plant Watering",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-patio-cleaning",
+        "slug": "patio-cleaning",
+        "name": "Patio Cleaning",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-hot-tub-cleaning",
+        "slug": "hot-tub-cleaning",
+        "name": "Hot Tub Cleaning",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-fence-installation",
+        "slug": "fence-installation",
+        "name": "Fence Installation & Repair Services",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-deck-restoration",
+        "slug": "deck-restoration",
+        "name": "Deck Restoration Services",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-patio-furniture-assembly",
+        "slug": "patio-furniture-assembly",
+        "name": "Patio Furniture Assembly",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-fence-staining",
+        "slug": "fence-staining",
+        "name": "Fence Staining",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-mulching",
+        "slug": "mulching",
+        "name": "Mulching Services",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-lawn-fertilizer",
+        "slug": "lawn-fertilizer",
+        "name": "Lawn Fertilizer Service",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-outdoor-party-setup",
+        "slug": "outdoor-party-setup",
+        "name": "Outdoor Party Setup",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-urban-gardening",
+        "slug": "urban-gardening",
+        "name": "Urban Gardening Service",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-leaf-removal",
+        "slug": "leaf-removal",
+        "name": "Leaf Raking & Removal",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-produce-gardening",
+        "slug": "produce-gardening",
+        "name": "Produce Gardening",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-hose-installation",
+        "slug": "hose-installation",
+        "name": "Hose Installation",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-shed-maintenance",
+        "slug": "shed-maintenance",
+        "name": "Shed Maintenance",
+        "category_id": "3"
+      },
+      {
+        "id": "jardinage-pressure-washing",
+        "slug": "pressure-washing",
+        "name": "Pressure Washing",
+        "category_id": "3"
+      }
+    ],
+    "demenagement": [
+      {
+        "id": "d1",
+        "slug": "aide-demenagement",
+        "name": "Moving help",
+        "category_id": "4"
+      },
+      {
+        "id": "d2",
+        "slug": "transport",
+        "name": "Transport",
+        "category_id": "4"
+      },
+      {
+        "id": "d3",
+        "slug": "emballage",
+        "name": "Packing",
+        "category_id": "4"
+      },
+      {
+        "id": "d4",
+        "slug": "demontage-meubles",
+        "name": "Furniture disassembly",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-truck-assisted-help-moving",
+        "slug": "truck-assisted-help-moving",
+        "name": "Truck Assisted Help Moving",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-unpacking",
+        "slug": "unpacking",
+        "name": "Unpacking Services",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-heavy-lifting",
+        "slug": "heavy-lifting",
+        "name": "Heavy Lifting",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-local-movers",
+        "slug": "local-movers",
+        "name": "Local Movers",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-junk-removal",
+        "slug": "junk-removal",
+        "name": "Junk Pickup",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-furniture-movers",
+        "slug": "furniture-movers",
+        "name": "Furniture Movers",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-one-piece-of-furniture",
+        "slug": "one-piece-of-furniture",
+        "name": "One Item Movers",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-storage-unit-moving",
+        "slug": "storage-unit-moving",
+        "name": "Storage Unit Moving",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-couch-removal",
+        "slug": "couch-removal",
+        "name": "Couch Removal",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-mattress-removal",
+        "slug": "mattress-removal",
+        "name": "Mattress Pick-Up & Removal",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-furniture-removal",
+        "slug": "furniture-removal",
+        "name": "Furniture Removal",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-pool-table-movers",
+        "slug": "pool-table-movers",
+        "name": "Pool Table Movers",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-appliance-removal",
+        "slug": "appliance-removal",
+        "name": "Appliance Removal",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-heavy-furniture",
+        "slug": "heavy-furniture",
+        "name": "Heavy Furniture Moving",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-rearranging-furniture",
+        "slug": "rearranging-furniture",
+        "name": "Rearranging Furniture",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-full-service-movers",
+        "slug": "full-service-movers",
+        "name": "Full Service Help Moving",
+        "category_id": "4"
+      },
+      {
+        "id": "demenagement-in-home-furniture-movers",
+        "slug": "in-home-furniture-movers",
+        "name": "In-Home Furniture Movers",
+        "category_id": "4"
+      }
+    ],
+    "enfants": [
+      {
+        "id": "e1",
+        "slug": "babysitting",
+        "name": "Babysitting",
+        "category_id": "5"
+      },
+      {
+        "id": "e2",
+        "slug": "sortie-ecole",
+        "name": "School pick-up",
+        "category_id": "5"
+      },
+      {
+        "id": "e3",
+        "slug": "garde-vacances",
+        "name": "Holiday care",
+        "category_id": "5"
+      },
+      {
+        "id": "e4",
+        "slug": "aide-devoirs",
+        "name": "Homework help",
+        "category_id": "5"
+      }
+    ],
+    "animaux": [
+      {
+        "id": "a1",
+        "slug": "promenade-chien",
+        "name": "Dog walking",
+        "category_id": "6"
+      },
+      {
+        "id": "a2",
+        "slug": "garde-chien",
+        "name": "Dog sitting",
+        "category_id": "6"
+      },
+      {
+        "id": "a3",
+        "slug": "garde-chat",
+        "name": "Cat sitting",
+        "category_id": "6"
+      },
+      {
+        "id": "a4",
+        "slug": "visite-animaux",
+        "name": "Home visit",
+        "category_id": "6"
+      }
+    ],
+    "informatique": [
+      {
+        "id": "i1",
+        "slug": "depannage-pc",
+        "name": "PC Repair",
+        "category_id": "7"
+      },
+      {
+        "id": "i2",
+        "slug": "installation-wifi",
+        "name": "WiFi Setup",
+        "category_id": "7"
+      },
+      {
+        "id": "i3",
+        "slug": "cours-informatique",
+        "name": "IT Lessons",
+        "category_id": "7"
+      }
+    ],
+    "aide-domicile": [
+      {
+        "id": "ad1",
+        "slug": "courses",
+        "name": "Errands",
+        "category_id": "8"
+      },
+      {
+        "id": "ad2",
+        "slug": "preparation-repas",
+        "name": "Meal prep",
+        "category_id": "8"
+      },
+      {
+        "id": "ad3",
+        "slug": "accompagnement",
+        "name": "Accompaniment",
+        "category_id": "8"
+      },
+      {
+        "id": "ad4",
+        "slug": "lecture",
+        "name": "Reading",
+        "category_id": "8"
+      }
+    ],
+    "cours-particuliers": [
+      {
+        "id": "cp1",
+        "slug": "maths",
+        "name": "Mathematics",
+        "category_id": "9"
+      },
+      {
+        "id": "cp2",
+        "slug": "francais",
+        "name": "French",
+        "category_id": "9"
+      },
+      {
+        "id": "cp3",
+        "slug": "anglais",
+        "name": "English",
+        "category_id": "9"
+      },
+      {
+        "id": "cp4",
+        "slug": "musique",
+        "name": "Music",
+        "category_id": "9"
+      }
+    ],
+    "hiver": [
+      {
+        "id": "h1",
+        "slug": "babysitting-hiver",
+        "name": "Winter babysitting",
+        "category_id": "10"
+      },
+      {
+        "id": "h2",
+        "slug": "garde-vacances-hiver",
+        "name": "Winter holiday care",
+        "category_id": "10"
+      },
+      {
+        "id": "h3",
+        "slug": "dog-sitting-hiver",
+        "name": "Winter pet sitting",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-snow-removal",
+        "slug": "snow-removal",
+        "name": "Snow Removal",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-sidewalk-snow-removal",
+        "slug": "sidewalk-snow-removal",
+        "name": "Sidewalk Salting",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-window-winterization",
+        "slug": "window-winterization",
+        "name": "Window Winterization",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-residential-snow-removal",
+        "slug": "residential-snow-removal",
+        "name": "Residential Snow Removal",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-tree-removal",
+        "slug": "tree-removal",
+        "name": "Christmas Tree Removal",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-ac-winterization",
+        "slug": "ac-winterization",
+        "name": "AC Winterization",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-winter-yardwork",
+        "slug": "winter-yardwork",
+        "name": "Winter Yardwork",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-pipe-insulation",
+        "slug": "pipe-insulation",
+        "name": "Pipe Insulation",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-storm-door-installation",
+        "slug": "storm-door-installation",
+        "name": "Storm Door Installation",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-winter-deck-maintenance",
+        "slug": "winter-deck-maintenance",
+        "name": "Winter Deck Maintenance",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-water-heater-maintenance",
+        "slug": "water-heater-maintenance",
+        "name": "Water Heater Maintenance",
+        "category_id": "10"
+      },
+      {
+        "id": "hiver-waiting-in-line",
+        "slug": "waiting-in-line",
+        "name": "Wait in Line",
+        "category_id": "10"
+      }
+    ],
+    "featured": [
+      {
+        "id": "featured-montage-meubles",
+        "slug": "montage-meubles",
+        "name": "Furniture Assembly",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-petite-reparation",
+        "slug": "petite-reparation",
+        "name": "Home Repairs",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-aide-demenagement",
+        "slug": "aide-demenagement",
+        "name": "Help Moving",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-yard-work-removal",
+        "slug": "yard-work-removal",
+        "name": "Yard Work Services",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-spring-cleaning",
+        "slug": "spring-cleaning",
+        "name": "Spring Cleaning",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-wall-mount-tv",
+        "slug": "wall-mount-tv",
+        "name": "TV Mounting",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-plomberie",
+        "slug": "plomberie",
+        "name": "Plumbing",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-hang-pictures",
+        "slug": "hang-pictures",
+        "name": "Hang Art, Mirror & Decor",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-electricite",
+        "slug": "electricite",
+        "name": "Electrical Help",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-waiting-in-line",
+        "slug": "waiting-in-line",
+        "name": "Wait in Line",
+        "category_id": "11"
+      },
+      {
+        "id": "featured-closet-organization",
+        "slug": "closet-organization",
+        "name": "Closet Organization Service",
+        "category_id": "11"
+      }
+    ],
+    "furniture-assembly": [
+      {
+        "id": "furniture-assembly-montage-meubles",
+        "slug": "montage-meubles",
+        "name": "Furniture Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-patio-furniture-assembly",
+        "slug": "patio-furniture-assembly",
+        "name": "Patio Furniture Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-desk-assembly",
+        "slug": "desk-assembly",
+        "name": "Desk Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-dresser-assembly",
+        "slug": "dresser-assembly",
+        "name": "Dresser Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-bed-assembly",
+        "slug": "bed-assembly",
+        "name": "Bed Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-bookshelf-assembly",
+        "slug": "bookshelf-assembly",
+        "name": "Bookshelf Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-couch-assembly",
+        "slug": "couch-assembly",
+        "name": "Couch Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-chair-assembly",
+        "slug": "chair-assembly",
+        "name": "Chair Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-wardrobe-assembly",
+        "slug": "wardrobe-assembly",
+        "name": "Wardrobe Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-table-assembly",
+        "slug": "table-assembly",
+        "name": "Table Assembly",
+        "category_id": "12"
+      },
+      {
+        "id": "furniture-assembly-furniture-disassembly",
+        "slug": "furniture-disassembly",
+        "name": "Disassemble furniture",
+        "category_id": "12"
+      }
+    ],
+    "mounting": [
+      {
+        "id": "mounting-wall-mount-tv",
+        "slug": "wall-mount-tv",
+        "name": "TV Mounting",
+        "category_id": "13"
+      },
+      {
+        "id": "mounting-pose-etageres",
+        "slug": "pose-etageres",
+        "name": "Install Shelves, Rods & Hooks",
+        "category_id": "13"
+      },
+      {
+        "id": "mounting-ceiling-fan-installation",
+        "slug": "ceiling-fan-installation",
+        "name": "Ceiling Fan Installation",
+        "category_id": "13"
+      },
+      {
+        "id": "mounting-blinds-installation",
+        "slug": "blinds-installation",
+        "name": "Install Blinds & Window Treatments",
+        "category_id": "13"
+      },
+      {
+        "id": "mounting-hang-pictures",
+        "slug": "hang-pictures",
+        "name": "Hang Art, Mirror & Decor",
+        "category_id": "13"
+      },
+      {
+        "id": "mounting-mounting-all",
+        "slug": "mounting-all",
+        "name": "General Mounting",
+        "category_id": "13"
+      },
+      {
+        "id": "mounting-christmas-light-installation",
+        "slug": "christmas-light-installation",
+        "name": "Hang Christmas Lights",
+        "category_id": "13"
+      }
+    ],
+    "shopping-delivery": [
+      {
+        "id": "shopping-delivery-delivery-service",
+        "slug": "delivery-service",
+        "name": "Delivery Service",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-grocery-shopping",
+        "slug": "grocery-shopping",
+        "name": "Grocery Shopping & Delivery",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-run-errands",
+        "slug": "run-errands",
+        "name": "Running Your Errands",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-christmas-tree-delivery",
+        "slug": "christmas-tree-delivery",
+        "name": "Christmas Tree Delivery",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-waiting-in-line",
+        "slug": "waiting-in-line",
+        "name": "Wait in Line",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-deliver-big-piece-of-furniture",
+        "slug": "deliver-big-piece-of-furniture",
+        "name": "Deliver Big Piece of Furniture",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-drop-off-donations",
+        "slug": "drop-off-donations",
+        "name": "Drop Off Donations",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-pick-up-delivery",
+        "slug": "pick-up-delivery",
+        "name": "Contactless Delivery",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-dog-food-delivery",
+        "slug": "dog-food-delivery",
+        "name": "Pet Food Delivery",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-baby-food-delivery",
+        "slug": "baby-food-delivery",
+        "name": "Baby Food Delivery",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-return-items",
+        "slug": "return-items",
+        "name": "Return Items",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-wait-for-delivery",
+        "slug": "wait-for-delivery",
+        "name": "Wait for Delivery",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-shipping",
+        "slug": "shipping",
+        "name": "Shipping",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-breakfast-delivery",
+        "slug": "breakfast-delivery",
+        "name": "Breakfast Delivery",
+        "category_id": "14"
+      },
+      {
+        "id": "shopping-delivery-coffee-delivery",
+        "slug": "coffee-delivery",
+        "name": "Coffee Delivery",
+        "category_id": "14"
+      }
+    ],
+    "ikea-services": [
+      {
+        "id": "ikea-services-light-installation",
+        "slug": "light-installation",
+        "name": "Light Installation",
+        "category_id": "15"
+      },
+      {
+        "id": "ikea-services-furniture-removal",
+        "slug": "furniture-removal",
+        "name": "Furniture Removal",
+        "category_id": "15"
+      },
+      {
+        "id": "ikea-services-smart-home-installation",
+        "slug": "smart-home-installation",
+        "name": "Smart Home Installation",
+        "category_id": "15"
+      },
+      {
+        "id": "ikea-services-organization",
+        "slug": "organization",
+        "name": "Organization",
+        "category_id": "15"
+      },
+      {
+        "id": "ikea-services-montage-meubles",
+        "slug": "montage-meubles",
+        "name": "Furniture Assembly",
+        "category_id": "15"
+      },
+      {
+        "id": "ikea-services-mounting-all",
+        "slug": "mounting-all",
+        "name": "General Mounting",
+        "category_id": "15"
+      }
+    ],
+    "holidays": [
+      {
+        "id": "holidays-gift-wrapping",
+        "slug": "gift-wrapping",
+        "name": "Gift Wrapping Services",
+        "category_id": "16"
+      },
+      {
+        "id": "holidays-christmas-light-installation",
+        "slug": "christmas-light-installation",
+        "name": "Hang Christmas Lights",
+        "category_id": "16"
+      },
+      {
+        "id": "holidays-christmas-tree-delivery",
+        "slug": "christmas-tree-delivery",
+        "name": "Christmas Tree Delivery",
+        "category_id": "16"
+      },
+      {
+        "id": "holidays-christmas-decorator",
+        "slug": "christmas-decorator",
+        "name": "Holiday Decorating",
+        "category_id": "16"
+      },
+      {
+        "id": "holidays-party-cleaning",
+        "slug": "party-cleaning",
+        "name": "Party Cleaning",
+        "category_id": "16"
+      },
+      {
+        "id": "holidays-toy-assembly",
+        "slug": "toy-assembly",
+        "name": "Toy Assembly Service",
+        "category_id": "16"
+      },
+      {
+        "id": "holidays-waiting-in-line",
+        "slug": "waiting-in-line",
+        "name": "Wait in Line",
+        "category_id": "16"
+      },
+      {
+        "id": "holidays-tree-removal",
+        "slug": "tree-removal",
+        "name": "Christmas Tree Removal",
+        "category_id": "16"
+      }
+    ],
+    "personal-assistant": [
+      {
+        "id": "personal-assistant-personal-assistant",
+        "slug": "personal-assistant",
+        "name": "Personal Assistant",
+        "category_id": "17"
+      },
+      {
+        "id": "personal-assistant-run-errands",
+        "slug": "run-errands",
+        "name": "Running Your Errands",
+        "category_id": "17"
+      },
+      {
+        "id": "personal-assistant-waiting-in-line",
+        "slug": "waiting-in-line",
+        "name": "Wait in Line",
+        "category_id": "17"
+      },
+      {
+        "id": "personal-assistant-organization",
+        "slug": "organization",
+        "name": "Organization",
+        "category_id": "17"
+      },
+      {
+        "id": "personal-assistant-home-organization",
+        "slug": "home-organization",
+        "name": "Organize Home",
+        "category_id": "17"
+      },
+      {
+        "id": "personal-assistant-closet-organization",
+        "slug": "closet-organization",
+        "name": "Closet Organization Service",
+        "category_id": "17"
+      },
+      {
+        "id": "personal-assistant-interior-design",
+        "slug": "interior-design",
+        "name": "Interior Design Service",
+        "category_id": "17"
+      },
+      {
+        "id": "personal-assistant-virtual-assistant",
+        "slug": "virtual-assistant",
+        "name": "Virtual Assistant",
+        "category_id": "17"
+      }
+    ],
+    "baby-prep": [
+      {
+        "id": "baby-prep-baby-proofing",
+        "slug": "baby-proofing",
+        "name": "Baby Proofing",
+        "category_id": "18"
+      },
+      {
+        "id": "baby-prep-baby-food-delivery",
+        "slug": "baby-food-delivery",
+        "name": "Baby Food Delivery",
+        "category_id": "18"
+      },
+      {
+        "id": "baby-prep-organize-a-room",
+        "slug": "organize-a-room",
+        "name": "Organize a Room",
+        "category_id": "18"
+      },
+      {
+        "id": "baby-prep-peinture",
+        "slug": "peinture",
+        "name": "Painting",
+        "category_id": "18"
+      },
+      {
+        "id": "baby-prep-toy-assembly",
+        "slug": "toy-assembly",
+        "name": "Toy Assembly Service",
+        "category_id": "18"
+      },
+      {
+        "id": "baby-prep-smart-home-installation",
+        "slug": "smart-home-installation",
+        "name": "Smart Home Installation",
+        "category_id": "18"
+      },
+      {
+        "id": "baby-prep-need-us-to-shop-for-something",
+        "slug": "need-us-to-shop-for-something",
+        "name": "Shopping",
+        "category_id": "18"
+      },
+      {
+        "id": "baby-prep-need-something-else-cleaned",
+        "slug": "need-something-else-cleaned",
+        "name": "General Cleaning",
+        "category_id": "18"
+      }
+    ],
+    "online-tasks": [
+      {
+        "id": "online-tasks-virtual-assistant",
+        "slug": "virtual-assistant",
+        "name": "Virtual Assistant",
+        "category_id": "19"
+      },
+      {
+        "id": "online-tasks-organization",
+        "slug": "organization",
+        "name": "Organization",
+        "category_id": "19"
+      },
+      {
+        "id": "online-tasks-data-entry-clerk",
+        "slug": "data-entry-clerk",
+        "name": "Data Entry",
+        "category_id": "19"
+      },
+      {
+        "id": "online-tasks-computer-help",
+        "slug": "computer-help",
+        "name": "Computer Help",
+        "category_id": "19"
+      }
+    ],
+    "office": [
+      {
+        "id": "office-commercial-cleaning",
+        "slug": "commercial-cleaning",
+        "name": "Office Cleaning",
+        "category_id": "20"
+      },
+      {
+        "id": "office-conference-room",
+        "slug": "conference-room",
+        "name": "Office Tech Setup",
+        "category_id": "20"
+      },
+      {
+        "id": "office-movers",
+        "slug": "movers",
+        "name": "Office Movers",
+        "category_id": "20"
+      },
+      {
+        "id": "office-supply-snack-delivery",
+        "slug": "supply-snack-delivery",
+        "name": "Office Supply & Snack Delivery",
+        "category_id": "20"
+      },
+      {
+        "id": "office-furniture-assembly-setup",
+        "slug": "furniture-assembly-setup",
+        "name": "Office Furniture Assembly",
+        "category_id": "20"
+      },
+      {
+        "id": "office-organization-setup",
+        "slug": "organization-setup",
+        "name": "Office Setup & Organization",
+        "category_id": "20"
+      },
+      {
+        "id": "office-office-administration",
+        "slug": "office-administration",
+        "name": "Office Administration",
+        "category_id": "20"
+      },
+      {
+        "id": "office-office-interior-design",
+        "slug": "office-interior-design",
+        "name": "Office Interior Design",
+        "category_id": "20"
+      },
+      {
+        "id": "office-office-furniture-moving",
+        "slug": "office-furniture-moving",
+        "name": "Moving Office Furniture",
+        "category_id": "20"
+      },
+      {
+        "id": "office-office-mounting",
+        "slug": "office-mounting",
+        "name": "Office Mounting Service",
+        "category_id": "20"
+      }
+    ],
+    "contactless": [
+      {
+        "id": "contactless-pick-up-delivery",
+        "slug": "pick-up-delivery",
+        "name": "Contactless Delivery",
+        "category_id": "21"
+      },
+      {
+        "id": "contactless-prescription-delivery",
+        "slug": "prescription-delivery",
+        "name": "Contactless Prescription Pick-up & Delivery",
+        "category_id": "21"
+      },
+      {
+        "id": "contactless-run-errands",
+        "slug": "run-errands",
+        "name": "Running Your Errands",
+        "category_id": "21"
+      },
+      {
+        "id": "contactless-grocery-shopping",
+        "slug": "grocery-shopping",
+        "name": "Grocery Shopping & Delivery",
+        "category_id": "21"
+      },
+      {
+        "id": "contactless-disinfecting-service",
+        "slug": "disinfecting-service",
+        "name": "Disinfecting Services",
+        "category_id": "21"
+      },
+      {
+        "id": "contactless-drop-off-donations",
+        "slug": "drop-off-donations",
+        "name": "Drop Off Donations",
+        "category_id": "21"
+      },
+      {
+        "id": "contactless-yard-work-removal",
+        "slug": "yard-work-removal",
+        "name": "Yard Work Services",
+        "category_id": "21"
+      },
+      {
+        "id": "contactless-virtual-assistant",
+        "slug": "virtual-assistant",
+        "name": "Virtual Assistant",
+        "category_id": "21"
+      }
+    ]
+  },
+  "categoryAliases": {
+    "handyman": "bricolage",
+    "moving": "demenagement",
+    "cleaning": "menage",
+    "yardwork-removal": "jardinage",
+    "winter-tasks": "hiver"
+  },
+  "serviceLinks": {
+    "/services/featured/assemble-furniture": {
+      "category": "featured",
+      "subcategory": "montage-meubles"
+    },
+    "/services/featured/general-handyman": {
+      "category": "featured",
+      "subcategory": "petite-reparation"
+    },
+    "/services/featured/help-moving": {
+      "category": "featured",
+      "subcategory": "aide-demenagement"
+    },
+    "/services/featured/yard-work-removal": {
+      "category": "featured",
+      "subcategory": "yard-work-removal"
+    },
+    "/services/featured/spring-cleaning": {
+      "category": "featured",
+      "subcategory": "spring-cleaning"
+    },
+    "/services/featured/wall-mount-tv": {
+      "category": "featured",
+      "subcategory": "wall-mount-tv"
+    },
+    "/services/featured/plumbing": {
+      "category": "featured",
+      "subcategory": "plomberie"
+    },
+    "/services/featured/hang-pictures": {
+      "category": "featured",
+      "subcategory": "hang-pictures"
+    },
+    "/services/featured/electrical-work": {
+      "category": "featured",
+      "subcategory": "electricite"
+    },
+    "/services/featured/waiting-in-line": {
+      "category": "featured",
+      "subcategory": "waiting-in-line"
+    },
+    "/services/featured/closet-organization": {
+      "category": "featured",
+      "subcategory": "closet-organization"
+    },
+    "/services/handyman/door-and-cabinet-repair": {
+      "category": "bricolage",
+      "subcategory": "door-and-cabinet-repair"
+    },
+    "/services/handyman/appliance-repairs": {
+      "category": "bricolage",
+      "subcategory": "appliance-repairs"
+    },
+    "/services/handyman/assemble-furniture": {
+      "category": "bricolage",
+      "subcategory": "montage-meubles"
+    },
+    "/services/handyman/wall-mount-tv": {
+      "category": "bricolage",
+      "subcategory": "wall-mount-tv"
+    },
+    "/services/handyman/drywall-repair": {
+      "category": "bricolage",
+      "subcategory": "drywall-repair"
+    },
+    "/services/handyman/flooring-tiling-help": {
+      "category": "bricolage",
+      "subcategory": "flooring-tiling-help"
+    },
+    "/services/handyman/electrical-work": {
+      "category": "bricolage",
+      "subcategory": "electricite"
+    },
+    "/services/handyman/sealing-caulking": {
+      "category": "bricolage",
+      "subcategory": "sealing-caulking"
+    },
+    "/services/handyman/plumbing": {
+      "category": "bricolage",
+      "subcategory": "plomberie"
+    },
+    "/services/handyman/window-repair": {
+      "category": "bricolage",
+      "subcategory": "window-repair"
+    },
+    "/services/handyman/ceiling-fan-installation": {
+      "category": "bricolage",
+      "subcategory": "ceiling-fan-installation"
+    },
+    "/services/handyman/smart-home-installation": {
+      "category": "bricolage",
+      "subcategory": "smart-home-installation"
+    },
+    "/services/handyman/heavy-lifting": {
+      "category": "bricolage",
+      "subcategory": "heavy-lifting"
+    },
+    "/services/handyman/install-air-conditioner": {
+      "category": "bricolage",
+      "subcategory": "install-air-conditioner"
+    },
+    "/services/handyman/painting": {
+      "category": "bricolage",
+      "subcategory": "peinture"
+    },
+    "/services/handyman/shelf-mounting": {
+      "category": "bricolage",
+      "subcategory": "pose-etageres"
+    },
+    "/services/handyman/home-maintenance": {
+      "category": "bricolage",
+      "subcategory": "home-maintenance"
+    },
+    "/services/handyman/blinds-installation": {
+      "category": "bricolage",
+      "subcategory": "blinds-installation"
+    },
+    "/services/handyman/general-handyman": {
+      "category": "bricolage",
+      "subcategory": "petite-reparation"
+    },
+    "/services/handyman/baby-proofing": {
+      "category": "bricolage",
+      "subcategory": "baby-proofing"
+    },
+    "/services/handyman/yard-work-removal": {
+      "category": "bricolage",
+      "subcategory": "yard-work-removal"
+    },
+    "/services/handyman/light-installation": {
+      "category": "bricolage",
+      "subcategory": "light-installation"
+    },
+    "/services/handyman/carpentry-construction": {
+      "category": "bricolage",
+      "subcategory": "carpentry-construction"
+    },
+    "/services/handyman/hang-pictures": {
+      "category": "bricolage",
+      "subcategory": "hang-pictures"
+    },
+    "/services/handyman/mounting-all": {
+      "category": "bricolage",
+      "subcategory": "mounting-all"
+    },
+    "/services/handyman/cabinet-installation": {
+      "category": "bricolage",
+      "subcategory": "cabinet-installation"
+    },
+    "/services/handyman/wallpapering": {
+      "category": "bricolage",
+      "subcategory": "wallpapering"
+    },
+    "/services/handyman/fence-installation": {
+      "category": "bricolage",
+      "subcategory": "fence-installation"
+    },
+    "/services/handyman/deck-restoration": {
+      "category": "bricolage",
+      "subcategory": "deck-restoration"
+    },
+    "/services/handyman/doorbell-installation": {
+      "category": "bricolage",
+      "subcategory": "doorbell-installation"
+    },
+    "/services/handyman/home-theater-setup": {
+      "category": "bricolage",
+      "subcategory": "home-theater-setup"
+    },
+    "/services/moving/help-moving": {
+      "category": "demenagement",
+      "subcategory": "aide-demenagement"
+    },
+    "/services/moving/truck-assisted-help-moving": {
+      "category": "demenagement",
+      "subcategory": "truck-assisted-help-moving"
+    },
+    "/services/moving/packing": {
+      "category": "demenagement",
+      "subcategory": "emballage"
+    },
+    "/services/moving/unpacking": {
+      "category": "demenagement",
+      "subcategory": "unpacking"
+    },
+    "/services/moving/heavy-lifting": {
+      "category": "demenagement",
+      "subcategory": "heavy-lifting"
+    },
+    "/services/moving/local-movers": {
+      "category": "demenagement",
+      "subcategory": "local-movers"
+    },
+    "/services/moving/junk-removal": {
+      "category": "demenagement",
+      "subcategory": "junk-removal"
+    },
+    "/services/moving/furniture-movers": {
+      "category": "demenagement",
+      "subcategory": "furniture-movers"
+    },
+    "/services/moving/one-piece-of-furniture": {
+      "category": "demenagement",
+      "subcategory": "one-piece-of-furniture"
+    },
+    "/services/moving/storage-unit-moving": {
+      "category": "demenagement",
+      "subcategory": "storage-unit-moving"
+    },
+    "/services/moving/couch-removal": {
+      "category": "demenagement",
+      "subcategory": "couch-removal"
+    },
+    "/services/moving/mattress-removal": {
+      "category": "demenagement",
+      "subcategory": "mattress-removal"
+    },
+    "/services/moving/furniture-removal": {
+      "category": "demenagement",
+      "subcategory": "furniture-removal"
+    },
+    "/services/moving/pool-table-movers": {
+      "category": "demenagement",
+      "subcategory": "pool-table-movers"
+    },
+    "/services/moving/appliance-removal": {
+      "category": "demenagement",
+      "subcategory": "appliance-removal"
+    },
+    "/services/moving/heavy-furniture": {
+      "category": "demenagement",
+      "subcategory": "heavy-furniture"
+    },
+    "/services/moving/rearranging-furniture": {
+      "category": "demenagement",
+      "subcategory": "rearranging-furniture"
+    },
+    "/services/moving/full-service-movers": {
+      "category": "demenagement",
+      "subcategory": "full-service-movers"
+    },
+    "/services/moving/in-home-furniture-movers": {
+      "category": "demenagement",
+      "subcategory": "in-home-furniture-movers"
+    },
+    "/services/furniture-assembly/assemble-furniture": {
+      "category": "furniture-assembly",
+      "subcategory": "montage-meubles"
+    },
+    "/services/furniture-assembly/patio-furniture-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "patio-furniture-assembly"
+    },
+    "/services/furniture-assembly/desk-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "desk-assembly"
+    },
+    "/services/furniture-assembly/dresser-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "dresser-assembly"
+    },
+    "/services/furniture-assembly/bed-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "bed-assembly"
+    },
+    "/services/furniture-assembly/bookshelf-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "bookshelf-assembly"
+    },
+    "/services/furniture-assembly/couch-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "couch-assembly"
+    },
+    "/services/furniture-assembly/chair-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "chair-assembly"
+    },
+    "/services/furniture-assembly/wardrobe-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "wardrobe-assembly"
+    },
+    "/services/furniture-assembly/table-assembly": {
+      "category": "furniture-assembly",
+      "subcategory": "table-assembly"
+    },
+    "/services/furniture-assembly/furniture-disassembly": {
+      "category": "furniture-assembly",
+      "subcategory": "furniture-disassembly"
+    },
+    "/services/mounting/wall-mount-tv": {
+      "category": "mounting",
+      "subcategory": "wall-mount-tv"
+    },
+    "/services/mounting/shelf-mounting": {
+      "category": "mounting",
+      "subcategory": "pose-etageres"
+    },
+    "/services/mounting/ceiling-fan-installation": {
+      "category": "mounting",
+      "subcategory": "ceiling-fan-installation"
+    },
+    "/services/mounting/blinds-installation": {
+      "category": "mounting",
+      "subcategory": "blinds-installation"
+    },
+    "/services/mounting/hang-pictures": {
+      "category": "mounting",
+      "subcategory": "hang-pictures"
+    },
+    "/services/mounting/mounting-all": {
+      "category": "mounting",
+      "subcategory": "mounting-all"
+    },
+    "/services/mounting/christmas-light-installation": {
+      "category": "mounting",
+      "subcategory": "christmas-light-installation"
+    },
+    "/services/cleaning/house-cleaning": {
+      "category": "menage",
+      "subcategory": "menage-regulier"
+    },
+    "/services/cleaning/deep-cleaning": {
+      "category": "menage",
+      "subcategory": "grand-menage"
+    },
+    "/services/cleaning/disinfecting-service": {
+      "category": "menage",
+      "subcategory": "disinfecting-service"
+    },
+    "/services/cleaning/move-in": {
+      "category": "menage",
+      "subcategory": "move-in"
+    },
+    "/services/cleaning/move-out": {
+      "category": "menage",
+      "subcategory": "move-out"
+    },
+    "/services/cleaning/airbnb": {
+      "category": "menage",
+      "subcategory": "airbnb"
+    },
+    "/services/cleaning/carpet-cleaning": {
+      "category": "menage",
+      "subcategory": "carpet-cleaning"
+    },
+    "/services/cleaning/garage-cleaning": {
+      "category": "menage",
+      "subcategory": "garage-cleaning"
+    },
+    "/services/cleaning/one-time": {
+      "category": "menage",
+      "subcategory": "one-time"
+    },
+    "/services/cleaning/mobile-car-wash": {
+      "category": "menage",
+      "subcategory": "mobile-car-wash"
+    },
+    "/services/cleaning/laundry-help": {
+      "category": "menage",
+      "subcategory": "laundry-help"
+    },
+    "/services/cleaning/pressure-washing": {
+      "category": "menage",
+      "subcategory": "pressure-washing"
+    },
+    "/services/cleaning/spring-cleaning": {
+      "category": "menage",
+      "subcategory": "spring-cleaning"
+    },
+    "/services/shopping-delivery/delivery-service": {
+      "category": "shopping-delivery",
+      "subcategory": "delivery-service"
+    },
+    "/services/shopping-delivery/grocery-shopping": {
+      "category": "shopping-delivery",
+      "subcategory": "grocery-shopping"
+    },
+    "/services/shopping-delivery/run-errands": {
+      "category": "shopping-delivery",
+      "subcategory": "run-errands"
+    },
+    "/services/shopping-delivery/christmas-tree-delivery": {
+      "category": "shopping-delivery",
+      "subcategory": "christmas-tree-delivery"
+    },
+    "/services/shopping-delivery/waiting-in-line": {
+      "category": "shopping-delivery",
+      "subcategory": "waiting-in-line"
+    },
+    "/services/shopping-delivery/deliver-big-piece-of-furniture": {
+      "category": "shopping-delivery",
+      "subcategory": "deliver-big-piece-of-furniture"
+    },
+    "/services/shopping-delivery/drop-off-donations": {
+      "category": "shopping-delivery",
+      "subcategory": "drop-off-donations"
+    },
+    "/services/shopping-delivery/pick-up-delivery": {
+      "category": "shopping-delivery",
+      "subcategory": "pick-up-delivery"
+    },
+    "/services/shopping-delivery/dog-food-delivery": {
+      "category": "shopping-delivery",
+      "subcategory": "dog-food-delivery"
+    },
+    "/services/shopping-delivery/baby-food-delivery": {
+      "category": "shopping-delivery",
+      "subcategory": "baby-food-delivery"
+    },
+    "/services/shopping-delivery/return-items": {
+      "category": "shopping-delivery",
+      "subcategory": "return-items"
+    },
+    "/services/shopping-delivery/wait-for-delivery": {
+      "category": "shopping-delivery",
+      "subcategory": "wait-for-delivery"
+    },
+    "/services/shopping-delivery/shipping": {
+      "category": "shopping-delivery",
+      "subcategory": "shipping"
+    },
+    "/services/shopping-delivery/breakfast-delivery": {
+      "category": "shopping-delivery",
+      "subcategory": "breakfast-delivery"
+    },
+    "/services/shopping-delivery/coffee-delivery": {
+      "category": "shopping-delivery",
+      "subcategory": "coffee-delivery"
+    },
+    "/services/ikea-services/light-installation": {
+      "category": "ikea-services",
+      "subcategory": "light-installation"
+    },
+    "/services/ikea-services/furniture-removal": {
+      "category": "ikea-services",
+      "subcategory": "furniture-removal"
+    },
+    "/services/ikea-services/smart-home-installation": {
+      "category": "ikea-services",
+      "subcategory": "smart-home-installation"
+    },
+    "/services/ikea-services/organization": {
+      "category": "ikea-services",
+      "subcategory": "organization"
+    },
+    "/services/ikea-services/assemble-furniture": {
+      "category": "ikea-services",
+      "subcategory": "montage-meubles"
+    },
+    "/services/ikea-services/mounting-all": {
+      "category": "ikea-services",
+      "subcategory": "mounting-all"
+    },
+    "/services/yardwork-removal/gardening": {
+      "category": "jardinage",
+      "subcategory": "gardening"
+    },
+    "/services/yardwork-removal/weeding": {
+      "category": "jardinage",
+      "subcategory": "desherbage"
+    },
+    "/services/yardwork-removal/lawn-care": {
+      "category": "jardinage",
+      "subcategory": "lawn-care"
+    },
+    "/services/yardwork-removal/lawn-mowing": {
+      "category": "jardinage",
+      "subcategory": "tondre-pelouse"
+    },
+    "/services/yardwork-removal/landscaping": {
+      "category": "jardinage",
+      "subcategory": "landscaping"
+    },
+    "/services/yardwork-removal/gutter-cleaning": {
+      "category": "jardinage",
+      "subcategory": "gutter-cleaning"
+    },
+    "/services/yardwork-removal/tree-trimming": {
+      "category": "jardinage",
+      "subcategory": "tree-trimming"
+    },
+    "/services/yardwork-removal/vacation-plant-watering": {
+      "category": "jardinage",
+      "subcategory": "vacation-plant-watering"
+    },
+    "/services/yardwork-removal/patio-cleaning": {
+      "category": "jardinage",
+      "subcategory": "patio-cleaning"
+    },
+    "/services/yardwork-removal/hot-tub-cleaning": {
+      "category": "jardinage",
+      "subcategory": "hot-tub-cleaning"
+    },
+    "/services/yardwork-removal/fence-installation": {
+      "category": "jardinage",
+      "subcategory": "fence-installation"
+    },
+    "/services/yardwork-removal/deck-restoration": {
+      "category": "jardinage",
+      "subcategory": "deck-restoration"
+    },
+    "/services/yardwork-removal/patio-furniture-assembly": {
+      "category": "jardinage",
+      "subcategory": "patio-furniture-assembly"
+    },
+    "/services/yardwork-removal/fence-staining": {
+      "category": "jardinage",
+      "subcategory": "fence-staining"
+    },
+    "/services/yardwork-removal/mulching": {
+      "category": "jardinage",
+      "subcategory": "mulching"
+    },
+    "/services/yardwork-removal/lawn-fertilizer": {
+      "category": "jardinage",
+      "subcategory": "lawn-fertilizer"
+    },
+    "/services/yardwork-removal/hedge-trimming": {
+      "category": "jardinage",
+      "subcategory": "taille-haies"
+    },
+    "/services/yardwork-removal/outdoor-party-setup": {
+      "category": "jardinage",
+      "subcategory": "outdoor-party-setup"
+    },
+    "/services/yardwork-removal/urban-gardening": {
+      "category": "jardinage",
+      "subcategory": "urban-gardening"
+    },
+    "/services/yardwork-removal/leaf-removal": {
+      "category": "jardinage",
+      "subcategory": "leaf-removal"
+    },
+    "/services/yardwork-removal/produce-gardening": {
+      "category": "jardinage",
+      "subcategory": "produce-gardening"
+    },
+    "/services/yardwork-removal/hose-installation": {
+      "category": "jardinage",
+      "subcategory": "hose-installation"
+    },
+    "/services/yardwork-removal/shed-maintenance": {
+      "category": "jardinage",
+      "subcategory": "shed-maintenance"
+    },
+    "/services/yardwork-removal/pressure-washing": {
+      "category": "jardinage",
+      "subcategory": "pressure-washing"
+    },
+    "/services/holidays/gift-wrapping": {
+      "category": "holidays",
+      "subcategory": "gift-wrapping"
+    },
+    "/services/holidays/christmas-light-installation": {
+      "category": "holidays",
+      "subcategory": "christmas-light-installation"
+    },
+    "/services/holidays/christmas-tree-delivery": {
+      "category": "holidays",
+      "subcategory": "christmas-tree-delivery"
+    },
+    "/services/holidays/christmas-decorator": {
+      "category": "holidays",
+      "subcategory": "christmas-decorator"
+    },
+    "/services/holidays/party-cleaning": {
+      "category": "holidays",
+      "subcategory": "party-cleaning"
+    },
+    "/services/holidays/toy-assembly": {
+      "category": "holidays",
+      "subcategory": "toy-assembly"
+    },
+    "/services/holidays/waiting-in-line": {
+      "category": "holidays",
+      "subcategory": "waiting-in-line"
+    },
+    "/services/holidays/tree-removal": {
+      "category": "holidays",
+      "subcategory": "tree-removal"
+    },
+    "/services/winter-tasks/snow-removal": {
+      "category": "hiver",
+      "subcategory": "snow-removal"
+    },
+    "/services/winter-tasks/sidewalk-snow-removal": {
+      "category": "hiver",
+      "subcategory": "sidewalk-snow-removal"
+    },
+    "/services/winter-tasks/window-winterization": {
+      "category": "hiver",
+      "subcategory": "window-winterization"
+    },
+    "/services/winter-tasks/residential-snow-removal": {
+      "category": "hiver",
+      "subcategory": "residential-snow-removal"
+    },
+    "/services/winter-tasks/tree-removal": {
+      "category": "hiver",
+      "subcategory": "tree-removal"
+    },
+    "/services/winter-tasks/ac-winterization": {
+      "category": "hiver",
+      "subcategory": "ac-winterization"
+    },
+    "/services/winter-tasks/winter-yardwork": {
+      "category": "hiver",
+      "subcategory": "winter-yardwork"
+    },
+    "/services/winter-tasks/pipe-insulation": {
+      "category": "hiver",
+      "subcategory": "pipe-insulation"
+    },
+    "/services/winter-tasks/storm-door-installation": {
+      "category": "hiver",
+      "subcategory": "storm-door-installation"
+    },
+    "/services/winter-tasks/winter-deck-maintenance": {
+      "category": "hiver",
+      "subcategory": "winter-deck-maintenance"
+    },
+    "/services/winter-tasks/water-heater-maintenance": {
+      "category": "hiver",
+      "subcategory": "water-heater-maintenance"
+    },
+    "/services/winter-tasks/waiting-in-line": {
+      "category": "hiver",
+      "subcategory": "waiting-in-line"
+    },
+    "/services/personal-assistant/personal-assistant": {
+      "category": "personal-assistant",
+      "subcategory": "personal-assistant"
+    },
+    "/services/personal-assistant/run-errands": {
+      "category": "personal-assistant",
+      "subcategory": "run-errands"
+    },
+    "/services/personal-assistant/waiting-in-line": {
+      "category": "personal-assistant",
+      "subcategory": "waiting-in-line"
+    },
+    "/services/personal-assistant/organization": {
+      "category": "personal-assistant",
+      "subcategory": "organization"
+    },
+    "/services/personal-assistant/home-organization": {
+      "category": "personal-assistant",
+      "subcategory": "home-organization"
+    },
+    "/services/personal-assistant/closet-organization": {
+      "category": "personal-assistant",
+      "subcategory": "closet-organization"
+    },
+    "/services/personal-assistant/interior-design": {
+      "category": "personal-assistant",
+      "subcategory": "interior-design"
+    },
+    "/services/personal-assistant/virtual-assistant": {
+      "category": "personal-assistant",
+      "subcategory": "virtual-assistant"
+    },
+    "/services/baby-prep/baby-proofing": {
+      "category": "baby-prep",
+      "subcategory": "baby-proofing"
+    },
+    "/services/baby-prep/baby-food-delivery": {
+      "category": "baby-prep",
+      "subcategory": "baby-food-delivery"
+    },
+    "/services/baby-prep/organize-a-room": {
+      "category": "baby-prep",
+      "subcategory": "organize-a-room"
+    },
+    "/services/baby-prep/painting": {
+      "category": "baby-prep",
+      "subcategory": "peinture"
+    },
+    "/services/baby-prep/toy-assembly": {
+      "category": "baby-prep",
+      "subcategory": "toy-assembly"
+    },
+    "/services/baby-prep/smart-home-installation": {
+      "category": "baby-prep",
+      "subcategory": "smart-home-installation"
+    },
+    "/services/baby-prep/need-us-to-shop-for-something": {
+      "category": "baby-prep",
+      "subcategory": "need-us-to-shop-for-something"
+    },
+    "/services/baby-prep/need-something-else-cleaned": {
+      "category": "baby-prep",
+      "subcategory": "need-something-else-cleaned"
+    },
+    "/services/online-tasks/virtual-assistant": {
+      "category": "online-tasks",
+      "subcategory": "virtual-assistant"
+    },
+    "/services/online-tasks/organization": {
+      "category": "online-tasks",
+      "subcategory": "organization"
+    },
+    "/services/online-tasks/data-entry-clerk": {
+      "category": "online-tasks",
+      "subcategory": "data-entry-clerk"
+    },
+    "/services/online-tasks/computer-help": {
+      "category": "online-tasks",
+      "subcategory": "computer-help"
+    },
+    "/services/office/commercial-cleaning": {
+      "category": "office",
+      "subcategory": "commercial-cleaning"
+    },
+    "/services/office/conference-room": {
+      "category": "office",
+      "subcategory": "conference-room"
+    },
+    "/services/office/movers": {
+      "category": "office",
+      "subcategory": "movers"
+    },
+    "/services/office/supply-snack-delivery": {
+      "category": "office",
+      "subcategory": "supply-snack-delivery"
+    },
+    "/services/office/furniture-assembly-setup": {
+      "category": "office",
+      "subcategory": "furniture-assembly-setup"
+    },
+    "/services/office/organization-setup": {
+      "category": "office",
+      "subcategory": "organization-setup"
+    },
+    "/services/office/office-administration": {
+      "category": "office",
+      "subcategory": "office-administration"
+    },
+    "/services/office/office-interior-design": {
+      "category": "office",
+      "subcategory": "office-interior-design"
+    },
+    "/services/office/office-furniture-moving": {
+      "category": "office",
+      "subcategory": "office-furniture-moving"
+    },
+    "/services/office/office-mounting": {
+      "category": "office",
+      "subcategory": "office-mounting"
+    },
+    "/services/contactless/pick-up-delivery": {
+      "category": "contactless",
+      "subcategory": "pick-up-delivery"
+    },
+    "/services/contactless/prescription-delivery": {
+      "category": "contactless",
+      "subcategory": "prescription-delivery"
+    },
+    "/services/contactless/run-errands": {
+      "category": "contactless",
+      "subcategory": "run-errands"
+    },
+    "/services/contactless/grocery-shopping": {
+      "category": "contactless",
+      "subcategory": "grocery-shopping"
+    },
+    "/services/contactless/disinfecting-service": {
+      "category": "contactless",
+      "subcategory": "disinfecting-service"
+    },
+    "/services/contactless/drop-off-donations": {
+      "category": "contactless",
+      "subcategory": "drop-off-donations"
+    },
+    "/services/contactless/yard-work-removal": {
+      "category": "contactless",
+      "subcategory": "yard-work-removal"
+    },
+    "/services/contactless/virtual-assistant": {
+      "category": "contactless",
+      "subcategory": "virtual-assistant"
+    }
+  }
+}
