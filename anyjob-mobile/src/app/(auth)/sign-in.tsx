@@ -1,3 +1,4 @@
+import { signInWithGoogle } from "@/lib/google-auth";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
@@ -92,6 +93,7 @@ export default function SignInScreen() {
         loading={busy}
         disabled={!validEmail || !password}
       />
+      <Button title="Continue with Google" variant="secondary" disabled={busy} onPress={async()=>{setBusy(true);setErrorMessage("");try{if(await signInWithGoogle())router.replace((redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') && !redirectTo.includes('\\') ? redirectTo : '/(app)') as never);}catch(e){setErrorMessage(e instanceof Error?e.message:'Google sign-in failed.');}finally{setBusy(false);}}}/>
       <Link href="/(auth)/forgot-password" style={styles.link}>
         {copy("auth.sign_in.forgot_action", "Forgot password?")}
       </Link>

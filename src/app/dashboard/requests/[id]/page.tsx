@@ -1,4 +1,5 @@
 "use client";
+import { ServiceAnswers, type ServiceAnswer } from "@/components/shared/ServiceAnswers";
 
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Calendar, Clock, MapPin, ArrowLeft, User as UserIcon, MessageSquare, CheckCircle, XCircle, Clock3, Star, Gavel, ImageIcon } from "lucide-react";
@@ -21,6 +22,7 @@ interface ServiceInquiry {
   subcategory_slug: string;
   service_type: string;
   job_description: string;
+  fulfillment_mode?: string; service_answers?: ServiceAnswer[];
   preferred_date: string;
   preferred_time_start: string;
   preferred_time_end: string;
@@ -406,6 +408,7 @@ export default function RequestDetailPage() {
             <div className="bg-white rounded-xl p-6 border border-gray-200">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Job Description</h2>
               <p className="whitespace-pre-wrap text-gray-700 leading-relaxed">{requestDescription}</p>
+<ServiceAnswers mode={inquiry.fulfillment_mode} answers={inquiry.service_answers}/>
             </div>
 
             {/* Service Details */}

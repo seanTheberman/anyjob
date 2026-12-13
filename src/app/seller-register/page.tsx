@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressAutocomplete } from "@/components/location/AddressAutocomplete";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -52,6 +53,12 @@ type SellerRegistrationForm = {
 
 export default function SellerRegisterPage() {
   const router = useRouter();
+  const [existingAccount, setExistingAccount] = useState(false);
+  useEffect(() => { void createClient().auth.getUser().then(({data}) => {
+    if (!data.user) return;
+    setExistingAccount(true);
+    setFormData(p=>({...p,email:data.user!.email||"",firstName:p.firstName||data.user!.user_metadata?.given_name||"",lastName:p.lastName||data.user!.user_metadata?.family_name||""}));
+  }); },[]);
   const [formData, setFormData] = useState<SellerRegistrationForm>({
     firstName: "",
     lastName: "",
@@ -289,10 +296,12 @@ export default function SellerRegisterPage() {
       if (!formData.email.trim()) newErrors.email = "Email is required";
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = "Invalid email";
       if (!formData.phone.trim()) newErrors.phone = "Phone is required";
+      if (!existingAccount) {
       if (!formData.password) newErrors.password = "Password is required";
       else if (formData.password.length < 8) newErrors.password = "Minimum 8 characters";
       if (!formData.confirmPassword) newErrors.confirmPassword = "Confirmation is required";
       else if (formData.password !== formData.confirmPassword) newErrors.confirmPassword = "Passwords do not match";
+      }
     } else if (step === 3) {
       if (!formData.address.trim()) newErrors.address = "Address is required";
       if (!formData.city.trim()) newErrors.city = "City is required";
@@ -351,6 +360,7 @@ export default function SellerRegisterPage() {
             email: formData.email,
             phone: formData.phone,
             password: formData.password,
+            useExistingAccount: existingAccount,
             address: formData.address,
             city: formData.city,
             postalCode: formData.postalCode,
@@ -384,11 +394,11 @@ export default function SellerRegisterPage() {
 
         const data = await response.json();
 
-        if (response.ok && data.session) {
+        if (response.ok && (data.session || existingAccount)) {
           // Auto-login: Set the session in Supabase client
           const supabase = createClient();
           
-          await supabase.auth.setSession({
+          if (data.session) await supabase.auth.setSession({
             access_token: data.session.access_token,
             refresh_token: data.session.refresh_token,
           });
@@ -669,6 +679,7 @@ export default function SellerRegisterPage() {
                     <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                     <input
                       type="email"
+                      readOnly={existingAccount}
                       value={formData.email}
                       onChange={(e) => handleInputChange("email", e.target.value)}
                       className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
@@ -703,6 +714,7 @@ export default function SellerRegisterPage() {
                   </div>
                 </div>
 
+                {!existingAccount && <>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Password *
@@ -756,6 +768,7 @@ export default function SellerRegisterPage() {
                     )}
                   </div>
                 </div>
+                </>}
               </div>
             </div>
           )}
@@ -770,16 +783,7 @@ export default function SellerRegisterPage() {
                     Address *
                   </label>
                   <div className="relative">
-                    <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                    <input
-                      type="text"
-                      value={formData.address}
-                      onChange={(e) => handleInputChange("address", e.target.value)}
-                      className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                        errors.address ? "border-red-500" : "border-gray-300"
-                      }`}
-                      placeholder="12 O'Connell Street"
-                    />
+                    <AddressAutocomplete country={marketLocation.location?.countryCode||"IE"} value={formData.address} onChange={value=>handleInputChange("address",value)}/>
                     {errors.address && (
                       <p className="text-red-500 text-xs mt-1">{errors.address}</p>
                     )}

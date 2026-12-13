@@ -1,3 +1,6 @@
+import { supportsOnlineWork } from "@/lib/service-questions";
+import { ServiceFollowUp } from "@/components/service-follow-up";
+import { AddressAutocomplete } from "@/components/address-autocomplete";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -59,9 +62,9 @@ import { useAuth } from "@/providers/auth-provider";
 import { useAppTheme } from "@/providers/theme-provider";
 import { useMarketLocation } from "@/providers/market-location-provider";
 
-const TOTAL_STEPS = 9;
+const TOTAL_STEPS = 10;
 const PENDING_REQUEST_KEY = "anyjob-pending-request-draft";
-const REQUEST_DRAFT_VERSION = 2;
+const REQUEST_DRAFT_VERSION = 3;
 const REQUEST_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const STEP_COPY = [
   ["Choose a service", "Start with the type of help you need."],
@@ -69,6 +72,7 @@ const STEP_COPY = [
     "Specify your need",
     "Choose the closest match so providers can quote accurately.",
   ],
+  ["Online or at a location", "Choose how the work is delivered and answer the service questions."],
   ["Service and urgency", "Tell us how often and how soon you need help."],
   [
     "Describe the job",
@@ -82,6 +86,9 @@ const STEP_COPY = [
 ] as const;
 
 type Form = {
+  fulfillment_mode: string;
+  service_answers: Record<string,string|boolean>;
+  questionnaire_version: number;
   request_visibility: "public" | "private";
   category_slug: string;
   subcategory_slug: string;
@@ -240,6 +247,7 @@ function createInitialForm({
     preferred_time_end: "",
     flexible_timing: false,
     address: "",
+    fulfillment_mode: "", service_answers: {}, questionnaire_version: 1,
     city: "",
     postal_code: "",
     latitude: null,
@@ -359,6 +367,7 @@ export default function NewRequestScreen() {
     [initialCategory, initialSubcategory, params.custom_query, params.providerId],
   );
   const [step, setStep] = useState(initialStep);
+  const [followUpValid, setFollowUpValid] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState(false);
   const [discardConfirmVisible, setDiscardConfirmVisible] = useState(false);
@@ -409,7 +418,7 @@ export default function NewRequestScreen() {
 
       if (shouldResume && draft) {
         setForm({ ...initialForm, ...draft, work_images: [] });
-        setStep(Math.min(TOTAL_STEPS, Math.max(1, draft.step || 1)));
+        setStep(draft.version !== REQUEST_DRAFT_VERSION ? Math.min(3, Math.max(1, draft.step || 1)) : Math.min(TOTAL_STEPS, Math.max(1, draft.step || 1)));
         setRestoredDraft(true);
       } else {
         setForm(initialForm);
@@ -550,19 +559,20 @@ export default function NewRequestScreen() {
     if (step === 1 && !form.category_slug) return "Choose a service category.";
     if (step === 2 && !form.subcategory_slug && form.custom_tags.length === 0)
       return "Choose a service or add at least one custom job tag.";
-    if (step === 3 && (!form.service_type || !form.job_urgency))
+    if (step === 3 && !followUpValid) return "Choose online or at-location and complete the service questions.";
+    if (step === 4 && (!form.service_type || !form.job_urgency))
       return "Choose both the service type and urgency.";
-    if (step === 4 && meaningfulLength(form.job_title) < 3)
+    if (step === 5 && meaningfulLength(form.job_title) < 3)
       return "Enter a clear job title of at least 3 characters.";
-    if (step === 4 && meaningfulLength(form.job_description) < 10)
+    if (step === 5 && meaningfulLength(form.job_description) < 10)
       return "Describe the work in at least 10 meaningful characters.";
-    if (step === 5 && !isValidDate(form.preferred_date))
+    if (step === 6 && !isValidDate(form.preferred_date))
       return "Choose a valid date within the next 90 days using YYYY-MM-DD.";
-    if (step === 6 && (!form.address.trim() || !form.city.trim() || !form.location_token))
+    if (step === 7 && ((form.fulfillment_mode !== "online" && !form.address.trim()) || !form.city.trim() || !form.location_token))
       return "Enter the service address and verify your marketplace location.";
-    if (step === 7 && form.estimated_duration_hours === 0)
+    if (step === 8 && form.estimated_duration_hours === 0)
       return "Choose the estimated duration.";
-    if (step === 7 && !form.budget_range) return "Choose a budget range.";
+    if (step === 8 && !form.budget_range) return "Choose a budget range.";
     return null;
   };
 
@@ -793,6 +803,8 @@ export default function NewRequestScreen() {
           </View>
         );
       case 3:
+        return <ServiceFollowUp category={form.category_slug} subcategory={form.subcategory_slug} mode={form.fulfillment_mode} answers={form.service_answers} onMode={value=>setForm(p=>({...p,fulfillment_mode:value}))} onAnswers={value=>setForm(p=>({...p,service_answers:value}))} onValidity={setFollowUpValid}/>;
+      case 4:
         return (
           <View style={styles.sectionStack}>
             <OptionSection title={copy("request.service_type.title", "Service type")}>
@@ -831,7 +843,7 @@ export default function NewRequestScreen() {
             </OptionSection>
           </View>
         );
-      case 4:
+      case 5:
         return (
           <Card>
             <Field
@@ -854,7 +866,7 @@ export default function NewRequestScreen() {
             </Text>
           </Card>
         );
-      case 5:
+      case 6:
         return (
           <Card>
             <SchedulePickerField
@@ -894,7 +906,7 @@ export default function NewRequestScreen() {
             />
           </Card>
         );
-      case 6:
+      case 7:
         return (
           <View style={styles.sectionStack}>
             <Card>
@@ -932,11 +944,11 @@ export default function NewRequestScreen() {
                   else void locateCurrentArea();
                 }}
               />
-              <Field
+              {form.fulfillment_mode === "online" ? <Text>No street address is required for an online task.</Text> : <AddressAutocomplete
                 label="Full address"
                 value={form.address}
                 onChangeText={setText("address")}
-              />
+              />}
               <Field
                 label="City or town"
                 value={form.city}
@@ -974,7 +986,7 @@ export default function NewRequestScreen() {
             ) : null}
           </View>
         );
-      case 7:
+      case 8:
         return (
           <View style={styles.sectionStack}>
             <OptionSection title="Estimated duration">
@@ -1052,7 +1064,7 @@ export default function NewRequestScreen() {
             </Card>
           </View>
         );
-      case 8:
+      case 9:
         return (
           <Card>
             <View style={styles.locationIntro}>
@@ -1129,7 +1141,7 @@ export default function NewRequestScreen() {
             )}
           </Card>
         );
-      case 9:
+      case 10:
         return (
           <View style={styles.sectionStack}>
             {params.providerName ? (
@@ -1186,7 +1198,7 @@ export default function NewRequestScreen() {
               />
               <ReviewRow
                 label="Location"
-                value={[form.city, form.postal_code].filter(Boolean).join(", ")}
+                value={form.fulfillment_mode === "online" ? "Online" : [form.city, form.postal_code].filter(Boolean).join(", ")}
               />
               <ReviewRow
                 label="Scope"
@@ -1336,13 +1348,13 @@ export default function NewRequestScreen() {
       </View>
       <View style={styles.stepIntro}>
         <Text style={[styles.stepTitle, { color: colors.ink }]}>
-          {copy(`request.step.${step}.title`, STEP_COPY[step - 1][0])}
+          {step === 3 && !supportsOnlineWork(form.category_slug,form.subcategory_slug) ? "A few more details" : copy(`request.step.${step === 3 ? "followup" : step > 3 ? step - 1 : step}.title`, STEP_COPY[step - 1][0])}
         </Text>
         <Text style={[styles.stepSubtitle, { color: colors.muted }]}>
-          {copy(`request.step.${step}.subtitle`, STEP_COPY[step - 1][1])}
+          {step === 3 && !supportsOnlineWork(form.category_slug,form.subcategory_slug) ? "Tell us more about the work at your location." : copy(`request.step.${step === 3 ? "followup" : step > 3 ? step - 1 : step}.subtitle`, STEP_COPY[step - 1][1])}
         </Text>
       </View>
-      {params.providerName && step !== 9 ? (
+      {params.providerName && step !== 10 ? (
         <View
           style={[
             styles.selectedProvider,

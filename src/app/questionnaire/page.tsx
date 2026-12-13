@@ -51,6 +51,9 @@ import { CategoryIcon, SubcategoryIcon } from "@/components/shared/CategoryIcon"
 import type { User } from "@supabase/supabase-js";
 import { SHIFT_NICHES, WORK_TYPES, getShiftNiche } from "@/lib/shift-work";
 import { useMobileCameraCapture } from "@/hooks/useMobileCameraCapture";
+import { CATEGORIES, SUBCATEGORIES } from "@/lib/questionnaire/catalogue";
+import { ServiceFollowUp } from "@/components/shared/ServiceFollowUp";
+import { AddressAutocomplete } from "@/components/location/AddressAutocomplete";
 import { VerifiedLocationFields } from "@/components/location/VerifiedLocationFields";
 import { useVerifiedMarketLocation } from "@/hooks/useVerifiedMarketLocation";
 
@@ -70,83 +73,6 @@ interface Subcategory {
   category_id: string;
 }
 
-const CATEGORIES: Category[] = [
-  { id: "1", slug: "menage", name: "Cleaning", color: "#EC4899" },
-  { id: "2", slug: "bricolage", name: "Handyman", color: "#F59E0B" },
-  { id: "3", slug: "jardinage", name: "Gardening", color: "#22C55E" },
-  { id: "4", slug: "demenagement", name: "Moving", color: "#8B5CF6" },
-  { id: "5", slug: "enfants", name: "Childcare", color: "#F97316" },
-  { id: "6", slug: "animaux", name: "Pet care", color: "#14B8A6" },
-  { id: "7", slug: "informatique", name: "IT Support", color: "#6366F1" },
-  { id: "8", slug: "aide-domicile", name: "Home help", color: "#EF4444" },
-  { id: "9", slug: "cours-particuliers", name: "Private tutoring", color: "#0EA5E9" },
-  { id: "10", slug: "hiver", name: "Winter services", color: "#60A5FA" },
-];
-
-const SUBCATEGORIES: Record<string, Subcategory[]> = {
-  menage: [
-    { id: "m1", slug: "menage-regulier", name: "Regular cleaning", category_id: "1" },
-    { id: "m2", slug: "grand-menage", name: "Deep cleaning", category_id: "1" },
-    { id: "m3", slug: "nettoyage-vitres", name: "Window cleaning", category_id: "1" },
-    { id: "m4", slug: "repassage", name: "Ironing", category_id: "1" },
-    { id: "m5", slug: "nettoyage-apres-travaux", name: "End of construction cleaning", category_id: "1" },
-  ],
-  bricolage: [
-    { id: "b1", slug: "petite-reparation", name: "Small repair", category_id: "2" },
-    { id: "b2", slug: "montage-meubles", name: "Furniture assembly", category_id: "2" },
-    { id: "b3", slug: "pose-etageres", name: "Shelf mounting", category_id: "2" },
-    { id: "b4", slug: "peinture", name: "Painting", category_id: "2" },
-    { id: "b5", slug: "electricite", name: "Electrical", category_id: "2" },
-    { id: "b6", slug: "plomberie", name: "Plumbing", category_id: "2" },
-  ],
-  jardinage: [
-    { id: "j1", slug: "tondre-pelouse", name: "Lawn mowing", category_id: "3" },
-    { id: "j2", slug: "taille-haies", name: "Hedge trimming", category_id: "3" },
-    { id: "j3", slug: "desherbage", name: "Weeding", category_id: "3" },
-    { id: "j4", slug: "ramassage-feuilles", name: "Leaf picking", category_id: "3" },
-    { id: "j5", slug: "plantation", name: "Planting", category_id: "3" },
-  ],
-  demenagement: [
-    { id: "d1", slug: "aide-demenagement", name: "Moving help", category_id: "4" },
-    { id: "d2", slug: "transport", name: "Transport", category_id: "4" },
-    { id: "d3", slug: "emballage", name: "Packing", category_id: "4" },
-    { id: "d4", slug: "demontage-meubles", name: "Furniture disassembly", category_id: "4" },
-  ],
-  enfants: [
-    { id: "e1", slug: "babysitting", name: "Babysitting", category_id: "5" },
-    { id: "e2", slug: "sortie-ecole", name: "School pick-up", category_id: "5" },
-    { id: "e3", slug: "garde-vacances", name: "Holiday care", category_id: "5" },
-    { id: "e4", slug: "aide-devoirs", name: "Homework help", category_id: "5" },
-  ],
-  animaux: [
-    { id: "a1", slug: "promenade-chien", name: "Dog walking", category_id: "6" },
-    { id: "a2", slug: "garde-chien", name: "Dog sitting", category_id: "6" },
-    { id: "a3", slug: "garde-chat", name: "Cat sitting", category_id: "6" },
-    { id: "a4", slug: "visite-animaux", name: "Home visit", category_id: "6" },
-  ],
-  informatique: [
-    { id: "i1", slug: "depannage-pc", name: "PC Repair", category_id: "7" },
-    { id: "i2", slug: "installation-wifi", name: "WiFi Setup", category_id: "7" },
-    { id: "i3", slug: "cours-informatique", name: "IT Lessons", category_id: "7" },
-  ],
-  "aide-domicile": [
-    { id: "ad1", slug: "courses", name: "Errands", category_id: "8" },
-    { id: "ad2", slug: "preparation-repas", name: "Meal prep", category_id: "8" },
-    { id: "ad3", slug: "accompagnement", name: "Accompaniment", category_id: "8" },
-    { id: "ad4", slug: "lecture", name: "Reading", category_id: "8" },
-  ],
-  "cours-particuliers": [
-    { id: "cp1", slug: "maths", name: "Mathematics", category_id: "9" },
-    { id: "cp2", slug: "francais", name: "French", category_id: "9" },
-    { id: "cp3", slug: "anglais", name: "English", category_id: "9" },
-    { id: "cp4", slug: "musique", name: "Music", category_id: "9" },
-  ],
-  hiver: [
-    { id: "h1", slug: "babysitting-hiver", name: "Winter babysitting", category_id: "10" },
-    { id: "h2", slug: "garde-vacances-hiver", name: "Winter holiday care", category_id: "10" },
-    { id: "h3", slug: "dog-sitting-hiver", name: "Winter pet sitting", category_id: "10" },
-  ],
-};
 
 function getSubcategoryDisplayName(categorySlug: string, subcategorySlug: string) {
   if (subcategorySlug.startsWith("other-")) return "Other";
@@ -198,6 +124,9 @@ function buildCoarseLocationLabel(city: string, postalCode: string) {
 }
 
 interface FormData {
+  fulfillment_mode: string;
+  service_answers: Record<string, string | boolean>;
+  questionnaire_version: number;
   request_visibility: "public" | "private";
   category_slug: string;
   subcategory_slug: string;
@@ -275,6 +204,7 @@ type ShiftBusinessPostForm = {
 };
 
 const INITIAL_FORM_DATA: FormData = {
+  fulfillment_mode: "", service_answers: {}, questionnaire_version: 1,
   request_visibility: "public",
   category_slug: "",
   subcategory_slug: "",
@@ -312,7 +242,7 @@ const INITIAL_FORM_DATA: FormData = {
   work_images: [],
 };
 
-const TOTAL_STEPS = 9;
+const TOTAL_STEPS = 10;
 const SHIFT_TOTAL_STEPS = 5;
 
 function hasMeaningfulText(value: string) {
@@ -400,6 +330,7 @@ function ServiceQuestionnaireContent() {
   const isShiftQuestionnaire = searchParams.get("work_type") === "shifts";
 
   const [currentStep, setCurrentStep] = useState(1);
+  const [followUpValid, setFollowUpValid] = useState(false);
   const [formData, setFormData] = useState<FormData>(INITIAL_FORM_DATA);
   const [shiftAudience, setShiftAudience] = useState<ShiftAudience>("");
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
@@ -610,21 +541,23 @@ function ServiceQuestionnaireContent() {
       case 2:
         return !!formData.subcategory_slug;
       case 3:
-        return !!formData.service_type && !!formData.job_urgency;
+        return followUpValid;
       case 4:
+        return !!formData.service_type && !!formData.job_urgency;
+      case 5:
         return formData.job_title.trim().length >= 3 &&
           hasMeaningfulText(formData.job_title) &&
           formData.job_description.trim().length >= 10 &&
           hasMeaningfulText(formData.job_description);
-      case 5:
-        return !!formData.preferred_date;
       case 6:
-        return !!formData.address && !!formData.city && !!formData.location_token;
+        return !!formData.preferred_date;
       case 7:
-        return formData.estimated_duration_hours > 0 && !!formData.budget_range;
+        return (formData.fulfillment_mode === "online" || !!formData.address) && !!formData.city && !!formData.location_token;
       case 8:
-        return true; // Image upload step - always valid (optional)
+        return formData.estimated_duration_hours > 0 && !!formData.budget_range;
       case 9:
+        return true; // Image upload step - always valid (optional)
+      case 10:
         if (currentUser) {
           return true;
         }
@@ -898,6 +831,8 @@ function ServiceQuestionnaireContent() {
           />
         );
       case 3:
+        return <div className="space-y-6"><ServiceFollowUp category={formData.category_slug} subcategory={formData.subcategory_slug} mode={formData.fulfillment_mode} answers={formData.service_answers} onMode={value=>updateFormData("fulfillment_mode",value)} onAnswers={value=>updateFormData("service_answers",value)} onValidity={setFollowUpValid}/><div className="flex justify-between"><Button onClick={handlePrevious} variant="outline">Back</Button><Button disabled={!followUpValid} onClick={handleNext}>Continue</Button></div></div>;
+      case 4:
         return (
           <Step3ServiceType
             formData={formData}
@@ -908,7 +843,7 @@ function ServiceQuestionnaireContent() {
             selectedCustomJobName={selectedCustomJobName}
           />
         );
-      case 4:
+      case 5:
         return (
           <Step4JobDetails
             formData={formData}
@@ -917,7 +852,7 @@ function ServiceQuestionnaireContent() {
             onPrevious={handlePrevious}
           />
         );
-      case 5:
+      case 6:
         return (
           <Step5Schedule
             formData={formData}
@@ -926,7 +861,7 @@ function ServiceQuestionnaireContent() {
             onPrevious={handlePrevious}
           />
         );
-      case 6:
+      case 7:
         return (
           <Step6Location
             formData={formData}
@@ -939,7 +874,7 @@ function ServiceQuestionnaireContent() {
             onPrevious={handlePrevious}
           />
         );
-      case 7:
+      case 8:
         return (
           <Step7Scope
             formData={formData}
@@ -948,7 +883,7 @@ function ServiceQuestionnaireContent() {
             onPrevious={handlePrevious}
           />
         );
-      case 8:
+      case 9:
         return (
           <Step8Images
             formData={formData}
@@ -957,7 +892,7 @@ function ServiceQuestionnaireContent() {
             onPrevious={handlePrevious}
           />
         );
-      case 9:
+      case 10:
         return (
           <Step9Contact
             formData={formData}
@@ -2046,10 +1981,10 @@ function Step6Location({
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-          Where will the service take place?
+          {formData.fulfillment_mode === "online" ? "Verify your marketplace" : "Where will the service take place?"}
         </h2>
         <p className="text-gray-600 dark:text-gray-400">
-          Enter the full address. Providers only see the approximate area before quoting.
+          {formData.fulfillment_mode === "online" ? "Verify your marketplace country for this online task." : "Enter the full address. Providers only see the approximate area before quoting."}
         </p>
       </div>
 
@@ -2058,21 +1993,7 @@ function Step6Location({
           <VerifiedLocationFields location={location} loading={locationLoading} error={locationError} onRetry={retryLocation} />
         </div>
 
-        <div>
-          <Label>Full address</Label>
-          <div className="relative">
-            <MapPin className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-            <Textarea
-              placeholder="12 O'Connell Street, Apartment 4B..."
-              value={formData.address}
-              onChange={(e) => {
-                updateFormData("address", e.target.value);
-                updateFormData("coarse_location_label", buildCoarseLocationLabel(formData.city, formData.postal_code));
-              }}
-              className="min-h-[80px] pl-10 resize-none"
-            />
-          </div>
-        </div>
+        {formData.fulfillment_mode === "online" ? <p>This is an online task. No street address is required.</p> : <AddressAutocomplete value={formData.address} country={location?.countryCode || "IE"} onChange={value => updateFormData("address", value)} />}
 
       </div>
 
@@ -2082,7 +2003,7 @@ function Step6Location({
         </Button>
         <Button
           onClick={onNext}
-          disabled={!formData.address || !formData.city || !formData.location_token}
+          disabled={(formData.fulfillment_mode !== "online" && !formData.address) || !formData.city || !formData.location_token}
           className="bg-red-600 hover:bg-red-700 text-white px-8"
         >
           Continue <ArrowRight className="w-4 h-4 ml-2" />
@@ -2675,7 +2596,7 @@ function Step9Contact({
             {formData.preferred_date ? format(formData.preferred_date, "PPP", { locale: enUS }) : "-"}
           </p>
           <p>
-            <span className="font-medium">Location:</span> {formData.city}
+            <span className="font-medium">Location:</span> {formData.fulfillment_mode === "online" ? "Online" : formData.city}
           </p>
         </div>
       </div>

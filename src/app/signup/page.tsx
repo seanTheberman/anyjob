@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Eye, EyeOff, ArrowRight, Loader2, User, Briefcase } from "lucide-react";
+import { AddressAutocomplete } from "@/components/location/AddressAutocomplete";
 import { VerifiedLocationFields } from "@/components/location/VerifiedLocationFields";
 import { useVerifiedMarketLocation } from "@/hooks/useVerifiedMarketLocation";
 
 function safeRedirect(value: string | null) {
-    if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+    if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u001f]/.test(value)) return null;
     return value;
 }
 
@@ -36,6 +37,15 @@ function SignupPageContent() {
     );
     const signupRole = isBusinessRegistrationSignup ? "client" : role;
     const marketLocation = useVerifiedMarketLocation();
+
+    async function handleGoogleSignup() {
+        setError(null);
+        const next = signupRole === "provider" ? "/seller-register" : redirectTarget || "/";
+        try {
+            const { error } = await createClient().auth.signInWithOAuth({provider:"google",options:{redirectTo:`${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,scopes:"email profile"}});
+            if (error) setError("Google sign-in is currently unavailable. Please try email sign-up.");
+        } catch { setError("Could not reach Google. Please try again."); }
+    }
 
     async function handleSignup(e: React.FormEvent) {
         e.preventDefault();
@@ -64,26 +74,6 @@ function SignupPageContent() {
             return;
         }
         window.location.href = redirectTarget || "/login?registered=1";
-    }
-
-    async function handleGoogleSignup() {
-        if (!marketLocation.location || !marketLocation.token) {
-            setError("Allow location access before continuing with Google.");
-            return;
-        }
-        const supabase = createClient();
-        const callbackParams = new URLSearchParams({ role: signupRole });
-        if (redirectTarget) callbackParams.set("next", redirectTarget);
-        await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-                redirectTo: `${window.location.origin}/auth/callback?${callbackParams.toString()}`,
-                queryParams: {
-                    access_type: 'offline',
-                    prompt: 'consent',
-                },
-            },
-        });
     }
 
     return (
@@ -168,7 +158,7 @@ function SignupPageContent() {
                             </div>
                         )}
 
-                        <form onSubmit={handleSignup} className="space-y-4">
+                    <form onSubmit={handleSignup} className="space-y-4">
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <Input
@@ -211,14 +201,7 @@ function SignupPageContent() {
                                 />
                             </div>
                             <div>
-                                <Input
-                                    type="text"
-                                    placeholder="Street address"
-                                    value={address}
-                                    onChange={(e) => setAddress(e.target.value)}
-                                    required={signupRole === "client"}
-                                    className="h-11"
-                                />
+                                <AddressAutocomplete value={address} onChange={setAddress} country={marketLocation.location?.countryCode || "IE"} />
                             </div>
                             <VerifiedLocationFields
                                 location={marketLocation.location}

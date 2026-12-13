@@ -1,3 +1,4 @@
+import { ServiceAnswers, type ServiceAnswer } from "@/components/service-answers";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
@@ -176,6 +177,7 @@ export default function RequestDetailScreen() {
 
       <Card>
         <Text style={styles.heading}>Job description</Text>
+        <ServiceAnswers mode={item.fulfillment_mode} answers={item.service_answers}/>
         <Text style={styles.body}>
           {String(item.job_description || "").replace(/^Title:[^\n]*\n+/i, "")}
         </Text>

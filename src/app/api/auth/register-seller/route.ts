@@ -68,6 +68,11 @@ export async function POST(request: NextRequest) {
       locationToken || request.cookies.get("anyjob_market_location")?.value,
     );
 
+    const existingAccount = body.useExistingAccount === true
+      ? (await supabase.auth.getUser()).data.user : null;
+    if (body.useExistingAccount === true && (!existingAccount || existingAccount.email?.toLowerCase() !== cleanString(email).toLowerCase())) {
+      return NextResponse.json({error:"Sign in with the account you want to register."},{status:401});
+    }
     const providerAccountType = accountType === "business" || accountType === "agency" ? accountType : "individual";
     const providerBusinessName = cleanString(businessName);
     const providerWorkMode = workMode === "shift" || workMode === "both" ? workMode : "freelance";
@@ -83,7 +88,7 @@ export async function POST(request: NextRequest) {
     const dayRate = cleanNumber(preferredDayRate);
 
     // Validation
-    if (!firstName || !lastName || !email || !phone || !password || !address ||
+    if (!firstName || !lastName || !email || !phone || (!existingAccount && !password) || !address ||
         !location.city || !birthDate || !serviceCategory) {
       return NextResponse.json(
         { error: "All required fields must be filled" },
@@ -105,7 +110,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (password.length < 8) {
+    if (!existingAccount && password.length < 8) {
       return NextResponse.json(
         { error: "Password must be at least 8 characters long" },
         { status: 400 }
@@ -158,7 +163,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create auth user with Supabase Auth
-    const { data: authData, error: authError } = await supabase.auth.signUp({
+    const { data: authData, error: authError } = existingAccount ? {data:{user:existingAccount,session:null},error:null} : await supabase.auth.signUp({
       email: email.toLowerCase(),
       password: password,
       options: {
@@ -243,7 +248,7 @@ export async function POST(request: NextRequest) {
           terms_accepted: termsAccepted,
           newsletter_subscribed: newsletterAccepted || false,
           status: 'pending',
-          email_verified: false,
+          email_verified: Boolean(existingAccount?.email_confirmed_at),
           phone_verified: false,
           background_check_status: 'pending'
         }
@@ -344,7 +349,7 @@ export async function POST(request: NextRequest) {
         marketing_consent_at: newsletterAccepted === true ? new Date().toISOString() : null,
       }, { onConflict: "user_id" });
 
-    await upsertCustomAuthUser({
+    if (!existingAccount) await upsertCustomAuthUser({
       supabaseUserId: authData.user.id,
       email: email.toLowerCase(),
       password,
@@ -357,7 +362,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    const verificationEmail = await invokeEmailFunction({
+    const verificationEmail = existingAccount?.email_confirmed_at ? {ok:true} : await invokeEmailFunction({
       functionName: "email-verification",
       payload: {
         tenantSlug: "default",

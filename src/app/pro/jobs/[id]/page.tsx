@@ -1,4 +1,5 @@
 "use client";
+import { ServiceAnswers, type ServiceAnswer } from "@/components/shared/ServiceAnswers";
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -51,6 +52,7 @@ interface JobDetails {
   id: string;
   title: string;
   description: string;
+  fulfillmentMode?: string; serviceAnswers?: ServiceAnswer[];
   client: {
     name: string;
     email?: string;
@@ -394,6 +396,7 @@ export default function JobDetailsPage() {
             <section className="rounded-lg border border-slate-200 bg-white p-7">
               <h2 className="text-2xl font-black text-blue-950">Details</h2>
               <p className="mt-5 whitespace-pre-wrap text-lg leading-8 text-slate-700">{job.description}</p>
+<ServiceAnswers mode={job.fulfillmentMode} answers={job.serviceAnswers}/>
               <div className="mt-7 grid gap-4 md:grid-cols-2">
                 <div className="rounded-lg bg-slate-50 p-4">
                   <p className="text-xs font-black uppercase tracking-wide text-slate-500">Materials</p>

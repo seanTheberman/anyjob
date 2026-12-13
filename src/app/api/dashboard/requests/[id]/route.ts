@@ -126,9 +126,12 @@ export async function GET(
       return NextResponse.json({ error: imageError.message }, { status: 500 });
     }
 
+    const {data: answerRecord, error: answerError} = await admin.from("inquiry_service_answers").select("answers").eq("inquiry_id",id).maybeSingle();
+    if (answerError) throw answerError;
     return NextResponse.json({
       inquiry: {
         ...inquiry,
+        service_answers: answerRecord?.answers || inquiry.service_answers || [],
         provider_id: acceptedBid?.provider_id || null,
         accepted_bid_id: acceptedBid?.id || null,
         visit_verification_code: acceptedBid?.visit_verification_code || null,

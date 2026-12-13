@@ -74,8 +74,12 @@ export async function GET(request: NextRequest) {
       privateQuery = privateQuery.eq("category_slug", category);
     }
     if (city) {
-      publicQuery = publicQuery.ilike("city", `%${city}%`);
-      privateQuery = privateQuery.ilike("city", `%${city}%`);
+      // Online work remains visible regardless of the provider's city.
+      const cityTerm = city.replace(/[^\p{L}\p{N} -]/gu, "").slice(0,100);
+      if (cityTerm) {
+        publicQuery = publicQuery.or(`fulfillment_mode.eq.online,city.ilike.%${cityTerm}%`);
+        privateQuery = privateQuery.or(`fulfillment_mode.eq.online,city.ilike.%${cityTerm}%`);
+      }
     }
 
     const [publicResult, privateResult] = await Promise.all([publicQuery, privateQuery]);
@@ -167,6 +171,7 @@ export async function GET(request: NextRequest) {
 
         return {
           ...safeJob,
+          city: job.fulfillment_mode === "online" ? "Online" : job.city,
           anyjob_select: isAnyJobSelect,
           admin_posted: job.admin_posted === true,
           address: coarseLabel || "Approximate location shared after quote",

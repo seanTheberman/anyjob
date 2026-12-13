@@ -1,3 +1,4 @@
+import { ServiceAnswers, type ServiceAnswer } from "@/components/service-answers";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Image } from "expo-image";
@@ -68,6 +69,7 @@ type JobDetails = {
   id: string;
   title: string;
   description: string;
+  fulfillmentMode?: string; serviceAnswers?: ServiceAnswer[];
   client?: {
     name?: string;
     rating?: number;
@@ -204,6 +206,7 @@ function cachedJobDetails(row: Record<string, any>): JobDetails {
     id: String(row.id),
     title,
     description: description || "No description provided",
+    fulfillmentMode: row.fulfillment_mode, serviceAnswers: row.service_answers,
     budget: {
       min: Number(row.budget_range_min || 0),
       max: Number(row.budget_range_max || 0),
@@ -472,6 +475,7 @@ export default function JobDetailScreen() {
       ) : null}
 
       <CoarseAreaPreview job={job} />
+      <ServiceAnswers mode={job.fulfillmentMode} answers={job.serviceAnswers}/>
 
       <Card>
         <SectionTitle title="Details" />

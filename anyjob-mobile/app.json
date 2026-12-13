@@ -2,7 +2,7 @@
   "expo": {
     "name": "AnyJob",
     "slug": "anyjob-mobile",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/images/anyjob-icon-v2.png",
     "scheme": "anyjob",
@@ -10,7 +10,7 @@
     "ios": {
       "icon": "./assets/images/anyjob-icon-v2.png",
       "bundleIdentifier": "ie.anyjob.ios",
-      "buildNumber": "13",
+      "buildNumber": "14",
       "associatedDomains": [
         "applinks:www.anyjob.ie",
         "applinks:anyjob.ie"
@@ -60,7 +60,7 @@
           ]
         }
       ],
-      "versionCode": 13,
+      "versionCode": 14,
       "package": "ie.anyjob.mobile"
     },
     "web": {

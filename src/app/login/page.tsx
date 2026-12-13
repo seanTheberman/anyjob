@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, User, Briefcase } from "lucide-react";
 
 function safeRedirect(value: string | null) {
-    if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
+    if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
     return value;
 }
 
@@ -59,6 +59,9 @@ export default function LoginPage() {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
+        if (new URLSearchParams(window.location.search).get("error") === "auth_callback_error") {
+            setError("Google sign-in could not be completed. Please try again.");
+        }
         let mounted = true;
         const supabase = createClient();
 
@@ -135,13 +138,11 @@ export default function LoginPage() {
     }
 
     async function handleGoogleLogin() {
-        const supabase = createClient();
-        await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-                redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectTarget)}`,
-            },
-        });
+        setError(null);
+        try {
+            const { error } = await createClient().auth.signInWithOAuth({provider:"google",options:{redirectTo:`${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectTarget)}`,scopes:"email profile"}});
+            if (error) setError("Google sign-in is currently unavailable. Please try again or use email sign-in.");
+        } catch { setError("Could not reach Google sign-in. Please try again."); }
     }
 
     return (

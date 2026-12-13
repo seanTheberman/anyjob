@@ -1,3 +1,4 @@
+import { supportsOnlineWork, validateAnswers } from "@/lib/questionnaire/questions";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -75,7 +76,8 @@ export async function POST(request: NextRequest) {
   const title = text(value(body, "job_title", "title"));
   const description = text(value(body, "job_description", "description"));
   const preferredDate = text(value(body, "preferred_date", "preferredDate"));
-  const address = text(body.address);
+  const mode = text(body.fulfillment_mode) || "in_person";
+  const address = mode === "online" ? "Online" : text(body.address);
   const city = location.city;
   const duration = number(
     value(body, "estimated_duration_hours", "durationHours"),
@@ -89,6 +91,8 @@ export async function POST(request: NextRequest) {
   const preferredPackageTier = text(value(body, "preferredPackageTier", "preferred_package_tier"));
 
   const validationError =
+    (!["online", "in_person"].includes(mode) && "Choose online or at-location work.") ||
+    (mode === "online" && !supportsOnlineWork(category,subcategory) && "This service requires a provider at the job location.") ||
     (!category && "Choose a service category.") ||
     (!subcategory && "Choose a service within the selected category.") ||
     (!serviceType && "Choose a service type.") ||
@@ -167,6 +171,14 @@ export async function POST(request: NextRequest) {
         .filter(Boolean)
         .join(" - ")
     : "";
+  let serviceAnswers: { questionId: string; label: string; answer: string | boolean }[] = [];
+  if (body.questionnaire_version === 1) {
+    const {data: questions, error: questionError} = await admin.from("service_questions").select("*").eq("category_slug", category).eq("is_active",true).order("display_order");
+    if (questionError) return NextResponse.json({error:"Could not validate service questions. Please retry."},{status:503});
+    const validated = validateAnswers((questions || []).filter((q:any)=>!q.subcategory_slug || q.subcategory_slug === subcategory),body.service_answers);
+    if (validated.error) return NextResponse.json({error:validated.error},{status:400});
+    serviceAnswers = validated.snapshot;
+  }
   const storedDescription = [
     title,
     description,
@@ -198,6 +210,8 @@ export async function POST(request: NextRequest) {
             .slice(0, 8)
         : [],
       service_type: serviceType,
+      fulfillment_mode: mode,
+      service_answers: serviceAnswers,
       job_description: storedDescription,
       job_urgency: urgency,
       preferred_date: preferredDate,

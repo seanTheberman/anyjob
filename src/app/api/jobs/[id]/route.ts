@@ -272,11 +272,19 @@ export async function GET(
     const coarseLabel = job.coarse_location_label || [job.city, coarsePostalCode(job.postal_code)].filter(Boolean).join(', ');
     const isAnyJobSelect = isAnyJobSelectInquiry(job);
 
+    let serviceAnswers = job.service_answers || [];
+    if (user && (showContact || job.user_id === user.id)) {
+      const {data: record, error: answerError} = await adminSupabase.from("inquiry_service_answers").select("answers").eq("inquiry_id",jobId).maybeSingle();
+      if (answerError) throw answerError;
+      serviceAnswers = record?.answers || serviceAnswers;
+    }
     // Transform the data to match the expected format
     const transformedJob = {
       id: job.id,
       title: jobTitleFromInquiry(job),
       description: jobDescriptionFromInquiry(job),
+      fulfillmentMode: job.fulfillment_mode || "in_person",
+      serviceAnswers,
       client: {
         name: isAnyJobSelect ? "AnyJob Select" : `${job.first_name} ${job.last_name}`,
         email: user && showContact ? job.email : undefined, // Only after bid accepted
@@ -292,7 +300,7 @@ export async function GET(
       },
       location: {
         address: showContact ? (job.address || 'Address not provided') : (coarseLabel || 'Approximate location only'),
-        city: job.city || 'Unknown',
+        city: job.fulfillment_mode === 'online' ? 'Online' : job.city || 'Unknown',
         postalCode: showContact ? (job.postal_code || '') : coarsePostalCode(job.postal_code),
         coarseLabel,
         latitude: showContact ? job.latitude : job.coarse_latitude,

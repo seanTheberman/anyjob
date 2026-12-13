@@ -1,6 +1,9 @@
 // Explicit isolated suites only. Live QA scripts are never run by this command.
 const { spawnSync } = require('node:child_process');
 const suites = [
+  "test-service-questions.cjs",
+  "test-locationiq-autocomplete.cjs",
+  "test-google-auth.cjs",
   "test-admin-select-location.cjs",
   "test-auth-email-links.cjs",
   "test-webhook-provisioning.cjs",

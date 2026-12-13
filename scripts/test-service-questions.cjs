@@ -1,0 +1,54 @@
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const ts=require('typescript');
+const {PGlite}=require('@electric-sql/pglite');
+function load(file,mocks={}){const m={exports:{}};new Function('exports','require','module',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m.exports,n=>n in mocks?mocks[n]:require(n),m);return m.exports;}
+(async()=>{
+ const {validateAnswers,supportsOnlineWork}=load('src/lib/questionnaire/questions.ts');
+ for (const [category,service] of [['menage','menage-regulier'],['demenagement','transport'],['jardinage','tondre-pelouse'],['enfants','babysitting'],['informatique','installation-wifi'],['bricolage','peinture'],['animaux','promenade-chien']]) assert.equal(supportsOnlineWork(category,service),false);
+ for (const [category,service] of [['cours-particuliers','maths'],['enfants','aide-devoirs'],['informatique','cours-informatique'],['custom','custom-job']]) assert.equal(supportsOnlineWork(category,service),true);
+ const q=(id,type,required=true,options=null)=>({id,label:id,field_type:type,required,options});
+ const questions=[q('amount','number'),q('supplies','toggle'),q('service','select',true,['Clean','Repair']),q('address','text')];
+ const values={amount:'0',supplies:false,service:'Clean',address:'Private street address'};
+ assert.equal(validateAnswers(questions,values).error,null);
+ assert.equal(validateAnswers(questions,values).snapshot[3].private,true);
+ assert.equal(validateAnswers(questions,values).snapshot[1].answer,false);
+ for(const bad of [{...values,amount:'NaN'},{...values,amount:'-1'},{...values,service:'Unknown'},{...values,supplies:'false'},{...values,address:' '},{}])assert.ok(validateAnswers(questions,bad).error);
+ assert.equal(validateAnswers(questions,{...values,unrelated:'ignored'}).snapshot.length,4);
+ assert.equal(fs.readFileSync('src/lib/questionnaire/questions.ts','utf8'),fs.readFileSync('anyjob-mobile/src/lib/service-questions.ts','utf8'));
+ let authorized=false,write=null,audit=null;
+ const questionData={category_slug:'menage',subcategory_slug:null,question_key:'supplies',label:'Bring supplies?',field_type:'toggle',placeholder:null,options:null,required:true,display_order:1,is_active:true};
+ const adminRoute=load('src/app/api/admin/service-questions/route.ts',{'@/lib/auth/admin-api':{getAdminApiUser:async()=>authorized?{id:'admin'}:null,adminForbidden:()=>new Response('{}',{status:403}),logAdminAction:async v=>{audit=v;}},'@/lib/supabase/admin':{createAdminSupabaseClient:()=>({from:()=>{const q={insert:v=>{write=v;return q;},update:v=>{write=v;return q;},eq:()=>q,select:()=>q,single:async()=>({data:{id:'22222222-2222-4222-8222-222222222222',...write}})};return q;}})}});
+ const post=data=>adminRoute.POST(new Request('http://localhost/api/admin/service-questions',{method:'POST',body:JSON.stringify(data)}));
+ assert.equal((await post(questionData)).status,403);assert.equal(write,null);
+ authorized=true;assert.equal((await post({...questionData,field_type:'select',options:['Same','Same']})).status,400);assert.equal(write,null);
+ assert.equal((await post(questionData)).status,200);assert.equal(write.required,true);assert.equal(audit.action,'service_questions.create');
+ assert.equal((await post({...questionData,id:'22222222-2222-4222-8222-222222222222',is_active:false})).status,200);assert.equal(write.is_active,false);assert.equal(audit.action,'service_questions.update');
+ const db=new PGlite();
+ try {
+ await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;create role service_role;
+ create function auth.role() returns text language sql as $$select current_setting('request.jwt.claim.role',true)$$;
+ create table eloo_profiles(id uuid,role text);create table user_profiles(id uuid,role text);
+ create table user_market_locations(user_id uuid,country_code text,country_name text,region text,city text,postal_code text,coarse_latitude numeric,coarse_longitude numeric,accuracy_meters int,verified_at timestamptz);
+ create table service_questions(id uuid);
+ create table service_inquiries(id uuid primary key,user_id uuid,admin_posted bool,anyjob_select bool,admin_posted_by uuid,country_code text,country text,city text,region text,postal_code text,address text,latitude numeric,longitude numeric,coarse_location_label text,coarse_latitude numeric,coarse_longitude numeric,location_accuracy_meters int,location_verified_at timestamptz);
+ insert into user_market_locations(user_id,country_code,country_name,city,postal_code,coarse_latitude,coarse_longitude) values('11111111-1111-4111-8111-111111111111','IE','Ireland','Dublin','D01 ABC',53,-6);`);
+ await db.exec(fs.readFileSync('supabase/migrations/20261213091000_service_question_configuration.sql','utf8'));
+ const id='22222222-2222-4222-8222-222222222222';
+ await db.exec("set request.jwt.claim.role='service_role'");
+ await db.query('insert into service_inquiries(id,user_id,address,fulfillment_mode,service_answers) values($1,$2,$3,$4,$5)',[id,'11111111-1111-4111-8111-111111111111','Hidden address','online',JSON.stringify(validateAnswers(questions,values).snapshot)]);
+ let row=(await db.query('select * from service_inquiries')).rows[0];
+ assert.equal(row.address,'Online');assert.equal(row.postal_code,null);assert.equal(row.coarse_latitude,null);assert.equal(row.country_code,'IE');assert.equal(row.service_answers.length,3);assert.ok(!JSON.stringify(row).includes('Private street'));
+ assert.equal((await db.query('select answers from inquiry_service_answers')).rows[0].answers.length,4);
+ assert.equal((await db.query("select has_table_privilege('authenticated','inquiry_service_answers','SELECT') as allowed")).rows[0].allowed,false);
+ await db.exec("set request.jwt.claim.role='authenticated'");
+ await assert.rejects(db.query('update service_inquiries set service_answers=$1 where id=$2',[JSON.stringify([{answer:'injected'}]),id]),/request API/);
+ await db.exec("set request.jwt.claim.role='service_role'");
+ await assert.rejects(db.query('update service_inquiries set fulfillment_mode=$1 where id=$2',['invalid',id]),/check constraint/);
+ await db.query('update service_inquiries set fulfillment_mode=$1 where id=$2',['in_person',id]);
+ await db.query('update service_inquiries set fulfillment_mode=$1,address=$2 where id=$3',['online','Leak',id]);
+ assert.equal((await db.query('select address from service_inquiries')).rows[0].address,'Online');
+ await db.query('delete from service_inquiries where id=$1',[id]);assert.equal((await db.query('select * from inquiry_service_answers')).rows.length,0);
+ console.log('PASS: required answers, false/zero values, option tampering, native parity, atomic private snapshots, denied direct reads/writes, online address clearing and legacy mode default.');
+ }finally{await db.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
