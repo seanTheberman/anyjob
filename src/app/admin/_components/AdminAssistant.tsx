@@ -3,6 +3,8 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { Bot, CheckCircle2, ListChecks, Loader2, MessageSquare, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 
+import { useRouter } from "next/navigation";
+import { CATEGORIES, SUBCATEGORIES } from "@/lib/questionnaire/catalogue";
 import { cn } from "@/lib/utils";
 
 type ChatRole = "user" | "assistant";
@@ -15,7 +17,7 @@ type ChatMessage = {
 };
 
 type PendingAction = {
-  operation: "update_record" | "insert_record";
+  operation: "update_record" | "insert_record" | "move_question" | "admin_action";
   table: string;
   id?: string;
   values: Record<string, unknown>;
@@ -27,11 +29,14 @@ type AssistantResponse = {
   rows?: Array<Record<string, unknown>>;
   pendingAction?: PendingAction;
   error?: string;
+  code?: string;
+  reference?: string;
 };
 
 const starterPrompts = [
   "Who needs KYC review?",
-  "Did any providers upload KYC documents?",
+  "Show Cleaning service questions",
+  "What admin actions can you perform?",
   "How many live jobs are there?",
   "Which live jobs have no quotes?",
   "How many jobs came in today?",
@@ -111,28 +116,17 @@ function PendingActionCard({
           <p className="mt-1 text-xs leading-5 text-amber-800">{action.reason || "The assistant prepared this change."}</p>
         </div>
       </div>
-      <dl className="mt-3 grid gap-2 rounded-md bg-white/70 p-2 text-xs">
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-amber-700">Table</dt>
-          <dd className="mt-0.5 break-all font-mono text-amber-950">{action.table}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-amber-700">Operation</dt>
-          <dd className="mt-0.5 font-mono text-amber-950">{action.operation}</dd>
-        </div>
-        {action.id ? (
-          <div>
-            <dt className="font-semibold uppercase tracking-wide text-amber-700">Record</dt>
-            <dd className="mt-0.5 break-all font-mono text-amber-950">{action.id}</dd>
-          </div>
-        ) : null}
-        <div>
-          <dt className="font-semibold uppercase tracking-wide text-amber-700">Values</dt>
-          <dd className="mt-0.5 max-h-32 overflow-auto rounded bg-amber-100/70 p-2 font-mono text-amber-950">
-            {JSON.stringify(action.values, null, 2)}
-          </dd>
-        </div>
-      </dl>
+      <div className="mt-3 rounded-md bg-white/70 p-3 text-xs">
+        <p className="font-semibold">{action.operation === "move_question" ? "Reorder service question" : action.table === "service_questions" ? action.operation === "insert_record" ? "Add service question" : "Edit service question" : action.table.replaceAll("_"," ")}</p>
+        <dl className="mt-2 grid gap-2">{Object.entries(action.values).map(([key,value]) => {
+          const labels:Record<string,string>={label:"Question",is_active:"Active",required:"Answer required",field_type:"Answer type",display_order:"Display order",position:"New position",category_slug:"Category",subcategory_slug:"Service",question_key:"Question reference",options:"Answer options",placeholder:"Hint",excluded_subcategory_slugs:"Excluded services"};
+          let shown=displayValue(value);
+          if(key === "category_slug") shown=CATEGORIES.find(c=>c.slug===value)?.name || (value === "custom" ? "Custom job" : shown);
+          if(key === "subcategory_slug") shown=value ? Object.values(SUBCATEGORIES).flat().find(s=>s.slug===value)?.name || shown : "All services in the category";
+          if(Array.isArray(value)) shown=value.map(v=>typeof v === "object" ? JSON.stringify(v) : String(v)).join(", ") || "None";
+          return <div key={key}><dt className="font-semibold text-amber-700">{labels[key] || key.replaceAll("_"," ")}</dt><dd className="mt-0.5 break-words whitespace-pre-wrap">{shown}</dd></div>;
+        })}</dl>
+      </div>
       <div className="mt-3 flex gap-2">
         <button
           type="button"
@@ -156,7 +150,12 @@ function PendingActionCard({
   );
 }
 
+function responseError(payload:AssistantResponse, fallback:string) {
+  return `${payload.error || fallback}${payload.code ? ` (${payload.code})` : ""}${payload.reference ? ` — Reference: ${payload.reference}` : ""}`;
+}
+
 export function AdminAssistant() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
@@ -172,7 +171,7 @@ export function AdminAssistant() {
 
   async function askAssistant(prompt: string) {
     const text = prompt.trim();
-    if (!text || pending) return;
+    if (!text || pending || confirmingId) return;
 
     const nextMessages: ChatMessage[] = [...messages, { id: newId(), role: "user", content: text }];
     setMessages(nextMessages);
@@ -183,8 +182,9 @@ export function AdminAssistant() {
       const response = await fetch("/api/admin/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(110000),
         body: JSON.stringify({
-          messages: nextMessages.map((message) => ({ role: message.role, content: message.content })),
+          messages: nextMessages.map((message) => ({ role: message.role, content: message.content + (message.rows?.length ? `\nPrevious results: ${JSON.stringify(message.rows).slice(0,6000)}` : "") })),
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as AssistantResponse;
@@ -193,11 +193,13 @@ export function AdminAssistant() {
         {
           id: newId(),
           role: "assistant",
-          content: response.ok ? payload.message || "Done." : payload.error || "The assistant could not complete that.",
+          content: response.ok ? payload.message || "Done." : responseError(payload,"The assistant could not complete that."),
           rows: payload.rows,
           pendingAction: payload.pendingAction,
         },
       ]);
+    } catch (error) {
+      setMessages(current => [...current,{id:newId(),role:"assistant",content:error instanceof Error && ["TimeoutError","AbortError"].includes(error.name) ? "The assistant timed out. Retry your instruction." : "Network request failed. Check your connection and retry."}]);
     } finally {
       setPending(false);
       requestAnimationFrame(() => inputRef.current?.focus());
@@ -205,7 +207,7 @@ export function AdminAssistant() {
   }
 
   async function confirmAction(messageId: string, action: PendingAction) {
-    if (confirmingId) return;
+    if (confirmingId || pending) return;
     setConfirmingId(messageId);
 
     try {
@@ -216,14 +218,17 @@ export function AdminAssistant() {
       });
       const payload = (await response.json().catch(() => ({}))) as AssistantResponse;
       setMessages((current) => [
-        ...current.map((message) => (message.id === messageId ? { ...message, pendingAction: undefined } : message)),
+        ...current.map((message) => (message.id === messageId && response.ok ? { ...message, pendingAction: undefined } : message)),
         {
           id: newId(),
           role: "assistant",
-          content: response.ok ? payload.message || "Change applied." : payload.error || "The change failed.",
+          content: response.ok ? payload.message || "Change applied." : responseError(payload,"The change failed."),
           rows: payload.rows,
         },
       ]);
+    if(response.ok) { window.dispatchEvent(new CustomEvent("anyjob:admin-data-changed")); router.refresh(); }
+    } catch {
+      setMessages(current => [...current,{id:newId(),role:"assistant",content:"Connection lost while applying the change. Check the current record before retrying; the server may have completed it."}]);
     } finally {
       setConfirmingId(null);
     }

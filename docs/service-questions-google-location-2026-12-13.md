@@ -44,3 +44,13 @@ Production commit cfb7643 was verified READY through GitHub/Vercel. Live questio
 - Catalogue migration and reorder migration applied to the existing AnyJob Supabase project. No new hosting destination created.
 - Validation: 55 isolated regression suites, web/native TypeScript, production Next build; browser confirmed Car Washing shows three relevant questions and IT Support remains selected after selecting Device type.
 - Native build 15 (version 1.0.8) includes this expanded catalogue. Build 14 artifacts predate this expansion.
+
+## AnyJob Brain admin capability update
+
+- Added question create/edit/hide/restore/atomic reorder, with the same category/service/option validation as the editor. Question updates preserve historical answers; UI saves detect stale versions.
+- Added validated workflow adapters for jobs, user access flags, provider KYC, business review, support replies/assignment, safety reports, review removal, web/app content draft/publish/rollback, marketplace settings, admin-posted jobs and failed notification retry. These reuse the existing admin handlers rather than skipping their checks or notification logic.
+- Added reads for content/revisions, audit history, safety reports and notification dispatch errors, and blog draft/publish fields. Payments remain readable; refunds retain the dedicated payment screen's confirmation. Media upload, broadcasts, app builds, deployments and credentials remain dedicated interfaces; the assistant does not claim those powers.
+- Requests can read records and prepare a change in one instruction. Invalid/placeholder IDs and uneditable fields are rejected. Writes still show a review card before applying. Failed confirmations remain retryable, network failures are surfaced and successful changes refresh the page data.
+- Error responses identify validation fields, permission/not-found/conflict conditions, provider HTTP codes and a server reference without exposing credentials or stack traces. A failing Hugging Face fallback no longer masks the actual Groq error.
+- Real-provider discovery showed the former Llama model unavailable (404). GPT-OSS 120B/20B are available on the existing Groq account. Model requests use native action arguments, bounded context and an alternate Groq model for unavailable/rate-limited/invalid action responses. Hugging Face is used only when Groq is not configured.
+- Live checks: model resolved Car Washing's existing question ID and proposed the correct rename; a hidden QA question was created, edited, reordered and kept hidden, then removed. No public QA question was activated. Mock checks cover provider format recovery, rate-limit error preservation and already-hidden no-op handling.

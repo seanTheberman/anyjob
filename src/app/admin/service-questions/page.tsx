@@ -31,8 +31,9 @@ export default function ServiceQuestionsAdmin() {
     }).catch(error => { if (active) setMessage(error.message); })
       .finally(() => { if (active) setLoading(false); });
     void refresh();
-    window.addEventListener("anyjob:admin-data-changed", refresh);
-    return () => { active = false; window.removeEventListener("anyjob:admin-data-changed", refresh); };
+    const assistantRefresh = () => { setMessage("Questions updated by the assistant. Select a question to load its latest version."); void refresh(); };
+    window.addEventListener("anyjob:admin-data-changed", assistantRefresh);
+    return () => { active = false; window.removeEventListener("anyjob:admin-data-changed", assistantRefresh); };
   }, []);
 
   function showEditor(next: Draft) {

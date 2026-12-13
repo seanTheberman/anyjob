@@ -372,16 +372,20 @@ export async function markAllAdminNotificationsRead() {
   revalidatePath("/admin/notifications");
 }
 
-export async function retryFailedNotification(formData: FormData) {
-  "use server";
-  const admin = await requireAdmin();
-  const id = String(formData.get("dispatch_id") || "");
+export async function queueFailedNotification(id: string, actorId: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Invalid notification identifier");
   const client = createAdminSupabaseClient() as never as { from(table: string): any };
   const { data, error } = await client.from("notification_dispatch_events")
     .update({ status: "pending", attempts: 0, available_at: new Date().toISOString(), lease_token: null, last_error: null })
     .eq("id", id).eq("status", "dead_letter").select("id").maybeSingle();
   if (error) throw new Error("The notification could not be queued for retry");
-  if (data) await logAdminAction({ actorId: admin.id, action: "notifications.retry", targetType: "notification_dispatch_events", targetId: id });
+  if (data) await logAdminAction({ actorId, action: "notifications.retry", targetType: "notification_dispatch_events", targetId: id });
+  return Boolean(data);
+}
+
+export async function retryFailedNotification(formData: FormData) {
+  "use server";
+  const admin = await requireAdmin();
+  await queueFailedNotification(String(formData.get("dispatch_id") || ""), admin.id);
   revalidatePath("/admin/notifications");
 }
