@@ -1,12 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { Ellipsis } from "lucide-react";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
 import { CATEGORIES as GLOBAL_CATEGORIES, getUserLanguageAndCountry } from "@/lib/categories";
-import { SERVICE_CATEGORY_CONTENT } from "@/lib/mobile-content/service-categories";
+import { MAIN_SERVICE_CATEGORY_CONTENT } from "@/lib/mobile-content/service-categories";
 import { useEffect, useMemo, useState } from "react";
 
-const CATEGORIES = SERVICE_CATEGORY_CONTENT.map(item => ({slug:item.webSlug,contentKey:item.key,color:GLOBAL_CATEGORIES.find(c=>c.slug===item.webSlug)?.color || "#DC2626"}));
+const CATEGORIES = MAIN_SERVICE_CATEGORY_CONTENT
+    .filter(({ key }) => key !== "tutoring")
+    .map(({ key, webSlug, defaultName, defaultIcon }) => ({
+        contentKey: key,
+        slug: webSlug,
+        defaultName,
+        defaultIcon,
+        color: GLOBAL_CATEGORIES.find(({ slug }) => slug === webSlug)?.color || "#DC2626",
+    }));
 
 export function CategoryBar() {
     const [language, setLanguage] = useState("en");
@@ -41,7 +50,7 @@ export function CategoryBar() {
         };
     }, []);
 
-    const getLocalizedName = (slug: string, contentKey: string) => {
+    const getLocalizedName = ({ slug, contentKey, defaultName }: (typeof CATEGORIES)[number]) => {
         const configured = content[`home.services.${contentKey}.name`]?.trim();
         if (configured) return configured;
         if (contentKey === "work_shifts") return "Work Shifts";
@@ -49,7 +58,7 @@ export function CategoryBar() {
         if (globalCat) {
             return globalCat.translations[language] || globalCat.name;
         }
-        return slug;
+        return defaultName;
     };
 
     const visibleCategories = useMemo(() => CATEGORIES
@@ -65,9 +74,7 @@ export function CategoryBar() {
             <div className="max-w-5xl mx-auto">
                 <div className="bg-white dark:bg-gray-900 rounded-2xl sm:rounded-3xl shadow-xl shadow-black/5 dark:shadow-black/20 border border-gray-100 dark:border-gray-800 p-4 sm:p-6 lg:p-8">
                     <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-3">
-                        {visibleCategories.map((cat) => {
-                            const definition = SERVICE_CATEGORY_CONTENT.find((item) => item.key === cat.contentKey);
-                            return (
+                        {visibleCategories.map((cat) => (
                             <Link
                                 key={cat.contentKey}
                                 href={cat.contentKey === "work_shifts" ? "/questionnaire?work_type=shifts" : `/questionnaire?category=${cat.slug}`}
@@ -82,15 +89,26 @@ export function CategoryBar() {
                                 >
                                     <CategoryIcon
                                         slug={cat.slug}
-                                        iconName={content[`home.services.${cat.contentKey}.icon`] || definition?.defaultIcon}
+                                        iconName={content[`home.services.${cat.contentKey}.icon`] || cat.defaultIcon}
                                         className="w-5 h-5 sm:w-6 sm:h-6"
                                     />
                                 </div>
                                 <span className="text-[10px] sm:text-xs font-medium text-gray-600 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white text-center leading-tight transition-colors">
-                                    {isClient ? getLocalizedName(cat.slug, cat.contentKey) : definition?.defaultName}
+                                    {isClient ? getLocalizedName(cat) : cat.defaultName}
                                 </span>
                             </Link>
-                        )})}
+                        ))}
+                        <Link
+                            href="/questionnaire?category=custom&subcategory=custom-job"
+                            className="group flex flex-col items-center gap-1.5 sm:gap-2 p-2 sm:p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800"
+                        >
+                            <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400">
+                                <Ellipsis aria-hidden="true" className="w-5 h-5 sm:w-6 sm:h-6" />
+                            </div>
+                            <span className="text-[10px] sm:text-xs font-medium text-gray-600 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white text-center leading-tight transition-colors">
+                                Others
+                            </span>
+                        </Link>
                     </div>
                 </div>
             </div>

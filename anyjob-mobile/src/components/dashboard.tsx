@@ -13,6 +13,7 @@ import {
   CircleDollarSign,
   ClipboardList,
   FileCheck2,
+  Ellipsis,
   Gavel,
   GraduationCap,
   Hammer,
@@ -152,6 +153,20 @@ for (const category of CATEGORIES) {
   categoryItems.push({key:category.slug.replaceAll("-","_"),title:category.name,category:category.slug,Icon:Sparkles,tint:category.color,soft:"#fff1f2"});
 }
 
+
+const homeCategoryKeys = new Set([
+  "work_shifts", "handyman", "gardening", "moving", "cleaning",
+  "childcare", "pet_care", "it_support", "home_help",
+]);
+
+const customJobItem = {
+  key: "custom",
+  title: "Others",
+  category: "custom",
+  Icon: Ellipsis,
+  tint: "#dc2626",
+  soft: "#fff1f2",
+};
 
 const serviceIcons: Record<string, LucideIcon> = {
   "calendar-days": CalendarDays,
@@ -908,7 +923,7 @@ export function Dashboard() {
         onPress={() => router.push("/(app)/explore")}
       />
       <View style={styles.serviceGrid}>
-        {configuredCategoryItems.map((item) => (
+        {[...configuredCategoryItems.filter((item) => homeCategoryKeys.has(item.key)), customJobItem].map((item) => (
           <ServiceIcon
             key={item.key}
             item={item}

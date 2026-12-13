@@ -167,9 +167,17 @@ export function Header() {
         loadUser();
         window.addEventListener("focus", loadUser);
         document.addEventListener("visibilitychange", loadUser);
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(() => loadUser());
+        let authReloadTimer: ReturnType<typeof setTimeout> | undefined;
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+            // Auth callbacks run under Supabase's session lock. Reload after it is released.
+            clearTimeout(authReloadTimer);
+            authReloadTimer = setTimeout(() => {
+                if (mounted) void loadUser();
+            }, 0);
+        });
         return () => {
             mounted = false;
+            clearTimeout(authReloadTimer);
             window.removeEventListener("focus", loadUser);
             document.removeEventListener("visibilitychange", loadUser);
             subscription.unsubscribe();

@@ -17,7 +17,7 @@ export const SERVICE_ICON_OPTIONS = [
   { value: "sparkles", label: "Sparkles" },
 ] as const;
 
-export const SERVICE_CATEGORY_CONTENT: Array<{key:string;webSlug:string;defaultName:string;defaultIcon:string}> = [
+export const MAIN_SERVICE_CATEGORY_CONTENT: Array<{key:string;webSlug:string;defaultName:string;defaultIcon:string}> = [
   { key: "work_shifts", webSlug: "hiver", defaultName: "Work Shifts", defaultIcon: "calendar-days" },
   { key: "handyman", webSlug: "bricolage", defaultName: "Handyman", defaultIcon: "hammer" },
   { key: "gardening", webSlug: "jardinage", defaultName: "Gardening", defaultIcon: "leaf" },
@@ -29,6 +29,8 @@ export const SERVICE_CATEGORY_CONTENT: Array<{key:string;webSlug:string;defaultN
   { key: "home_help", webSlug: "aide-domicile", defaultName: "Home help", defaultIcon: "house-heart" },
   { key: "tutoring", webSlug: "cours-particuliers", defaultName: "Tutoring", defaultIcon: "graduation-cap" },
 ];
+export const SERVICE_CATEGORY_CONTENT = [...MAIN_SERVICE_CATEGORY_CONTENT];
+
 for (const category of CATEGORIES) {
   if(SERVICE_CATEGORY_CONTENT.some(item => item.webSlug === category.slug && item.key !== "work_shifts")) continue;
   SERVICE_CATEGORY_CONTENT.push({key:category.slug.replaceAll("-","_"),webSlug:category.slug,defaultName:category.name,defaultIcon:"sparkles"});
