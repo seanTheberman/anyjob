@@ -6,8 +6,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
-  const unreadNotifications = await getUnreadAdminNotificationCount();
+  const [, unreadNotifications] = await Promise.all([
+    requireAdmin(),
+    getUnreadAdminNotificationCount(),
+  ]);
 
   return <AdminFrame unreadNotifications={unreadNotifications}>{children}</AdminFrame>;
 }

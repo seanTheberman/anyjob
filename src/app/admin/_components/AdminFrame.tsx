@@ -69,10 +69,6 @@ export function AdminFrame({ children, unreadNotifications }: { children: React.
     setOptimisticPath(pathname);
   }, [pathname]);
 
-  useEffect(() => {
-    adminNavItems.forEach((item) => router.prefetch(item.href));
-  }, [router]);
-
   async function handleLogout() {
     await logoutClientSession();
     router.replace("/admin-login");
@@ -142,7 +138,9 @@ export function AdminFrame({ children, unreadNotifications }: { children: React.
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch
+                prefetch={false}
+                onMouseEnter={() => router.prefetch(item.href)}
+                onFocus={() => router.prefetch(item.href)}
                 onClick={() => setOptimisticPath(item.href)}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white",

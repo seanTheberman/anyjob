@@ -23,3 +23,13 @@
 Version 1.0.8, iOS build 14 / Android versionCode 14. The user requested Google-only iOS EAS and Android APK/AAB builds and deferred Apple sign-in and App Store review submission. Apple UI, native dependencies and entitlement were removed; Supabase Apple provider was disabled. The Apple Developer capability was prepared but is not used by these builds.
 
 The previous iOS 1.0.7 version was checked on 13 December and is READY_FOR_SALE. New build artifact IDs, deployment verification and final smoke checks will be appended after completion. Physical-device OAuth/push testing is not claimed.
+
+## Follow-up admin corrections
+
+The initial editor showed all categories below a category field that only controlled the draft. This confused category browsing with editing; saving also reset the draft to Cleaning. The corrected editor filters the question list by the chosen category, keeps category selection separate from the question draft, shows a red selected card with an Editing badge, and preserves the saved question and category. Desktop uses a list/editor layout; mobile scrolls to the editor and reserves bottom space for the admin assistant.
+
+Browser checks covered Cleaning, IT Support and Home Help, including selected styling, excluding other categories, and saving an unchanged hidden IT question without resetting selection. Mobile mouse/touch-style click on Save succeeded without opening the assistant. A remaining original French garden-waste seed label was translated by migration 20261213093000 without overwriting administrator edits.
+
+Admin login now handles network failures and an eight-second request timeout, resets its loading state on failures and uses a single fresh navigation after successful authentication. API timing from this machine to production was 1.574 seconds; this is one measurement, not an instant-login guarantee. The admin frame no longer eagerly prefetches every administration page at sign-in; it prefetches the specific navigation item on hover/focus. Layout authorization and notification-count reads run concurrently while rendering remains gated by authorization.
+
+Production commit cfb7643 was verified READY through GitHub/Vercel. Live questions returned six Cleaning questions and LocationIQ returned five Dublin suggestions. The new iOS EAS build 1d5ff615-7db4-4ad8-aefa-e1b082b47598 completed; no App Store submission was made.

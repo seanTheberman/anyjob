@@ -2,12 +2,9 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -21,32 +18,41 @@ export default function AdminLoginPage() {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const response = await fetch("/api/auth/login", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: normalizedEmail, password }),
-    });
-    const payload = await response.json().catch(() => ({}));
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: normalizedEmail, password }),
+        signal: controller.signal,
+      });
+      const payload = await response.json();
 
-    if (!response.ok || !payload.user) {
-      setError(payload.error || "Invalid admin credentials.");
+      if (!response.ok || !payload.user) {
+        setError(payload.error || "Invalid admin credentials.");
+        return;
+      }
+
+      const role = String(payload.user.role || "").toLowerCase();
+      if (role !== "admin") {
+        await fetch("/api/auth/logout", { method: "POST", signal: controller.signal }).catch(() => null);
+        setError("This account is not authorized for the admin console.");
+        return;
+      }
+
+      // Start the protected page with the fresh server-set session cookies.
+      // A simultaneous client push + refresh can keep the login screen pending.
+      window.location.replace("/admin");
+    } catch (error) {
+      setError(error instanceof Error && error.name === "AbortError"
+        ? "Sign-in is taking longer than expected. Please try again."
+        : "Could not connect. Check your connection and try again.");
+    } finally {
+      window.clearTimeout(timeout);
       setLoading(false);
-      return;
     }
-
-    const role = String(payload.user.role || "").toLowerCase();
-    if (role !== "admin") {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-      setError("This account is not authorized for the admin console.");
-      setLoading(false);
-      return;
-    }
-
-    router.push("/admin");
-    router.refresh();
   }
 
   return (
