@@ -15,6 +15,8 @@ export function VerifiedLocationFields({
   error: string;
   onRetry: () => void;
 }) {
+  const isIreland = location?.countryCode?.toUpperCase() === "IE";
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -31,9 +33,9 @@ export function VerifiedLocationFields({
       </div>
       {error ? <p className="text-sm font-medium text-red-700" role="alert">{error}</p> : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <ReadOnlyField label="City" value={location?.city || "Waiting for location"} />
-        <ReadOnlyField label="State / region" value={location?.region || "Not available"} />
-        <ReadOnlyField label="Postal code" value={location?.postalCode || "Not available"} />
+        <ReadOnlyField label={isIreland ? "Town / city" : "City"} value={location?.city || "Waiting for location"} />
+        <ReadOnlyField label={isIreland ? "County" : "State / region"} value={location?.region || "Not available"} />
+        <ReadOnlyField label={isIreland ? "Eircode" : "Postal code"} value={location?.postalCode || "Not available"} />
         <ReadOnlyField label="Country" value={location?.country || "Waiting for location"} />
       </div>
       <p className="text-xs text-gray-500">Location data © OpenStreetMap contributors. Street address is entered separately.</p>

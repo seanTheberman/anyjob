@@ -347,9 +347,9 @@ export default function ProviderProfileScreen() {
           value={form.address}
           onChangeText={set("address")}
         />
-        <Field label="City" value={form.city} editable={false} />
+        <Field label={["IE", "IRELAND"].includes(form.country.trim().toUpperCase()) ? "Town / city" : "City"} value={form.city} editable={false} />
         <Field
-          label="Postal code"
+          label={["IE", "IRELAND"].includes(form.country.trim().toUpperCase()) ? "Eircode" : "Postal code"}
           value={form.postalCode}
           editable={false}
         />

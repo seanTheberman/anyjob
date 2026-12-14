@@ -78,7 +78,9 @@ export function MarketLocationProvider({ children }: { children: React.ReactNode
               ? {
                   countryCode: deviceAddress.isoCountryCode,
                   country: deviceAddress.country,
-                  region: deviceAddress.region,
+                  region: deviceAddress.isoCountryCode === "IE"
+                    ? deviceAddress.subregion || deviceAddress.region
+                    : deviceAddress.region,
                   city: deviceAddress.city || deviceAddress.district || deviceAddress.subregion,
                   postalCode: deviceAddress.postalCode,
                 }

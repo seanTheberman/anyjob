@@ -198,9 +198,9 @@ export default function RegisterScreen() {
       />
       <Field label="Phone" value={form.phone} keyboardType="phone-pad" onChangeText={set("phone")} />
       <AddressAutocomplete label="Address" value={form.address} onChangeText={set("address")} />
-      <Field label="City" value={form.city || "Waiting for location"} editable={false} />
-      <Field label="State / region" value={marketLocation.location?.region || "Not available"} editable={false} />
-      <Field label="Postal code" value={form.postalCode || "Not available"} editable={false} />
+      <Field label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City"} value={form.city || "Waiting for location"} editable={false} />
+      <Field label={marketLocation.location?.countryCode === "IE" ? "County" : "State / region"} value={marketLocation.location?.region || "Not available"} editable={false} />
+      <Field label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"} value={form.postalCode || "Not available"} editable={false} />
       <Field label="Country" value={marketLocation.location?.country || "Waiting for location"} editable={false} />
       {marketLocation.error ? <Text style={styles.error}>{marketLocation.error}</Text> : null}
       <Button

@@ -177,7 +177,9 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<Reve
     return {
       countryCode: cleanCountryCode(text("country_code")),
       country: text("country"),
-      region: text("state") || text("county"),
+      region: text("country_code").toUpperCase() === "IE"
+        ? text("county") || text("state")
+        : text("state") || text("county"),
       city: text("city") || text("locality") || text("district") || text("county"),
       postalCode: text("postcode"),
     };

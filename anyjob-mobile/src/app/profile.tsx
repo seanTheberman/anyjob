@@ -199,12 +199,12 @@ function BuyerProfileForm({ initial }: { initial: BuyerForm }) {
           onChangeText={set("address")}
         />
         <Field
-          label="City"
+          label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City"}
           value={marketLocation.location?.city || form.city}
           editable={false}
         />
         <Field
-          label="Postal code"
+          label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"}
           value={marketLocation.location?.postalCode || form.postalCode}
           editable={false}
         />

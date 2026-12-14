@@ -950,17 +950,17 @@ export default function NewRequestScreen() {
                 onChangeText={setText("address")}
               />}
               <Field
-                label="City or town"
+                label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City or town"}
                 value={form.city}
                 editable={false}
               />
               <Field
-                label="State / region"
+                label={marketLocation.location?.countryCode === "IE" ? "County" : "State / region"}
                 value={marketLocation.location?.region || "Not available"}
                 editable={false}
               />
               <Field
-                label="Postal code"
+                label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"}
                 value={form.postal_code}
                 editable={false}
               />

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/categories";
 import { Sparkles, Snowflake, Wrench, Flower2, Truck, Home, Baby, Cat, Monitor, HeartHandshake, GraduationCap } from "lucide-react";
@@ -44,7 +43,7 @@ export function CategoryTabs({ activeCategory, onCategoryChange }: CategoryTabsP
   
   return (
     <div className="border-b border-gray-200 mb-6">
-      <div className="flex gap-1 overflow-x-auto pb-2 scrollbar-hide">
+      <div className="flex gap-2 overflow-x-auto pb-2">
         {categories.map((category) => {
           const Icon = category.icon;
           const isActive = activeCategory === category.id;
@@ -53,9 +52,11 @@ export function CategoryTabs({ activeCategory, onCategoryChange }: CategoryTabsP
           return (
             <button
               key={category.id}
+              type="button"
+              aria-pressed={isActive}
               onClick={() => onCategoryChange(category.id)}
               className={cn(
-                "flex flex-col items-center gap-1.5 px-4 py-3 min-w-[80px] rounded-lg transition-all whitespace-nowrap relative",
+                "flex flex-col items-center gap-1.5 px-4 py-3 min-w-[80px] shrink-0 rounded-lg transition-all whitespace-nowrap relative",
                 isActive
                   ? "text-red-600 bg-red-50"
                   : "text-gray-500 hover:text-gray-700 hover:bg-gray-50"

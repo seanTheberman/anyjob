@@ -398,12 +398,12 @@ export default function BusinessScreen() {
                 onChangeText={set("address")}
               />
               <Field
-                label="City"
+                label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City"}
                 value={form.city}
                 editable={false}
               />
               <Field
-                label="Postal code"
+                label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"}
                 value={form.postalCode}
                 editable={false}
               />
