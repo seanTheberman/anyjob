@@ -18,6 +18,10 @@ type EventSpec = {
 };
 
 export const platformEventSpecs: Record<string, EventSpec> = {
+  job_change_requested: { title: "Job change requested", message: "Review a proposed change to your job.", actionPath: "/dashboard/requests" },
+  job_change_resolved: { title: "Job change updated", message: "A job change request has been resolved.", actionPath: "/dashboard/requests" },
+  job_alert_subscription_updated: { title: "Job alert settings updated", message: "Your similar-job alert settings changed.", actionPath: "/dashboard/requests" },
+  similar_job_available: { title: "A new job matches your alert", message: "View a new job matching your saved service and area.", actionPath: "/tasks" },
   admin_record_updated: { title: "AnyJob account update", message: "An administrator updated a record connected to your account.", actionPath: "/dashboard/notifications" },
   admin_operations_updated: { title: "AnyJob administration update", message: "An administrator updated a platform record.", actionPath: "/admin/history", audience: "admins" },
   user_account_suspended: { title: "Your AnyJob account was suspended", message: "Your account access has been suspended. Open support if you believe this needs review.", actionPath: "/dashboard/account?tab=support" },

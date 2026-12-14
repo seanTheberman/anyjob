@@ -1,4 +1,5 @@
 "use client";
+import { JobManagement } from "@/components/jobs/JobManagement";
 import { ServiceAnswers, type ServiceAnswer } from "@/components/shared/ServiceAnswers";
 
 import { useState, useEffect } from "react";
@@ -334,6 +335,7 @@ export default function JobDetailsPage() {
 
   return (
     <ProviderLayout>
+      {existingBid && ["accepted","in_progress","completed"].includes(existingBid.status) && <JobManagement jobId={job.id} onChanged={() => window.location.reload()} />}
       <div className="mx-auto max-w-7xl px-1 py-4 lg:py-6">
         <button type="button" onClick={() => router.back()} className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-blue-700 hover:text-blue-900">
           <ArrowLeft className="h-4 w-4" />

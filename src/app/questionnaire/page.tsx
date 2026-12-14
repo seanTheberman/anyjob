@@ -330,6 +330,7 @@ function ServiceQuestionnaireContent() {
   const isShiftQuestionnaire = searchParams.get("work_type") === "shifts";
 
   const [currentStep, setCurrentStep] = useState(1);
+  const [copyLoading, setCopyLoading] = useState(false);
   const [followUpValid, setFollowUpValid] = useState(false);
   const [formData, setFormData] = useState<FormData>(INITIAL_FORM_DATA);
   const [shiftAudience, setShiftAudience] = useState<ShiftAudience>("");
@@ -423,6 +424,19 @@ function ServiceQuestionnaireContent() {
       setStepKey(nextStep);
     }
   }, [searchParams, isShiftQuestionnaire]);
+
+  useEffect(() => {
+    const source = searchParams.get("copyFrom");
+    if (!source) return;
+    let live = true;
+    setCopyLoading(true);
+    fetch(`/api/jobs/${encodeURIComponent(source)}/copy`, {cache:"no-store"})
+      .then(async r => { const d=await r.json(); if(!r.ok)throw Error(d.error); return d.draft; })
+      .then(draft => { if(live){ setFormData(prev=>({...prev,...draft,service_answers:{},work_images:[],preferred_date:undefined,request_visibility:"public"})); setCurrentStep(2); setStepKey(2); } })
+      .catch(e=>{if(live)setSubmitError(e.message||"Could not copy the job.");})
+      .finally(()=>{if(live)setCopyLoading(false);});
+    return ()=>{live=false;};
+  }, [searchParams]);
 
   useEffect(() => {
     let mounted = true;
@@ -521,6 +535,7 @@ function ServiceQuestionnaireContent() {
   };
 
   const handleNext = () => {
+    if (copyLoading) return;
     if (currentStep < TOTAL_STEPS) {
       setCurrentStep((prev) => prev + 1);
       setStepKey((prev) => prev + 1);
@@ -575,6 +590,7 @@ function ServiceQuestionnaireContent() {
   };
 
   const handleSubmit = async () => {
+    if (copyLoading) return;
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -914,6 +930,8 @@ function ServiceQuestionnaireContent() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-20">
+      {copyLoading && <p role="status" className="mx-auto max-w-3xl p-4">Copying your job details…</p>}
+      {searchParams.get("copyFrom") && submitError && <p role="alert" className="mx-auto max-w-3xl p-4 text-red-700">{submitError}</p>}
       {/* Main Content */}
       <main className="max-w-3xl mx-auto px-4 py-8">
         {isShiftQuestionnaire && shiftAudience !== "individual" ? (

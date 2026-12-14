@@ -7,6 +7,7 @@ import { ChatSafetyActions } from "@/components/safety/ChatSafetyControls";
 import { chatSendAttempt, chatSendPayload, type ChatSendAttempt } from "@/lib/chat/attachments";
 import { MessageAttachments } from "./MessageAttachments";
 import { MessageContent } from "@/components/chat/MessageContent";
+import { JobManagement } from "@/components/jobs/JobManagement";
 import { ReferralDialog } from "./ReferralDialog";
 
 interface Message {
@@ -24,6 +25,7 @@ interface Conversation {
   client_id: string;
   provider_id: string;
   bid_id?: string;
+  inquiry_id?: string;
   is_active: boolean;
   client?: { id: string; first_name: string; last_name: string; profile_image_url?: string };
   provider?: { id: string; first_name: string; last_name: string; profile_image_url?: string };
@@ -218,6 +220,7 @@ export function ChatWindow({ conversationId, currentUserId, onBack, conversation
             </h3>
           </div>
         </a>
+        {activeConversation?.inquiry_id && <JobManagement key={activeConversation.inquiry_id} jobId={activeConversation.inquiry_id} />}
         {otherUserId && <ChatSafetyActions key={conversationId} targetUserId={otherUserId} conversationId={conversationId} onBlocked={() => { setMessages([]); onBlocked?.(); }} />}
         </div>
       </div>

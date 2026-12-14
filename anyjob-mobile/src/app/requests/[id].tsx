@@ -154,6 +154,7 @@ export default function RequestDetailScreen() {
         title={title}
         subtitle={`${item.city || "Ireland"} · ${item.preferred_date || "Flexible"}`}
       />
+      <Button title="Manage job" variant="secondary" onPress={() => router.push(`/job-management/${id}` as never)} />
       <View style={styles.pills}>
         <Pill
           text={item.status || "pending"}
@@ -242,11 +243,11 @@ export default function RequestDetailScreen() {
                   <Text style={styles.paymentValue}>€{sellerQuote.toFixed(2)}</Text>
                 </View>
                 <View style={styles.paymentRow}>
-                  <Text style={styles.muted}>Booking payment due now</Text>
+                  <Text style={styles.muted}>Original AnyJob fee</Text>
                   <Text style={styles.paymentValue}>€{bookingPayment.toFixed(2)}</Text>
                 </View>
                 <View style={styles.paymentRow}>
-                  <Text style={styles.heading}>Total job cost</Text>
+                  <Text style={styles.heading}>Original quote total</Text>
                   <Text style={styles.quote}>€{buyerTotal.toFixed(2)}</Text>
                 </View>
               </View>

@@ -1,4 +1,5 @@
 "use client";
+import { JobManagement } from "@/components/jobs/JobManagement";
 import { ServiceAnswers, type ServiceAnswer } from "@/components/shared/ServiceAnswers";
 
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
@@ -504,6 +505,7 @@ export default function RequestDetailPage() {
 
           {/* Right Column - Actions & Info */}
           <div className="space-y-6">
+            <JobManagement jobId={inquiry.id} onChanged={() => { void fetch(`/api/dashboard/requests/${inquiry.id}`, {cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.inquiry)setInquiry(d.inquiry);}); }} />
             {/* Schedule */}
             <div className="bg-white rounded-xl p-6 border border-gray-200">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Schedule</h2>
@@ -541,8 +543,8 @@ export default function RequestDetailPage() {
                 )}
                 {acceptedBreakdown && (
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-900 font-medium">Accepted bid total</span>
-                    <span className="font-semibold text-green-600">{formatMoney(acceptedBreakdown.buyerTotal)}</span>
+                    <span className="text-gray-900 font-medium">Current job total</span>
+                    <span className="font-semibold text-green-600">{formatMoney(Number(inquiry.actual_price ?? acceptedBreakdown.sellerQuote) + acceptedBreakdown.bookingToken)}</span>
                   </div>
                 )}
                 {!acceptedBreakdown && !inquiry.estimated_price && !inquiry.actual_price && (

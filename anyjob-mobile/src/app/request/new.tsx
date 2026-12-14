@@ -129,6 +129,7 @@ type RequestRouteParams = {
   serviceId?: string;
   packageTier?: string;
   resumeDraft?: string;
+  copyFrom?: string;
   requestKey?: string;
 };
 
@@ -305,6 +306,7 @@ function buildReturnTo(params: {
   serviceId?: string;
   packageTier?: string;
   resumeDraft?: string;
+  copyFrom?: string;
 }) {
   const query = Object.entries(params)
     .filter((entry): entry is [string, string] => Boolean(entry[1]))
@@ -334,6 +336,7 @@ export default function NewRequestScreen() {
       packageTier: params.packageTier,
       resumeDraft: params.resumeDraft,
       requestKey: params.requestKey,
+      copyFrom: params.copyFrom,
     }),
     [
       params.category,
@@ -343,6 +346,7 @@ export default function NewRequestScreen() {
       params.providerName,
       params.resumeDraft,
       params.requestKey,
+      params.copyFrom,
       params.serviceId,
       params.subcategory,
     ],
@@ -405,6 +409,18 @@ export default function NewRequestScreen() {
         await AsyncStorage.removeItem(PENDING_REQUEST_KEY).catch(() => undefined);
       }
       if (cancelled) return;
+      if (routeParams.copyFrom) {
+        try {
+          const result=await api<{draft:Partial<Form>}>(`/api/jobs/${encodeURIComponent(routeParams.copyFrom)}/copy`);
+          if(cancelled)return;
+          setForm({...initialForm,...result.draft,service_answers:{},work_images:[],preferred_date:"",request_visibility:"public"});
+          setStep(2); setDraftReady(true); return;
+        } catch(error) {
+          if(cancelled)return;
+          Alert.alert("Could not copy job", error instanceof Error?error.message:"Please retry from the original job.");
+          setDraftReady(true); return;
+        }
+      }
 
       const expired = Boolean(
         draft?.savedAt && Date.now() - draft.savedAt > REQUEST_DRAFT_MAX_AGE_MS,

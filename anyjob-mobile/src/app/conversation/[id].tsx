@@ -14,7 +14,7 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ErrorState, Header, IconButton, LoadingState } from "@/components/ui";
+import { Button, ErrorState, Header, IconButton, LoadingState } from "@/components/ui";
 import { api, jsonBody } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { colors } from "@/theme/tokens";
@@ -83,6 +83,7 @@ export default function ConversationScreen() {
             ) : null}
           />
         </View>
+        {conversation?.inquiry_id && <View style={styles.header}><Button title="Manage job" variant="secondary" onPress={() => router.push(`/job-management/${conversation.inquiry_id}` as never)} /></View>}
         <ScrollView
           ref={scroll}
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}

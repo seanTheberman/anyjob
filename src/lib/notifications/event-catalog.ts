@@ -13,6 +13,10 @@ const channels: NotificationChannel[] = ["email", "in_app", "push"];
 // This is the product-level event contract. Route-level tests use it to prevent
 // new user-visible state transitions from silently losing notification coverage.
 export const notificationEventCatalog = {
+  job_change_requested: { functionName: "platform-notifications", area: "jobs", audience: "counterparty", channels },
+  job_change_resolved: { functionName: "platform-notifications", area: "jobs", audience: "counterparty", channels },
+  job_alert_subscription_updated: { functionName: "platform-notifications", area: "jobs", audience: "user", channels },
+  similar_job_available: { functionName: "platform-notifications", area: "jobs", audience: "user", channels },
   admin_record_updated: { functionName: "platform-notifications", area: "administration", audience: "user", channels },
   admin_operations_updated: { functionName: "platform-notifications", area: "administration", audience: "admins", channels },
   notification_email: { functionName: "platform-notifications", area: "delivery", audience: "user", channels: ["email"] },

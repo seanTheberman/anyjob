@@ -33,6 +33,8 @@ function nativeDestination(pathname: string, source: URL): string | null {
   const request = path.match(/^\/dashboard\/requests\/([^/]+)$/);
   if (request) return withQuery(`/requests/${request[1]}`, source);
 
+  const publicJob = path.match(/^\/tasks\/([^/]+)$/);
+  if (publicJob) return withQuery(`/jobs/${publicJob[1]}`, source);
   const providerJob = path.match(/^\/pro\/jobs\/([^/]+)$/);
   if (providerJob) return withQuery(`/jobs/${providerJob[1]}`, source);
 

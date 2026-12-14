@@ -399,6 +399,7 @@ export default function JobDetailScreen() {
 
   return (
     <Screen>
+      {existingBid && ["accepted","in_progress","completed"].includes(existingBid.status) && <Button title="Manage job" variant="secondary" onPress={() => router.push(`/job-management/${id}` as never)} />}
       <View style={styles.compactHeader}>
         <IconButton label="Back to jobs" onPress={goBackToJobs}>
           <ChevronLeft color={colors.ink} size={23} />

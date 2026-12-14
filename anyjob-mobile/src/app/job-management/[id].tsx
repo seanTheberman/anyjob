@@ -1,0 +1,65 @@
+import { useRef, useState } from 'react';
+import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams,useRouter } from 'expo-router';
+import { Text,View,StyleSheet,Platform,Pressable,Switch } from 'react-native';
+import { CalendarDays, Wallet, Copy, Bell, ChevronRight, ChevronDown, CreditCard, History, XCircle, CheckCircle2 } from 'lucide-react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { Button,Card,ErrorState,Field,Header,LoadingState,Screen } from '@/components/ui';
+import { api,jsonBody } from '@/lib/api';
+import { colors } from '@/theme/tokens';
+const money=(n:unknown)=>`€${Number(n).toFixed(2)}`;
+function terms(c:any){return c.kind==='price'?`${money(c.before_values.amount)} → ${money(c.proposed_values.amount)}`:c.kind==='reschedule'?`${c.before_values.date||'Flexible'} ${c.before_values.start||''} → ${c.proposed_values.date} ${c.proposed_values.start}–${c.proposed_values.end}`:'Cancel the agreed job';}
+// The request key is generated once per draft and retained after network errors.
+function requestId(){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.floor(Math.random()*16);return(c==='x'?r:(r&3)|8).toString(16);});}
+export default function JobManagementScreen(){
+ const {id}=useLocalSearchParams<{id:string}>();const router=useRouter(),client=useQueryClient();
+ const query=useQuery({queryKey:['job-management',id],queryFn:()=>api<any>(`/api/jobs/${id}/manage`),refetchInterval:30000});
+ const [kind,setKind]=useState(''),[reason,setReason]=useState(''),[amount,setAmount]=useState(''),[date,setDate]=useState(''),[start,setStart]=useState('09:00'),[end,setEnd]=useState('17:00'),[notice,setNotice]=useState('');
+ const [policyOpen,setPolicyOpen]=useState(false),[historyOpen,setHistoryOpen]=useState(false);
+ const attempt=useRef<{key:string;id:string}|null>(null);
+ const change=useMutation({mutationFn:(body:Record<string,unknown>)=>api(`/api/jobs/${id}/manage`,{method:'POST',...jsonBody(body)}),onSuccess:async()=>{setKind('');setReason('');attempt.current=null;setNotice('Saved. Notifications have been queued.');await query.refetch();await Promise.all(['request','job','requests','notifications'].map(key=>client.invalidateQueries({queryKey:[key]})));}});
+ const send=(body:Record<string,unknown>)=>{setNotice('');change.mutate(body);};
+ if(query.isLoading)return <Screen><LoadingState/></Screen>;
+ if(query.isError)return <Screen><ErrorState message={(query.error as Error).message} retry={()=>void query.refetch()}/></Screen>;
+ const {job,changes,userId,alertsEnabled}=query.data;const pending=changes.find((c:any)=>c.status==='pending');
+ function choose(next:string){change.reset();setNotice('');setKind(next);setReason('');setAmount(String(job.amount||''));setDate(job.date||'');setStart(job.start||'09:00');setEnd(job.end||'17:00');}
+ function propose(){const values={action:kind,reason,...(kind==='price'?{amount:Number(amount)}:kind==='reschedule'?{date,start,end}:{})};const key=JSON.stringify(values);if(attempt.current?.key!==key)attempt.current={key,id:requestId()};send({...values,requestId:attempt.current.id});}
+ return <Screen><Header title="Manage job" subtitle="Your booking, in one place"/>
+  <View style={styles.summary}>
+    <View style={styles.headingRow}><Text style={styles.jobTitle}>{job.title}</Text><Text style={styles.badge}>{job.status.replaceAll('_',' ')}</Text></View>
+    <View style={styles.facts}><View style={styles.fact}><CalendarDays size={17} color="#8992a0"/><View style={styles.factText}><Text style={styles.label}>Scheduled for</Text><Text style={styles.factValue}>{job.date?new Date(job.date+'T12:00:00').toLocaleDateString('en-IE',{day:'numeric',month:'short'}):'Flexible'}</Text><Text style={styles.hint}>{job.start} – {job.end}</Text></View></View>{job.assigned&&<View style={[styles.fact,styles.factBorder]}><Wallet size={17} color="#8992a0"/><View style={styles.factText}><Text style={styles.label}>Provider price</Text><Text style={styles.price}>{money(job.amount)}</Text><Text style={styles.hint}>Pay provider directly</Text></View></View>}</View>
+  </View>
+  {change.isError&&<ErrorState message={(change.error as Error).message} retry={()=>void query.refetch()}/>}{!!notice&&<View style={styles.success}><CheckCircle2 size={16} color="#23774a"/><Text accessibilityRole="alert" style={styles.successText}>{notice}</Text></View>}
+  {pending&&<Card><Text style={styles.title}>Awaiting {pending.requested_by===userId?'the other party’s response':'your response'}</Text><Text style={styles.text}>{terms(pending)}</Text><Text style={styles.text}>{pending.reason}</Text>{pending.requested_by===userId?<Button title="Withdraw request" disabled={change.isPending} onPress={()=>send({action:'withdraw',requestId:pending.id})}/>:<><Button title="Accept change" disabled={change.isPending} onPress={()=>send({action:'accept',requestId:pending.id})}/><Button title="Decline" variant="secondary" disabled={change.isPending} onPress={()=>send({action:'decline',requestId:pending.id})}/></>}</Card>}
+  {job.canChange&&!pending&&<View style={{gap:10}}><Text style={styles.sectionLabel}>Make a change</Text><View style={styles.actionGrid}>{job.status!=='in_progress'&&<Pressable accessibilityRole="button" accessibilityLabel="Reschedule" accessibilityState={{selected:kind==='reschedule'}} style={[styles.action,kind==='reschedule'&&styles.actionSelected]} onPress={()=>choose('reschedule')}><View style={styles.actionIcon}><CalendarDays size={21} color="#df0024"/></View><Text style={styles.actionTitle}>Reschedule</Text><Text style={styles.hint}>New date or time</Text></Pressable>}<Pressable accessibilityRole="button" accessibilityLabel="Change price" accessibilityState={{selected:kind==='price'}} style={[styles.action,kind==='price'&&styles.actionSelected]} onPress={()=>choose('price')}><View style={styles.actionIcon}><Wallet size={21} color="#df0024"/></View><Text style={styles.actionTitle}>Change price</Text><Text style={styles.hint}>Increase or decrease</Text></Pressable></View></View>}
+  {!!kind&&!pending&&job.canChange&&<Card><Text style={styles.title}>{kind==='cancel'?'Request cancellation':kind==='price'?'Propose a new provider price':'Propose a new schedule'}</Text><Text style={styles.text}>The other party must accept before the job changes.</Text>
+   {kind==='price'&&<Field label="New provider price (€)" keyboardType="decimal-pad" value={amount} onChangeText={setAmount}/>}
+   {kind==='reschedule'&&<><ScheduleField label="Date" mode="date" value={date} onChange={setDate}/><ScheduleField label="Start" mode="time" value={start} onChange={setStart}/><ScheduleField label="End" mode="time" value={end} onChange={setEnd}/><Text style={styles.text}>Times are local to the job location.</Text></>}
+   <Field label="Reason" multiline maxLength={1000} value={reason} onChangeText={setReason}/><Button title="Send request" loading={change.isPending} disabled={reason.trim().length<3} onPress={propose}/><Button title="Back" variant="secondary" disabled={change.isPending} onPress={()=>setKind('')}/></Card>}
+  <View style={styles.tools}>
+   {job.isCustomer&&<Pressable accessibilityRole="button" style={styles.toolRow} onPress={()=>router.push(`/request/new?copyFrom=${id}` as never)}><View style={styles.toolIcon}><Copy size={18} color="#7c8797"/></View><View style={styles.toolText}><Text style={styles.actionTitle}>Post a similar task</Text><Text style={styles.hint}>Reuse details for a new request</Text></View><ChevronRight size={17} color="#a5adba"/></Pressable>}
+   <View style={styles.toolRow}><View style={styles.toolIcon}><Bell size={18} color="#7c8797"/></View><View style={styles.toolText}><Text style={styles.actionTitle}>Similar-job alerts</Text><Text style={styles.hint}>{job.online?'Online':job.city||'Your area'} · This service</Text></View><Switch accessibilityLabel="Similar-job alerts" value={alertsEnabled} disabled={change.isPending} trackColor={{false:'#dce1e8',true:'#df0024'}} onValueChange={enabled=>send({action:'alerts',enabled})}/></View>
+   {job.canChange&&!pending&&<Pressable accessibilityRole="button" style={styles.toolRow} onPress={()=>choose('cancel')}><View style={[styles.toolIcon,{backgroundColor:'#fff4f5'}]}><XCircle size={18} color="#d4586a"/></View><View style={styles.toolText}><Text style={[styles.actionTitle,{color:'#cb3045'}]}>Cancel task</Text><Text style={styles.hint}>Request cancellation</Text></View><ChevronRight size={17} color="#a5adba"/></Pressable>}
+  </View>
+  <View><Pressable accessibilityRole="button" accessibilityState={{expanded:policyOpen}} onPress={()=>setPolicyOpen(v=>!v)} style={styles.detailRow}><CreditCard size={16} color="#8992a0"/><Text style={styles.detailLabel}>Payments & cancellation</Text><ChevronDown size={16} color="#8992a0"/></Pressable>{policyOpen&&<Text style={styles.text}>Pay the provider directly. Price changes do not charge your card or alter the original AnyJob fee receipt. Cancellation does not automatically refund the fee; contact support for a review. Similar-job alerts are sent by email and in-app; push follows your preferences.</Text>}</View>
+  {!!changes.length&&<View><Pressable accessibilityRole="button" accessibilityState={{expanded:historyOpen}} onPress={()=>setHistoryOpen(v=>!v)} style={styles.detailRow}><History size={16} color="#8992a0"/><Text style={styles.detailLabel}>Change history ({changes.length})</Text><ChevronDown size={16} color="#8992a0"/></Pressable>{historyOpen&&changes.map((c:any)=><View key={c.id} style={styles.history}><Text style={styles.actionTitle}>{c.kind} · {c.status}</Text><Text style={styles.text}>{terms(c)}</Text><Text style={styles.text}>{c.reason}</Text></View>)}</View>}
+
+ </Screen>;
+}
+const styles=StyleSheet.create({
+ title:{fontSize:16,fontWeight:'700',color:colors.ink},text:{fontSize:13,lineHeight:20,color:colors.muted},history:{gap:6,borderTopWidth:1,borderTopColor:'#eef0f3',paddingVertical:12},
+ summary:{gap:16},headingRow:{flexDirection:'row',alignItems:'flex-start',gap:10},jobTitle:{flex:1,fontSize:19,fontWeight:'700',color:colors.ink},badge:{fontSize:11,fontWeight:'600',color:'#23774a',backgroundColor:'#eef8f1',paddingHorizontal:9,paddingVertical:5,borderRadius:12,textTransform:'capitalize'},
+ facts:{flexDirection:'row',backgroundColor:'#f8f9fb',borderWidth:1,borderColor:'#f0f1f4',borderRadius:14,paddingVertical:17},fact:{flex:1,flexDirection:'row',gap:8,paddingHorizontal:12},factBorder:{borderLeftWidth:1,borderLeftColor:'#e5e8ee'},factText:{flex:1,gap:4},label:{fontSize:11,color:'#747e8c'},factValue:{fontSize:15,fontWeight:'600',color:colors.ink},price:{fontSize:23,fontWeight:'700',color:colors.ink},hint:{fontSize:11,lineHeight:16,color:'#9299a5'},
+ sectionLabel:{fontSize:13,fontWeight:'700',color:colors.ink},actionGrid:{flexDirection:'row',gap:11},action:{flex:1,borderWidth:1,borderColor:'#e8eaf0',borderRadius:13,padding:15,gap:5,backgroundColor:'#fff'},actionSelected:{borderColor:'#ed9aaa',backgroundColor:'#fff8fa'},actionIcon:{width:36,height:36,borderRadius:10,backgroundColor:'#fff0f2',alignItems:'center',justifyContent:'center',marginBottom:7},actionTitle:{fontSize:13,fontWeight:'600',color:colors.ink},
+ tools:{borderWidth:1,borderColor:'#e8eaf0',borderRadius:14,overflow:'hidden'},toolRow:{flexDirection:'row',alignItems:'center',gap:12,padding:14,borderBottomWidth:1,borderBottomColor:'#f0f1f4',backgroundColor:'#fff'},toolIcon:{width:33,height:33,borderRadius:9,backgroundColor:'#f4f5f8',alignItems:'center',justifyContent:'center'},toolText:{flex:1,gap:4},
+ detailRow:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:12,borderTopWidth:1,borderTopColor:'#eff1f4'},detailLabel:{fontSize:12,color:'#89919e',flex:1},success:{flexDirection:'row',gap:8,padding:12,backgroundColor:'#edf9f1',borderRadius:10},successText:{flex:1,fontSize:12,lineHeight:18,color:'#23774a'},
+});
+
+function ScheduleField({label,mode,value,onChange}:{label:string;mode:"date"|"time";value:string;onChange:(value:string)=>void}) {
+ const [visible,setVisible]=useState(false);
+ const fallback=new Date();const selected=mode==="date"&&/^\d{4}-\d{2}-\d{2}$/.test(value)?new Date(value+"T12:00:00"):fallback;
+ if(mode==="time"&&/^\d{2}:\d{2}$/.test(value)){const [h,m]=value.split(":").map(Number);selected.setHours(h,m,0,0);}
+ const today=new Date();today.setHours(0,0,0,0);
+ const pad=(n:number)=>String(n).padStart(2,"0");
+ return <View style={{gap:8}}><Button title={`${label}: ${value||"Choose"}`} variant="secondary" onPress={()=>setVisible(v=>!v)}/>{visible&&<DateTimePicker value={selected} mode={mode} display={Platform.OS==="ios"?"spinner":"default"} minimumDate={mode==="date"?today:undefined} is24Hour onChange={(event,next)=>{if(Platform.OS!=="ios")setVisible(false);if(event.type==="set"&&next)onChange(mode==="date"?`${next.getFullYear()}-${pad(next.getMonth()+1)}-${pad(next.getDate())}`:`${pad(next.getHours())}:${pad(next.getMinutes())}`);}}/>}{visible&&Platform.OS==="ios"&&<Button title="Done" variant="secondary" onPress={()=>setVisible(false)}/>}</View>;
+}

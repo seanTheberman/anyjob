@@ -1,5 +1,6 @@
 "use client";
 
+import { JobManagement } from "@/components/jobs/JobManagement";
 import { ProviderLayout } from "@/components/provider/ProviderLayout";
 import { MessageCircle, Search, Send, Paperclip, User, Share2, X, ArrowLeft } from "lucide-react";
 import { Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
@@ -16,6 +17,7 @@ interface Conversation {
   client_id: string;
   provider_id: string;
   bid_id?: string;
+  inquiry_id?: string;
   is_active: boolean;
   created_at: string;
   client?: {
@@ -372,6 +374,7 @@ function MessagesPageContent() {
                         <h3 className="font-semibold text-gray-900">{getClientName(selectedConversation)}</h3>
                       </div>
                     </a>
+                    {selectedConversation.inquiry_id && <JobManagement key={selectedConversation.inquiry_id} jobId={selectedConversation.inquiry_id} />}
                     <ChatSafetyActions key={selectedConversation.id} targetUserId={selectedConversation.client_id} conversationId={selectedConversation.id} onBlocked={() => { setSelectedConversation(null); setMobileConversationOpen(false); setMessages([]); void fetchConversations(); }} />
                   </div>
                   {sendError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{sendError}</p>}
