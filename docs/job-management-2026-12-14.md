@@ -28,3 +28,23 @@ New events: `job_change_requested`, `job_change_resolved`, `job_alert_subscripti
 Existing Supabase project `egtpwmzzjvyptmswddip`, existing Vercel AnyJob project, branch `main`; no new hosting destination. Migration `20261214090000` adds agreed price, change history, subscriptions/delivery dedupe and guarded transaction functions. The `platform-notifications` Edge handler includes the new events.
 
 Native version 1.0.8, build 16 / versionCode 16. No new store submission; Apple sign-in remains deferred. Physical-device OAuth/push and live payment settlement are not claimed by these checks.
+
+## Production verification
+
+- Migration and `platform-notifications` handler applied to the existing Supabase project. The transaction function is executable by `service_role`, not authenticated clients.
+- A production-database transaction exercised price acceptance, rescheduling, cancellation and alert settings, checked unchanged original bid pricing and queued notifications, then rolled back completely. No real job changes or emails were sent by this check.
+- Commit `e0ceb3c6e16c51411ea4368698512b24a83f8c85` was pushed to `main`. Because the automatic Git deployment did not start, the exact GitHub commit was deployed to the existing Vercel project. Deployment `dpl_AFRwDZt5HLRs3Cfx6PEzpifaoaQQ` is `READY` / `PROMOTED` on `www.anyjob.ie` and `anyjob.ie`.
+- Live read-only checks passed: anonymous access denied, owner management/copy allowed, unrelated users denied, invalid IDs rejected, and private fields absent from the reusable draft. No job mutations were made.
+- iOS build 16 completed; bundle ID/version, ZIP integrity, deep/strict signature and production push entitlement verified. Apple sign-in entitlement remains absent.
+- Android build 16 APK and AAB completed with package `ie.anyjob.mobile`, version `1.0.8`, versionCode `16`. APK signing and 16 KB alignment passed; AAB bundletool/manifest/JAR-signature checks passed. Both match the existing Android signing certificate, and ZIP integrity passed.
+- APK installed and launched on the Android API 36 emulator. The process remained running with no fatal or JavaScript exception in the launch log. This is an installation/launch smoke check, not a physical-device OAuth or push-delivery test.
+
+## Build artifacts
+
+All three builds use implementation commit `e0ceb3c6e16c51411ea4368698512b24a83f8c85`:
+
+- iOS: EAS build `5ba7a827-b96f-4391-ba8b-bfca6322c6ba`; `output/store-release-1.0.8/AnyJob-1.0.8-16.ipa`.
+- Android APK: EAS build `8ac2c52b-e428-4dc1-9583-de10d4b834d3`; `output/store-release-1.0.8/AnyJob-1.0.8-16.apk`.
+- Android AAB: EAS build `25508b51-15ed-4fc5-bd89-6ac5f3c2c74c`; `output/store-release-1.0.8/AnyJob-1.0.8-16.aab`.
+
+Hashes, signing/version evidence and artifact URLs are in the ignored local `output/store-release-1.0.8/*16*` reports. Browser screenshots and live read checks are in `output/job-management-2026-12-14/`. Store submission and physical-device delivery are separate from these build checks.

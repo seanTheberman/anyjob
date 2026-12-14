@@ -35,6 +35,8 @@ for(const role of ['buyer','provider'] as const){
   if(role==='buyer')await expect(dialog.getByRole('link',{name:'Post a similar task'})).toHaveAttribute('href',`/questionnaire?copyFrom=${jobId}&from_dashboard=1`);else await expect(dialog.getByRole('link',{name:'Post a similar task'})).toHaveCount(0);
   state.changes.unshift({id:'00000000-0000-4000-8000-000000000099',kind:'price',status:'pending',reason:'Less work needed',requested_by:role==='buyer'?provider:buyer,before_values:{amount:100},proposed_values:{amount:90}});
   await dialog.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('button',{name:'Manage job',exact:true}).click();await expect(dialog.getByRole('button',{name:'Accept change'})).toBeVisible();await dialog.getByRole('button',{name:'Accept change'}).click();await expect(dialog.getByTestId('agreed-job-price')).toHaveText('€90.00');
-  expect(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBeTruthy();await page.screenshot({path:`output/job-management-2026-12-14/${role}-${test.info().project.name}.png`});
+  expect(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBeTruthy();
+  await dialog.locator(':scope > div').evaluate(e=>e.scrollTo({top:0,behavior:'instant'}));
+  await page.screenshot({path:`output/job-management-2026-12-14/${role}-${test.info().project.name}.png`});
  });
 }
