@@ -20,3 +20,10 @@ Provider marketplace/detail rates, filters, remaining dollar labels and currency
 ## Release
 
 Push `main` to the existing AnyJob Vercel project. Publish the native JavaScript update to the existing EAS `production` channel for runtime `1.0.8`; no native dependencies or app configuration changed. Earlier app runtimes do not receive this update. Deployment IDs and live checks are saved in ignored local `output/irish-address-2026-12-16/` evidence after rollout.
+
+## Live confirmation
+
+- Web implementation `3b5ed40` and final provider-rate text fix `b45ad20` pushed to `main`. Vercel deployment `dpl_EQtokE4v2Sk3Hr28LvBFnqMePLAC` reached `READY` / `PROMOTED` on the existing production domain.
+- Production autocomplete returned `Dublin`, `County Dublin`, `D02 AD92`, `IE` for `D02AD92`. Both live browser cases passed with test-only location/address fixtures and intercepted registration (no account or email created).
+- Authenticated read-only production provider-page check returned HTTP 200, displayed `€55` and related-provider euro prices, and contained no rendered dollar prices.
+- EAS production update group `f5b73e78-32fa-4cd0-9997-cd6ea86d0aad` published for runtime `1.0.8`. Update manifests for both iOS and Android returned HTTP 200 and offered the expected new update IDs. This verifies availability to compatible installed builds, not receipt by every physical device.
