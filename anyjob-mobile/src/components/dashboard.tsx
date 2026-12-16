@@ -10,7 +10,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
-  CircleDollarSign,
+  Euro,
   ClipboardList,
   FileCheck2,
   Ellipsis,
@@ -569,7 +569,7 @@ export function Dashboard() {
               { backgroundColor: colors.surface, borderColor: colors.line },
             ]}
           >
-            <CircleDollarSign color={colors.success} size={23} />
+            <Euro color={colors.success} size={23} />
             <Text style={[styles.quickTitle, { color: colors.ink }]}>
               Earnings
             </Text>

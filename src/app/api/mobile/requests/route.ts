@@ -5,6 +5,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   MarketLocationError,
+  addressForMarket,
   persistUserMarketLocation,
   reviewMarketLocationForUser,
   verifyMarketLocationToken,
@@ -68,6 +69,7 @@ export async function POST(request: NextRequest) {
     request,
     value(body, "location_token", "locationToken") || request.cookies.get("anyjob_market_location")?.value,
   );
+  const addressDetails = addressForMarket(location, body.addressDetails);
   await persistUserMarketLocation(user.id, location);
   const category = text(value(body, "category_slug", "category"));
   const subcategory = text(value(body, "subcategory_slug", "subcategory"));
@@ -78,7 +80,7 @@ export async function POST(request: NextRequest) {
   const preferredDate = text(value(body, "preferred_date", "preferredDate"));
   const mode = text(body.fulfillment_mode) || "in_person";
   const address = mode === "online" ? "Online" : text(body.address);
-  const city = location.city;
+  const city = addressDetails.city;
   const duration = number(
     value(body, "estimated_duration_hours", "durationHours"),
   );
@@ -164,7 +166,7 @@ export async function POST(request: NextRequest) {
     }
   }
   const person = buyer || profile || {};
-  const postalCode = location.postalCode;
+  const postalCode = addressDetails.postalCode;
   const customTags = value(body, "custom_tags", "tags");
   const packageLabel = preferredService
     ? [text(preferredService.title), preferredPackageTier ? `${preferredPackageTier} package` : ""]
@@ -226,7 +228,7 @@ export async function POST(request: NextRequest) {
       postal_code: postalCode,
       country: location.country,
       country_code: location.countryCode,
-      region: location.region || null,
+      region: addressDetails.region || null,
       latitude: null,
       longitude: null,
       coarse_latitude: location.coarseLatitude,

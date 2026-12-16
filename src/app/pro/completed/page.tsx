@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Briefcase, Calendar, CheckCircle, DollarSign, MapPin, Star, User, UserCircle } from "lucide-react";
+import { Briefcase, Calendar, CheckCircle, Euro, MapPin, Star, User, UserCircle } from "lucide-react";
 
 import { ProviderLayout } from "@/components/provider/ProviderLayout";
 
@@ -171,7 +171,7 @@ export default function CompletedJobsPage() {
                           <span>{[shift.post?.address || shift.post?.location_name, shift.post?.city].filter(Boolean).join(", ") || "No location"}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <DollarSign className="w-4 h-4" />
+                          <Euro className="w-4 h-4" />
                           <span className="font-semibold text-gray-900">€{Number(shift.payment?.agreed_amount || 0).toFixed(0)} wallet credit</span>
                         </div>
                       </div>
@@ -218,7 +218,7 @@ export default function CompletedJobsPage() {
                           <span>{[job.address, job.city].filter(Boolean).join(", ") || "No location"}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <DollarSign className="w-4 h-4" />
+                          <Euro className="w-4 h-4" />
                           <span className="font-semibold text-gray-900">€{Number(job.total_price || 0).toFixed(0)} collected on site</span>
                         </div>
                       </div>

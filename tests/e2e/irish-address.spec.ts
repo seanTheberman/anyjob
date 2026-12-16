@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test';
+
+test('selected address, manual Eircode and county survive location refresh and are submitted', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 53.35, longitude: -6.26 });
+  let submitted: any;
+  let resolves = 0;
+  let searches = 0;
+  await page.route('**/api/location/resolve', route => { resolves++; return route.fulfill({ json: { location: { countryCode: 'IE', country: 'Ireland', city: 'Galway', region: 'County Galway', postalCode: 'H91 XXXX' }, token: 'qa-signed-market-token' } }); });
+  await page.route('**/api/location/autocomplete?**', route => searches++ === 0 ? route.fulfill({status:429,json:{suggestions:[],unavailable:true}}) : route.fulfill({ json: { suggestions: [{ id: 'qa', label: 'Dublin Castle, Dublin, D02 AD92, Ireland', city: 'Dublin', region: 'County Dublin', postalCode: 'D02 AD92', countryCode: 'IE' }] } }));
+  await page.route('**/api/auth/register-buyer', async route => { submitted = route.request().postDataJSON(); await route.fulfill({ status: 400, json: { error: 'QA registration stopped before account creation.' } }); });
+  await page.goto('/signup?role=client');
+  await expect(page.getByLabel('Marketplace country')).toHaveValue('Ireland');
+  await expect(page.getByLabel('Eircode (optional)', { exact: true })).toHaveValue('');
+  await page.getByLabel('Full address', { exact: true }).fill('Dublin Castle');
+  await page.getByRole('button', { name: 'Dublin Castle, Dublin, D02 AD92, Ireland', exact: true }).click();
+  await expect(page.getByLabel('Town / city', { exact: true })).toHaveValue('Dublin');
+  await expect(page.getByLabel('County', { exact: true })).toHaveValue('County Dublin');
+  await expect(page.getByLabel('Eircode (optional)', { exact: true })).toHaveValue('D02 AD92');
+  await page.getByLabel('Eircode (optional)', { exact: true }).fill('d6w1234');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect.poll(() => resolves).toBe(2);
+  await expect(page.getByLabel('Eircode (optional)', { exact: true })).toHaveValue('D6W 1234');
+  await expect(page.getByLabel('Town / city', { exact: true })).toHaveValue('Dublin');
+  await page.getByPlaceholder('First name', { exact: true }).fill('QA');
+  await page.getByPlaceholder('Last name', { exact: true }).fill('Test');
+  await page.getByPlaceholder('Email address', { exact: true }).fill('qa@example.invalid');
+  await page.locator('input[type="password"]').fill('QA-only-password-123');
+  await page.getByRole('button', { name: 'Create Account', exact: true }).click();
+  await expect.poll(() => submitted?.addressDetails).toEqual({ city: 'Dublin', region: 'County Dublin', postalCode: 'D6W 1234', countryCode: 'IE' });
+  await expect(page.getByText('QA registration stopped before account creation.')).toBeVisible();
+  await page.getByLabel('Full address', { exact: true }).fill('A different address');
+  await expect(page.getByLabel('Eircode (optional)', { exact: true })).toHaveValue('');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: `output/irish-address-2026-12-16/${test.info().project.name}.png`, fullPage: true });
+});

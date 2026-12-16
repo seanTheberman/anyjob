@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { AddressDetails } from '@/lib/location/address-details';
+
 export type VerifiedLocation = {
   countryCode: string;
   country: string;
@@ -25,6 +27,7 @@ export function useVerifiedMarketLocation(autoRequest = true) {
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [addressDraft, setAddressDetails] = useState<AddressDetails | null>(null);
 
   const requestLocation = useCallback(async () => {
     setLoading(true);
@@ -70,5 +73,8 @@ export function useVerifiedMarketLocation(autoRequest = true) {
     void requestLocation();
   }, [autoRequest, requestLocation]);
 
-  return { location, token, loading, error, requestLocation };
+  const addressDetails: AddressDetails = addressDraft && addressDraft.countryCode === location?.countryCode ? addressDraft : {
+    city: location?.city || '', region: location?.region || '', postalCode: '', countryCode: location?.countryCode || 'IE',
+  };
+  return { addressDetails, setAddressDetails, location, token, loading, error, requestLocation };
 }

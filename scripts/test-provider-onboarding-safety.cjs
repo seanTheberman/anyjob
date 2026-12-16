@@ -43,7 +43,7 @@ async function registration(kind, { identities = [{ id: 'identity' }], role = 'p
     '@/lib/supabase/server': { createServerSupabaseClient: async () => userDb },
     '@/lib/custom-auth/users': { upsertCustomAuthUser: async () => effects.push('custom-auth') },
     '@/lib/notifications/email-functions': { invokeEmailFunction: async () => { effects.push('email'); return { ok: true }; } },
-    '@/lib/location/market-location': { MarketLocationError, verifyMarketLocationToken: () => ({ city: 'Mumbai', country: 'India', countryCode: 'IN', postalCode: '400001', region: 'Maharashtra' }), persistUserMarketLocation: async () => effects.push('location') },
+    '@/lib/location/market-location': { addressForMarket: (location) => location, MarketLocationError, verifyMarketLocationToken: () => ({ city: 'Mumbai', country: 'India', countryCode: 'IN', postalCode: '400001', region: 'Maharashtra' }), persistUserMarketLocation: async () => effects.push('location') },
   });
   const response = await route.POST(new NextRequest(`http://localhost/api/auth/register-${kind}`, { method: 'POST', body: JSON.stringify({
     useExistingAccount, firstName: 'QA', lastName: 'Account', email: 'qa@example.invalid', password: useExistingAccount ? undefined : 'test-only-unused', phone: 'test', address: 'QA address',

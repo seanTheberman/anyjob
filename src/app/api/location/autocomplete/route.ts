@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     if (!response.ok) return respond({ suggestions: [], unavailable: true }, response.status === 429 ? 429 : 503);
     const data = await response.json();
     const suggestions = (Array.isArray(data) ? data : []).slice(0, 5).filter((row: any) => typeof row.display_name === "string").map((row: any) => ({
-      id: String(row.place_id), label: row.display_name, city: row.address?.city || row.address?.town || row.address?.village || "", postalCode: row.address?.postcode || "", countryCode: String(row.address?.country_code || country).toUpperCase(),
+      id: String(row.place_id), label: row.display_name, city: row.address?.city || row.address?.town || row.address?.village || "", region: row.address?.county || row.address?.state || "", postalCode: row.address?.postcode || "", countryCode: String(row.address?.country_code || country).toUpperCase(),
     }));
     return respond({ suggestions });
   } catch { return respond({ suggestions: [], unavailable: true }, 503); }

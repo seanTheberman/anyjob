@@ -5,6 +5,7 @@ import { invokeEmailFunction } from "@/lib/notifications/email-functions";
 import { NextRequest, NextResponse } from "next/server";
 import {
   MarketLocationError,
+  addressForMarket,
   persistUserMarketLocation,
   verifyMarketLocationToken,
 } from "@/lib/location/market-location";
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
       request,
       locationToken || request.cookies.get("anyjob_market_location")?.value,
     );
+  const addressDetails = addressForMarket(location, body.addressDetails);
 
     const existingAccount = body.useExistingAccount === true
       ? (await supabase.auth.getUser()).data.user : null;
@@ -225,11 +227,11 @@ export async function POST(request: NextRequest) {
           last_name: lastName,
           phone: phone,
           address: address,
-          city: location.city,
-          postal_code: location.postalCode || "N/A",
+          city: addressDetails.city,
+          postal_code: addressDetails.postalCode || "N/A",
           country: location.country,
           country_code: location.countryCode,
-          region: location.region || null,
+          region: addressDetails.region || null,
           location_verified_at: new Date().toISOString(),
           birth_date: birthDate,
           service_category: serviceCategory,
@@ -270,11 +272,11 @@ export async function POST(request: NextRequest) {
         first_name: firstName,
         last_name: lastName,
         phone,
-        city: location.city,
-        postal_code: location.postalCode || null,
+        city: addressDetails.city,
+        postal_code: addressDetails.postalCode || null,
         country: location.country,
         country_code: location.countryCode,
-        region: location.region || null,
+        region: addressDetails.region || null,
         location_verified_at: new Date().toISOString(),
         role: 'provider',
         is_verified: false,
@@ -339,7 +341,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await persistUserMarketLocation(authData.user.id, location);
+    await persistUserMarketLocation(authData.user.id, location, addressDetails);
 
     await (createAdminSupabaseClient() as never as { from(table: string): any })
       .from("user_notification_preferences")

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DollarSign, Clock, Calendar, Send, X, Loader2 } from "lucide-react";
+import { Euro, Clock, Calendar, Send, X, Loader2 } from "lucide-react";
 import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
 import { PROVIDER_QUOTE_TERMS_PATH, PROVIDER_QUOTE_TERMS_VERSION } from "@/lib/legal/provider-terms";
 
@@ -109,7 +109,7 @@ export function BidForm({ inquiryId, budgetMin, budgetMax, onSubmit, onCancel }:
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            <DollarSign className="w-4 h-4 inline mr-1" />
+            <Euro className="w-4 h-4 inline mr-1" />
             Your Quote (€) *
           </label>
           <input

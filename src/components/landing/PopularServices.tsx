@@ -121,7 +121,7 @@ export function PopularServices() {
                                     {service.name}
                                 </h3>
                                 <p className="text-xs text-gray-500">
-                                    Projects starting at ${service.startingPrice}
+                                    Projects starting at €{service.startingPrice}
                                 </p>
                             </div>
                         </Link>

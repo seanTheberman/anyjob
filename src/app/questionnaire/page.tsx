@@ -1,5 +1,7 @@
 "use client";
 
+import { AddressDetailsFields } from '@/components/location/AddressDetailsFields';
+import type { AddressDetails } from '@/lib/location/address-details';
 import { useState, useEffect, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
@@ -348,7 +350,7 @@ function ServiceQuestionnaireContent() {
 
   useEffect(() => {
     if (!marketLocation.location || !marketLocation.token) return;
-    const location = marketLocation.location;
+    const location = { ...marketLocation.location, ...marketLocation.addressDetails };
     setFormData((current) => ({
       ...current,
       city: location.city,
@@ -364,7 +366,7 @@ function ServiceQuestionnaireContent() {
       city: location.city,
       postalCode: location.postalCode,
     }));
-  }, [marketLocation.location, marketLocation.token]);
+  }, [marketLocation.location, marketLocation.token, marketLocation.addressDetails.city, marketLocation.addressDetails.postalCode]);
 
   // Get pre-selected category from URL
   useEffect(() => {
@@ -675,6 +677,7 @@ function ServiceQuestionnaireContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          addressDetails: marketLocation.addressDetails,
           preferred_date: formData.preferred_date ? format(formData.preferred_date, "yyyy-MM-dd") : undefined,
           work_images: undefined,
           tag_input: undefined,
@@ -731,7 +734,7 @@ function ServiceQuestionnaireContent() {
       router.push(`/dashboard/requests/${inquiry.id}`);
     } catch (error) {
       console.error("Error submitting inquiry:", error);
-      setSubmitError("An error occurred. Please try again.");
+      setSubmitError(error instanceof Error ? error.message : "An error occurred. Please try again.");
       setIsSubmitting(false);
     }
   };
@@ -744,7 +747,7 @@ function ServiceQuestionnaireContent() {
       const response = await fetch("/api/business/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(shiftFormData),
+        body: JSON.stringify({ ...shiftFormData, addressDetails: marketLocation.addressDetails }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -803,6 +806,8 @@ function ServiceQuestionnaireContent() {
             <ShiftScheduleLocationStep
               formData={shiftFormData}
               updateFormData={updateShiftFormData}
+              addressDetails={marketLocation.addressDetails}
+              onAddressDetailsChange={marketLocation.setAddressDetails}
               location={marketLocation.location}
               locationLoading={marketLocation.loading}
               locationError={marketLocation.error}
@@ -882,7 +887,9 @@ function ServiceQuestionnaireContent() {
           <Step6Location
             formData={formData}
             updateFormData={updateFormData}
-            location={marketLocation.location}
+            addressDetails={marketLocation.addressDetails}
+              onAddressDetailsChange={marketLocation.setAddressDetails}
+              location={marketLocation.location}
             locationLoading={marketLocation.loading}
             locationError={marketLocation.error}
             retryLocation={() => void marketLocation.requestLocation()}
@@ -1238,6 +1245,8 @@ function ShiftScheduleLocationStep({
   formData,
   updateFormData,
   location,
+  addressDetails,
+  onAddressDetailsChange,
   locationLoading,
   locationError,
   retryLocation,
@@ -1247,6 +1256,8 @@ function ShiftScheduleLocationStep({
   formData: ShiftBusinessPostForm;
   updateFormData: (field: keyof ShiftBusinessPostForm, value: string | boolean) => void;
   location: ReturnType<typeof useVerifiedMarketLocation>["location"];
+  addressDetails: AddressDetails;
+  onAddressDetailsChange: (value: AddressDetails) => void;
   locationLoading: boolean;
   locationError: string;
   retryLocation: () => void;
@@ -1297,10 +1308,7 @@ function ShiftScheduleLocationStep({
           <span className="text-sm font-semibold text-gray-700">Location name</span>
           <Input value={formData.locationName} onChange={(event) => updateFormData("locationName", event.target.value)} className="mt-2" placeholder="Main venue, ward, store, warehouse..." />
         </label>
-        <label className="block sm:col-span-2">
-          <span className="text-sm font-semibold text-gray-700">Address *</span>
-          <Textarea value={formData.address} onChange={(event) => updateFormData("address", event.target.value)} className="mt-2 min-h-20 resize-none" />
-        </label>
+        <div className="sm:col-span-2"><AddressDetailsFields address={formData.address} onAddressChange={value => updateFormData("address", value)} details={addressDetails} onDetailsChange={value => { onAddressDetailsChange(value); updateFormData("city", value.city); updateFormData("postalCode", value.postalCode); }} /></div>
         <div className="sm:col-span-2">
           <VerifiedLocationFields location={location} loading={locationLoading} error={locationError} onRetry={retryLocation} />
         </div>
@@ -1980,6 +1988,8 @@ function Step6Location({
   formData,
   updateFormData,
   location,
+  addressDetails,
+  onAddressDetailsChange,
   locationLoading,
   locationError,
   retryLocation,
@@ -1989,6 +1999,8 @@ function Step6Location({
   formData: FormData;
   updateFormData: (field: keyof FormData, value: unknown) => void;
   location: ReturnType<typeof useVerifiedMarketLocation>["location"];
+  addressDetails: AddressDetails;
+  onAddressDetailsChange: (value: AddressDetails) => void;
   locationLoading: boolean;
   locationError: string;
   retryLocation: () => void;
@@ -2011,7 +2023,7 @@ function Step6Location({
           <VerifiedLocationFields location={location} loading={locationLoading} error={locationError} onRetry={retryLocation} />
         </div>
 
-        {formData.fulfillment_mode === "online" ? <p>This is an online task. No street address is required.</p> : <AddressAutocomplete value={formData.address} country={location?.countryCode || "IE"} onChange={value => updateFormData("address", value)} />}
+        {formData.fulfillment_mode === "online" ? <p>This is an online task. No street address is required.</p> : <AddressDetailsFields address={formData.address} onAddressChange={value => updateFormData("address", value)} details={addressDetails} onDetailsChange={onAddressDetailsChange} />}
 
       </div>
 

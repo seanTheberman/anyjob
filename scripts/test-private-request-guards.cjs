@@ -18,7 +18,7 @@ async function scenario({ blocked = false, country = 'IE', providerId = 'seller'
     '@/lib/supabase/server': { createServerSupabaseClient: async () => ({ auth: { getUser: async () => ({ data: { user: user ? { id: user, email: 'qa@example.invalid' } : null } }) } }) },
     '@/lib/supabase/admin': { createAdminSupabaseClient: () => admin },
     '@/lib/safety/blocks': { usersHaveBlockedEachOther: async () => blocked },
-    '@/lib/location/market-location': { MarketLocationError: class extends Error {}, reviewMarketLocationForUser: () => ({ countryCode: 'IE', country: 'Ireland', city: 'Dublin', postalCode: 'QA' }), persistUserMarketLocation: async () => {} },
+    '@/lib/location/market-location': { addressForMarket: (location) => location, MarketLocationError: class extends Error {}, reviewMarketLocationForUser: () => ({ countryCode: 'IE', country: 'Ireland', city: 'Dublin', postalCode: 'QA' }), persistUserMarketLocation: async () => {} },
     '@/lib/notifications/email-functions': { scheduleJobEvent: () => { notifications++; } },
     '@/lib/private-requests': { createPrivateRequestConversation: async () => { conversations++; return { id: 'conversation' }; } },
   };

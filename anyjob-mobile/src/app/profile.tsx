@@ -1,3 +1,4 @@
+import { AddressDetailsFields, useAddressDetails } from '@/components/address-details-fields';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -72,6 +73,7 @@ export default function ProfileScreen() {
 function BuyerProfileForm({ initial }: { initial: BuyerForm }) {
   const { refreshUser } = useAuth();
   const marketLocation = useMarketLocation();
+  const propertyAddress = useAddressDetails(marketLocation.location, initial);
   const { colors } = useAppTheme();
   const client = useQueryClient();
   const [form, setForm] = useState(initial);
@@ -80,7 +82,7 @@ function BuyerProfileForm({ initial }: { initial: BuyerForm }) {
     setForm((current) => ({ ...current, [key]: value }));
   const save = useMutation({
     mutationFn: () =>
-      api("/api/mobile/account", { method: "PATCH", ...jsonBody(form) }),
+      api("/api/mobile/account", { method: "PATCH", ...jsonBody({ ...form, addressDetails: propertyAddress.details }) }),
     onSuccess: async () => {
       await Promise.all([
         refreshUser(),
@@ -192,22 +194,7 @@ function BuyerProfileForm({ initial }: { initial: BuyerForm }) {
             step.
           </Text>
         </View>
-        <Field
-          label="Address"
-          placeholder="Street address"
-          value={form.address}
-          onChangeText={set("address")}
-        />
-        <Field
-          label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City"}
-          value={marketLocation.location?.city || form.city}
-          editable={false}
-        />
-        <Field
-          label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"}
-          value={marketLocation.location?.postalCode || form.postalCode}
-          editable={false}
-        />
+        <AddressDetailsFields address={form.address} onAddressChange={set("address")} {...propertyAddress} />
         <Field
           label="Country"
           value={marketLocation.location?.country || "Verified from your device location"}

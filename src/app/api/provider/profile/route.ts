@@ -1,3 +1,4 @@
+import { addressForMarket } from '@/lib/location/market-location';
 import { NextRequest, NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -135,6 +136,13 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Verify your marketplace location before saving your profile." }, { status: 409 });
   }
 
+  let addressDetails;
+  try {
+    addressDetails = addressForMarket({ countryCode: existingSeller.country_code, city: existingSeller.city || '', region: existingSeller.region || '', postalCode: existingSeller.postal_code || '' }, {
+      countryCode: existingSeller.country_code, city: body.city ?? existingSeller.city ?? '', region: existingSeller.region || '', postalCode: body.postalCode ?? existingSeller.postal_code ?? '',
+    });
+  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Check the address details.' }, { status: 400 }); }
+
   let serviceAreas: ServiceArea[] | null = null;
   if (Array.isArray(body.serviceAreas)) {
     if (body.serviceAreas.length > MAX_SERVICE_AREAS) {
@@ -177,8 +185,8 @@ export async function PATCH(request: NextRequest) {
       unavailableNote: text(body.unavailableNote) || null,
     },
     address: text(body.address),
-    city: existingSeller.city,
-    postal_code: existingSeller.postal_code,
+    city: addressDetails.city,
+    postal_code: addressDetails.postalCode,
     country: existingSeller.country,
     country_code: existingSeller.country_code,
     region: existingSeller.region,
@@ -195,8 +203,8 @@ export async function PATCH(request: NextRequest) {
     email,
     phone,
     bio: text(body.bio) || null,
-    city: existingSeller.city,
-    postal_code: existingSeller.postal_code,
+    city: addressDetails.city,
+    postal_code: addressDetails.postalCode,
     country: existingSeller.country,
     country_code: existingSeller.country_code,
     region: existingSeller.region,

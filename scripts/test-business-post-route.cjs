@@ -15,6 +15,7 @@ async function scenario({allowed=true,unavailable=false,insertError=null,user=tr
     return q;
   }};
   const mocks={
+    "@/lib/location/market-location":{addressForMarket: location=>location},
     '@/lib/supabase/admin':{createAdminSupabaseClient:()=>admin},
     '@/lib/auth/fast-user':{getFastAuthUser:async()=>user?{id:'owner'}:null},
     '@/lib/auth/business-approval-policy':{permitsOwnerDocumentWaiver:()=>false},

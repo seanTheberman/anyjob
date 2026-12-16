@@ -1,3 +1,4 @@
+import { addressForMarket } from '@/lib/location/market-location';
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getFastAuthUser } from "@/lib/auth/fast-user";
 import { permitsOwnerDocumentWaiver } from "@/lib/auth/business-approval-policy";
@@ -129,7 +130,10 @@ export async function POST(request: NextRequest) {
     const roleTitle = text(body.roleTitle);
     const description = text(body.description);
     const address = text(body.address);
-    const city = text(body.city);
+    let addressDetails;
+    try { addressDetails = addressForMarket({ countryCode: text(business.country_code), city: text(body.city), region: text(business.region), postalCode: text(body.postalCode) }, body.addressDetails); }
+    catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Check the address details.' }, { status: 400 }); }
+    const city = addressDetails.city;
     const headcount = Math.max(1, Number(body.headcount || 1));
     const startsAt = dateTimeOrNull(body.startDate, body.startTime);
     const endsAt = dateTimeOrNull(body.endDate || body.startDate, body.endTime);
@@ -191,8 +195,8 @@ export async function POST(request: NextRequest) {
         address,
         city,
         country_code: business.country_code,
-        region: business.region || null,
-        postal_code: nullableText(body.postalCode),
+        region: addressDetails.region || null,
+        postal_code: addressDetails.postalCode || null,
         starts_at: startsAt,
         ends_at: endsAt,
         headcount,

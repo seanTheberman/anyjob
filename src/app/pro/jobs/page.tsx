@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { MapPin, Calendar, DollarSign, Clock, Search, Filter, Gavel, ImageIcon, Loader2, ShieldAlert, ArrowUpRight, CheckCircle2, Briefcase, Users, WalletCards } from "lucide-react";
+import { MapPin, Calendar, Euro, Clock, Search, Filter, Gavel, ImageIcon, Loader2, ShieldAlert, ArrowUpRight, CheckCircle2, Briefcase, Users, WalletCards } from "lucide-react";
 import { BidForm } from "@/components/bids/BidForm";
 import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
 import { useSellerVerification } from "@/hooks/useSellerVerification";
@@ -593,7 +593,7 @@ export default function BrowseJobsPage() {
                         onClick={() => setShowBidForm(selectedJob.id)}
                         className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                       >
-                        <DollarSign className="h-4 w-4" />
+                        <Euro className="h-4 w-4" />
                         {canPlaceBid ? "Make an offer" : "KYC required"}
                       </button>
                     )}

@@ -461,7 +461,7 @@ function SuggestionsContent() {
                             </span>
                           </div>
                           <div className="font-bold text-gray-900 dark:text-white">
-                            ${provider.hourly_rate.toFixed(0)}<span className="text-sm font-normal text-gray-500">/h</span>
+                            €{provider.hourly_rate.toFixed(0)}<span className="text-sm font-normal text-gray-500">/h</span>
                           </div>
                         </div>
                       </div>

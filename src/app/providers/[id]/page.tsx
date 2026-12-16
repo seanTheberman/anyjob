@@ -66,9 +66,9 @@ function MediaTile({ image, label, className = "" }: { image: string | null; lab
 
 function formatRate(value: number) {
   if (!value) return "Rate not set";
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("en-IE", {
     style: "currency",
-    currency: "USD",
+    currency: "EUR",
     maximumFractionDigits: 0,
   }).format(value);
 }

@@ -11,7 +11,7 @@ import {
   Briefcase,
   User,
   Wrench,
-  DollarSign,
+  Euro,
   Star,
   MessageSquare,
   Bell,
@@ -70,7 +70,7 @@ const sidebarItems: ProviderNavItem[] = [
   { icon: Calendar, label: "Work shifts", href: "/pro/shifts", requiresShifts: true },
   { icon: User, label: "Profile", href: "/pro/profile" },
   { icon: Wrench, label: "My Services", href: "/pro/services" },
-  { icon: DollarSign, label: "Earnings", href: "/pro/earnings" },
+  { icon: Euro, label: "Earnings", href: "/pro/earnings" },
   { icon: Star, label: "Reviews", href: "/pro/reviews" },
   { icon: MessageSquare, label: "Messages", href: "/pro/messages" },
   { icon: Bell, label: "Notifications", href: "/pro/notifications" },
@@ -94,7 +94,7 @@ const bottomNavItems: ProviderNavItem[] = [
 const profileMenuItems = [
   { icon: User, label: "My Profile", href: "/pro/profile", color: "text-gray-700" },
   { icon: Wrench, label: "My Services", href: "/pro/services", color: "text-gray-700" },
-  { icon: DollarSign, label: "Earnings", href: "/pro/earnings", color: "text-gray-700" },
+  { icon: Euro, label: "Earnings", href: "/pro/earnings", color: "text-gray-700" },
   { icon: Star, label: "Reviews & Ratings", href: "/pro/reviews", color: "text-gray-700" },
   { icon: Bell, label: "Notifications", href: "/pro/notifications", color: "text-gray-700" },
   { icon: Award, label: "Milestones & Badges", href: "/pro/milestones", color: "text-gray-700" },
@@ -492,7 +492,7 @@ export function ProviderLayout({ children }: ProviderLayoutProps) {
                   className="flex flex-col items-center gap-2 p-3 rounded-xl bg-green-50 hover:bg-green-100 transition-colors"
                 >
                   <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-sm">
-                    <DollarSign className="w-5 h-5 text-green-600" />
+                    <Euro className="w-5 h-5 text-green-600" />
                   </div>
                   <span className="text-xs font-medium text-gray-700">Earnings</span>
                 </Link>

@@ -1,3 +1,4 @@
+import { AddressDetailsFields, useAddressDetails } from '@/components/address-details-fields';
 import { signInWithGoogle } from "@/lib/google-auth";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/providers/auth-provider";
@@ -35,6 +36,7 @@ export default function RegisterScreen() {
   const [workChoices, setWorkChoices] = useState<WorkChoice[]>(["one-off", "projects", "shift"]);
   const [errorMessage, setErrorMessage] = useState("");
   const marketLocation = useMarketLocation();
+  const propertyAddress = useAddressDetails(marketLocation.location);
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -66,10 +68,10 @@ export default function RegisterScreen() {
     if (!marketLocation.location) return;
     setForm((current) => ({
       ...current,
-      city: marketLocation.location?.city || "",
-      postalCode: marketLocation.location?.postalCode || "",
+      city: propertyAddress.details.city,
+      postalCode: propertyAddress.details.postalCode,
     }));
-  }, [marketLocation.location]);
+  }, [marketLocation.location, propertyAddress.details.city, propertyAddress.details.postalCode]);
   const existingAccount = Boolean(session) && kind === "seller";
   useEffect(()=>{if(!session)return;void supabase.auth.getUser().then(({data})=>{if(!data.user)return;setKind("seller");setForm(p=>({...p,email:data.user!.email||"",firstName:p.firstName||data.user!.user_metadata?.given_name||"",lastName:p.lastName||data.user!.user_metadata?.family_name||""}));});},[session?.user.id]);
   const needsShiftProfile = kind === "seller" && hasShiftWork;
@@ -107,10 +109,10 @@ export default function RegisterScreen() {
         kind === "buyer" ? "/api/auth/register-buyer" : "/api/auth/register-seller";
       const body =
         kind === "buyer"
-          ? { ...form, locationToken: marketLocation.token, newsletterSubscribed: false }
+          ? { ...form, locationToken: marketLocation.token, addressDetails: propertyAddress.details, newsletterSubscribed: false }
           : {
               ...form,
-              locationToken: marketLocation.token,
+              locationToken: marketLocation.token, addressDetails: propertyAddress.details,
               useExistingAccount: existingAccount,
               accountType,
               workMode,
@@ -197,10 +199,7 @@ export default function RegisterScreen() {
         onChangeText={set("email")}
       />
       <Field label="Phone" value={form.phone} keyboardType="phone-pad" onChangeText={set("phone")} />
-      <AddressAutocomplete label="Address" value={form.address} onChangeText={set("address")} />
-      <Field label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City"} value={form.city || "Waiting for location"} editable={false} />
-      <Field label={marketLocation.location?.countryCode === "IE" ? "County" : "State / region"} value={marketLocation.location?.region || "Not available"} editable={false} />
-      <Field label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"} value={form.postalCode || "Not available"} editable={false} />
+      <AddressDetailsFields address={form.address} onAddressChange={set("address")} {...propertyAddress} />
       <Field label="Country" value={marketLocation.location?.country || "Waiting for location"} editable={false} />
       {marketLocation.error ? <Text style={styles.error}>{marketLocation.error}</Text> : null}
       <Button

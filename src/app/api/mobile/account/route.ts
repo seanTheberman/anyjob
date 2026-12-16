@@ -1,3 +1,4 @@
+import { addressForMarket, MarketLocationError } from '@/lib/location/market-location';
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -78,8 +79,14 @@ export async function PATCH(request: NextRequest) {
       { status: 409 },
     );
   }
-  const city = text(verifiedProfile.city);
-  const postalCode = text(verifiedProfile.postal_code);
+  let addressDetails;
+  try {
+    addressDetails = addressForMarket({ countryCode: verifiedProfile.country_code, city: text(verifiedProfile.city), region: text(verifiedProfile.region), postalCode: text(verifiedProfile.postal_code) }, body.addressDetails);
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof MarketLocationError ? error.message : 'Check the address details.' }, { status: 400 });
+  }
+  const city = addressDetails.city;
+  const postalCode = addressDetails.postalCode;
   const now = new Date().toISOString();
   const results = await Promise.all([
     admin
@@ -93,7 +100,7 @@ export async function PATCH(request: NextRequest) {
         postal_code: postalCode,
         country: verifiedProfile.country,
         country_code: verifiedProfile.country_code,
-        region: verifiedProfile.region,
+        region: addressDetails.region,
         location_verified_at: verifiedProfile.location_verified_at,
         avatar_url: profileImageUrl || null,
         updated_at: now,

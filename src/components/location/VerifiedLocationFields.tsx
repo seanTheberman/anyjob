@@ -15,7 +15,6 @@ export function VerifiedLocationFields({
   error: string;
   onRetry: () => void;
 }) {
-  const isIreland = location?.countryCode?.toUpperCase() === "IE";
 
   return (
     <div className="space-y-3">
@@ -32,13 +31,8 @@ export function VerifiedLocationFields({
         </button>
       </div>
       {error ? <p className="text-sm font-medium text-red-700" role="alert">{error}</p> : null}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <ReadOnlyField label={isIreland ? "Town / city" : "City"} value={location?.city || "Waiting for location"} />
-        <ReadOnlyField label={isIreland ? "County" : "State / region"} value={location?.region || "Not available"} />
-        <ReadOnlyField label={isIreland ? "Eircode" : "Postal code"} value={location?.postalCode || "Not available"} />
-        <ReadOnlyField label="Country" value={location?.country || "Waiting for location"} />
-      </div>
-      <p className="text-xs text-gray-500">Location data © OpenStreetMap contributors. Street address is entered separately.</p>
+      <ReadOnlyField label="Marketplace country" value={location?.country || "Waiting for location"} />
+      <p className="text-xs text-gray-500">Country verified using your device/network location. Enter the service or home address separately.</p>
     </div>
   );
 }

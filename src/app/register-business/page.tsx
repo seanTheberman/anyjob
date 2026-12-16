@@ -1,5 +1,7 @@
 "use client";
 
+import { AddressDetailsFields } from '@/components/location/AddressDetailsFields';
+import type { AddressDetails } from '@/lib/location/address-details';
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -244,11 +246,11 @@ export default function RegisterBusinessPage() {
     if (!marketLocation.location) return;
     setFormData((current) => ({
       ...current,
-      city: marketLocation.location?.city || "",
-      postalCode: marketLocation.location?.postalCode || "",
+      city: marketLocation.addressDetails.city,
+      postalCode: marketLocation.addressDetails.postalCode,
       country: marketLocation.location?.country || "",
     }));
-  }, [marketLocation.location]);
+  }, [marketLocation.location, marketLocation.addressDetails.city, marketLocation.addressDetails.postalCode]);
 
   const selectedNiche = useMemo(
     () => SHIFT_NICHES.find((item) => item.industry === formData.industry) || SHIFT_NICHES[0],
@@ -444,7 +446,7 @@ export default function RegisterBusinessPage() {
       const response = await fetch("/api/business/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, locationToken: marketLocation.token, documents: buildBusinessDocuments(formData) }),
+        body: JSON.stringify({ ...formData, locationToken: marketLocation.token, addressDetails: marketLocation.addressDetails, documents: buildBusinessDocuments(formData) }),
       });
       const payload = await response.json().catch(() => ({}));
 
@@ -599,7 +601,9 @@ export default function RegisterBusinessPage() {
               <StepContact
                 formData={formData}
                 updateField={updateField}
-                location={marketLocation.location}
+                addressDetails={marketLocation.addressDetails}
+              onAddressDetailsChange={marketLocation.setAddressDetails}
+              location={marketLocation.location}
                 locationLoading={marketLocation.loading}
                 locationError={marketLocation.error}
                 retryLocation={() => void marketLocation.requestLocation()}
@@ -991,6 +995,8 @@ function StepContact({
   formData,
   updateField,
   location,
+  addressDetails,
+  onAddressDetailsChange,
   locationLoading,
   locationError,
   retryLocation,
@@ -998,6 +1004,8 @@ function StepContact({
   formData: BusinessRegistrationForm;
   updateField: (field: keyof BusinessRegistrationForm, value: string | string[]) => void;
   location: ReturnType<typeof useVerifiedMarketLocation>["location"];
+  addressDetails: AddressDetails;
+  onAddressDetailsChange: (value: AddressDetails) => void;
   locationLoading: boolean;
   locationError: string;
   retryLocation: () => void;
@@ -1022,10 +1030,7 @@ function StepContact({
           <span className="text-sm font-semibold text-gray-700">Contact phone *</span>
           <input value={formData.contactPhone} onChange={(event) => updateField("contactPhone", event.target.value)} className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="+353 87 123 4567" />
         </label>
-        <label className="block md:col-span-2">
-          <span className="text-sm font-semibold text-gray-700">Business address *</span>
-          <input value={formData.address} onChange={(event) => updateField("address", event.target.value)} className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="12 O'Connell Street, Dublin 1" />
-        </label>
+        <div className="md:col-span-2"><AddressDetailsFields address={formData.address} onAddressChange={value => updateField("address", value)} details={addressDetails} onDetailsChange={onAddressDetailsChange} /></div>
         <div className="md:col-span-2">
           <VerifiedLocationFields location={location} loading={locationLoading} error={locationError} onRetry={retryLocation} />
         </div>

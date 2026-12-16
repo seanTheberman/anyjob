@@ -340,10 +340,10 @@ export default function NewBookingPage() {
                                             Price Estimate
                                         </p>
                                         <p className="text-2xl font-extrabold text-green-700 dark:text-green-400 mt-1">
-                                            ~${(parseFloat(estimatedHours) * 25).toFixed(0)}
+                                            ~€{(parseFloat(estimatedHours) * 25).toFixed(0)}
                                         </p>
                                         <p className="text-xs text-green-600 dark:text-green-500 mt-0.5">
-                                            Based on {estimatedHours}h at $25/h (average rate). Final price depends on the provider.
+                                            Based on {estimatedHours}h at €25/h (average rate). Final price depends on the provider.
                                         </p>
                                     </div>
                                 </div>

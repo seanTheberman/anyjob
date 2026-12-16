@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Award, BarChart3, Briefcase, CheckCircle, DollarSign, Loader2, Star, Users } from "lucide-react";
+import { Award, BarChart3, Briefcase, CheckCircle, Euro, Loader2, Star, Users } from "lucide-react";
 
 import { ProviderLayout } from "@/components/provider/ProviderLayout";
 import { formatMoney } from "@/lib/booking-token";
@@ -80,7 +80,7 @@ export default function AnalyticsPage() {
 
   const cards = [
     { label: "Completed Jobs", value: String(bookings.length), icon: Briefcase, color: "bg-blue-50 text-blue-600" },
-    { label: "Collected On Site", value: formatMoney(metrics.totalRevenue), icon: DollarSign, color: "bg-emerald-50 text-emerald-600" },
+    { label: "Collected On Site", value: formatMoney(metrics.totalRevenue), icon: Euro, color: "bg-emerald-50 text-emerald-600" },
     { label: "Public Reviews", value: String(reviews.length), icon: Users, color: "bg-indigo-50 text-indigo-600" },
     { label: "Average Rating", value: metrics.averageRating ? `${metrics.averageRating.toFixed(1)}/5` : "New", icon: Star, color: "bg-yellow-50 text-yellow-600" },
     { label: "Badges Earned", value: String(badges.length), icon: Award, color: "bg-purple-50 text-purple-600" },

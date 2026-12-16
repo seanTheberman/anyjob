@@ -1,5 +1,7 @@
 "use client";
 
+import { AddressDetailsFields } from '@/components/location/AddressDetailsFields';
+import type { AddressDetails } from '@/lib/location/address-details';
 import { AddressAutocomplete } from "@/components/location/AddressAutocomplete";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -115,10 +117,10 @@ export default function SellerRegisterPage() {
     if (!marketLocation.location) return;
     setFormData((current) => ({
       ...current,
-      city: marketLocation.location?.city || "",
-      postalCode: marketLocation.location?.postalCode || "",
+      city: marketLocation.addressDetails.city,
+      postalCode: marketLocation.addressDetails.postalCode,
     }));
-  }, [marketLocation.location]);
+  }, [marketLocation.location, marketLocation.addressDetails.city, marketLocation.addressDetails.postalCode]);
 
   const SERVICE_CATEGORIES = [
     "Cleaning",
@@ -364,7 +366,7 @@ export default function SellerRegisterPage() {
             address: formData.address,
             city: formData.city,
             postalCode: formData.postalCode,
-            locationToken: marketLocation.token,
+            locationToken: marketLocation.token, addressDetails: marketLocation.addressDetails,
             birthDate: formData.birthDate,
             serviceCategory: formData.serviceCategory,
             experience: formData.experience,
@@ -783,7 +785,7 @@ export default function SellerRegisterPage() {
                     Address *
                   </label>
                   <div className="relative">
-                    <AddressAutocomplete country={marketLocation.location?.countryCode||"IE"} value={formData.address} onChange={value=>handleInputChange("address",value)}/>
+                    <AddressDetailsFields address={formData.address} onAddressChange={value=>handleInputChange("address",value)} details={marketLocation.addressDetails} onDetailsChange={marketLocation.setAddressDetails} />
                     {errors.address && (
                       <p className="text-red-500 text-xs mt-1">{errors.address}</p>
                     )}

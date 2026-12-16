@@ -1,5 +1,7 @@
 "use client";
 
+import { AddressDetailsFields } from '@/components/location/AddressDetailsFields';
+import type { AddressDetails } from '@/lib/location/address-details';
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -65,7 +67,7 @@ function SignupPageContent() {
         const response = await fetch("/api/auth/register-buyer", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ firstName, lastName, email, password, phone, address, locationToken: marketLocation.token }),
+            body: JSON.stringify({ firstName, lastName, email, password, phone, address, locationToken: marketLocation.token, addressDetails: marketLocation.addressDetails }),
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -201,7 +203,7 @@ function SignupPageContent() {
                                 />
                             </div>
                             <div>
-                                <AddressAutocomplete value={address} onChange={setAddress} country={marketLocation.location?.countryCode || "IE"} />
+                                <AddressDetailsFields address={address} onAddressChange={setAddress} details={marketLocation.addressDetails} onDetailsChange={marketLocation.setAddressDetails} />
                             </div>
                             <VerifiedLocationFields
                                 location={marketLocation.location}

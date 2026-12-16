@@ -1,3 +1,4 @@
+import { AddressDetailsFields, useAddressDetails } from '@/components/address-details-fields';
 import { supportsOnlineWork } from "@/lib/service-questions";
 import { ServiceFollowUp } from "@/components/service-follow-up";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
@@ -378,11 +379,12 @@ export default function NewRequestScreen() {
   const [locating, setLocating] = useState(false);
   const [pickingImages, setPickingImages] = useState(false);
   const marketLocation = useMarketLocation();
+  const propertyAddress = useAddressDetails(marketLocation.location);
   const [form, setForm] = useState<Form>(initialForm);
 
   useEffect(() => {
     if (!draftReady || !marketLocation.location || !marketLocation.token) return;
-    const location = marketLocation.location;
+    const location = { ...marketLocation.location, ...propertyAddress.details };
     setForm((current) => ({
       ...current,
       city: location.city,
@@ -393,7 +395,7 @@ export default function NewRequestScreen() {
       coarse_location_label: [location.city, location.postalCode ? `${location.postalCode.slice(0, 3)} area` : ""].filter(Boolean).join(", "),
       location_token: marketLocation.token,
     }));
-  }, [draftReady, marketLocation.location, marketLocation.token]);
+  }, [draftReady, marketLocation.location, marketLocation.token, propertyAddress.details.city, propertyAddress.details.postalCode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -630,6 +632,7 @@ export default function NewRequestScreen() {
           method: "POST",
           ...jsonBody({
             ...form,
+          addressDetails: propertyAddress.details,
             work_images: undefined,
             tag_input: undefined,
             session_id: sessionId,
@@ -960,26 +963,7 @@ export default function NewRequestScreen() {
                   else void locateCurrentArea();
                 }}
               />
-              {form.fulfillment_mode === "online" ? <Text>No street address is required for an online task.</Text> : <AddressAutocomplete
-                label="Full address"
-                value={form.address}
-                onChangeText={setText("address")}
-              />}
-              <Field
-                label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City or town"}
-                value={form.city}
-                editable={false}
-              />
-              <Field
-                label={marketLocation.location?.countryCode === "IE" ? "County" : "State / region"}
-                value={marketLocation.location?.region || "Not available"}
-                editable={false}
-              />
-              <Field
-                label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"}
-                value={form.postal_code}
-                editable={false}
-              />
+              {form.fulfillment_mode === "online" ? <Text>No street address is required for an online task.</Text> : <AddressDetailsFields address={form.address} onAddressChange={setText("address")} {...propertyAddress} />}
               <Field
                 label="Country"
                 value={marketLocation.location?.country || "Waiting for location"}

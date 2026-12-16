@@ -18,7 +18,9 @@ async function scenario(mode, response = { location: { countryCode: 'IE', city: 
     calls.push({ url, body: JSON.parse(options.body), signal: options.signal });
     return { ok, json: async () => response };
   });
-  const result = await module.exports.useVerifiedMarketLocation(false).requestLocation();
+  const hook = module.exports.useVerifiedMarketLocation(false);
+  assert.deepEqual(hook.addressDetails, {city:'',region:'',postalCode:'',countryCode:'IE'});
+  const result = await hook.requestLocation();
   return { states, calls, result };
 }
 (async () => {

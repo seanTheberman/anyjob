@@ -4,6 +4,14 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
+import { validateAddressDetails, type AddressDetails } from './address-details';
+
+export function addressForMarket(location: { countryCode: string; city: string; region: string; postalCode: string }, input: unknown) {
+  if (input === undefined) return { city: location.city, region: location.region, postalCode: location.postalCode, countryCode: location.countryCode };
+  try { return validateAddressDetails(input, location.countryCode); }
+  catch (error) { throw new MarketLocationError(error instanceof Error ? error.message : 'Check the address details.'); }
+}
+
 export type VerifiedMarketLocation = {
   countryCode: string;
   country: string;
@@ -277,7 +285,7 @@ export function verifyMarketLocationToken(
   return location;
 }
 
-export async function persistUserMarketLocation(userId: string, location: VerifiedMarketLocation) {
+export async function persistUserMarketLocation(userId: string, location: VerifiedMarketLocation, address?: AddressDetails) {
   // Generated database types do not yet include the location migration tables.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = createAdminSupabaseClient() as never as { from(table: string): any };
@@ -304,9 +312,7 @@ export async function persistUserMarketLocation(userId: string, location: Verifi
   const profileFields = {
     country: location.country,
     country_code: location.countryCode,
-    region: location.region || null,
-    city: location.city,
-    postal_code: location.postalCode || null,
+    ...(address ? { region: address.region || null, city: address.city, postal_code: address.postalCode || null } : {}),
     location_verified_at: now,
   };
   const updates = await Promise.all([

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Calendar, CheckCircle, Clock, DollarSign, Loader2, MapPin, UserCircle } from "lucide-react";
+import { Calendar, CheckCircle, Clock, Euro, Loader2, MapPin, UserCircle } from "lucide-react";
 
 import { ProviderLayout } from "@/components/provider/ProviderLayout";
 import { formatMoney } from "@/lib/booking-token";
@@ -126,7 +126,7 @@ export default function PendingJobsPage() {
                         {bid.inquiry?.preferred_date ? new Date(bid.inquiry.preferred_date).toLocaleDateString() : "Flexible date"}
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-semibold text-gray-900">
-                        <DollarSign className="h-4 w-4" />
+                        <Euro className="h-4 w-4" />
                         {formatMoney(Number(bid.amount || 0))} provider quote
                       </span>
                       <span className="inline-flex items-center gap-1.5">

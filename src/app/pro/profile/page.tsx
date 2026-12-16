@@ -498,7 +498,7 @@ export default function ProfilePage() {
             <div>
               <label htmlFor="starting-rate" className="block text-sm font-medium text-gray-700 mb-1">Starting rate</label>
               <div className="flex rounded-lg border border-gray-200 focus-within:ring-2 focus-within:ring-blue-500">
-                <span className="flex items-center border-r border-gray-200 px-3 text-sm font-semibold text-gray-500">$</span>
+                <span className="flex items-center border-r border-gray-200 px-3 text-sm font-semibold text-gray-500">€</span>
                 <input
                   id="starting-rate"
                   type="number"
@@ -826,7 +826,8 @@ export default function ProfilePage() {
               <input
                 type="text"
                 value={profile.city}
-                readOnly
+                onChange={event => setProfile({ ...profile, city: event.target.value })}
+                disabled={!isEditing}
                 className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-600"
               />
             </div>
@@ -835,7 +836,8 @@ export default function ProfilePage() {
               <input
                 type="text"
                 value={profile.postalCode}
-                readOnly
+                onChange={event => setProfile({ ...profile, postalCode: event.target.value })}
+                disabled={!isEditing}
                 className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-600"
               />
             </div>

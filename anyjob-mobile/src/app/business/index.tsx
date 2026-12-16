@@ -1,3 +1,4 @@
+import { AddressDetailsFields, useAddressDetails } from '@/components/address-details-fields';
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { useRouter } from "expo-router";
@@ -75,6 +76,7 @@ export default function BusinessScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
   const marketLocation = useMarketLocation();
+  const propertyAddress = useAddressDetails(marketLocation.location);
   const { colors } = useAppTheme();
   const profile = useQuery({
     queryKey: ["business-profile"],
@@ -119,11 +121,11 @@ export default function BusinessScreen() {
     if (!marketLocation.location) return;
     setForm((current) => ({
       ...current,
-      city: marketLocation.location?.city || "",
-      postalCode: marketLocation.location?.postalCode || "",
+      city: propertyAddress.details.city,
+      postalCode: propertyAddress.details.postalCode,
       country: marketLocation.location?.country || "",
     }));
-  }, [marketLocation.location]);
+  }, [marketLocation.location, propertyAddress.details.city, propertyAddress.details.postalCode]);
   const toggleArray = (
     key: "typicalWorkTypes" | "typicalRolesNeeded",
     value: string,
@@ -188,7 +190,7 @@ export default function BusinessScreen() {
         method: "POST",
         ...jsonBody({
           ...form,
-          locationToken: marketLocation.token,
+          locationToken: marketLocation.token, addressDetails: propertyAddress.details,
           documents: BUSINESS_DOCUMENTS.map(([key, label]) => ({
             type: key,
             label,
@@ -392,21 +394,7 @@ export default function BusinessScreen() {
             </Card>
             <SectionHeader title="Registered address" />
             <Card>
-              <Field
-                label="Address"
-                value={form.address}
-                onChangeText={set("address")}
-              />
-              <Field
-                label={marketLocation.location?.countryCode === "IE" ? "Town / city" : "City"}
-                value={form.city}
-                editable={false}
-              />
-              <Field
-                label={marketLocation.location?.countryCode === "IE" ? "Eircode" : "Postal code"}
-                value={form.postalCode}
-                editable={false}
-              />
+              <AddressDetailsFields address={form.address} onAddressChange={set("address")} {...propertyAddress} />
               <Field label="Country" value={form.country} editable={false} />
               <Button
                 title={marketLocation.loading ? "Verifying location" : "Refresh verified location"}

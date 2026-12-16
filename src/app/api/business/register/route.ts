@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { notifyJobEvent } from "@/lib/notifications/email-functions";
 import {
   MarketLocationError,
+  addressForMarket,
   persistUserMarketLocation,
   verifyMarketLocationToken,
 } from "@/lib/location/market-location";
@@ -86,7 +87,8 @@ export async function POST(request: NextRequest) {
       request,
       body.locationToken || request.cookies.get("anyjob_market_location")?.value,
     );
-    await persistUserMarketLocation(user.id, location);
+  const addressDetails = addressForMarket(location, body.addressDetails);
+    await persistUserMarketLocation(user.id, location, addressDetails);
     const businessName = cleanString(body.businessName);
     const legalName = cleanString(body.legalName);
     const registrationNumber = cleanString(body.registrationNumber);
@@ -96,8 +98,8 @@ export async function POST(request: NextRequest) {
     const contactEmail = cleanString(body.contactEmail);
     const contactPhone = cleanString(body.contactPhone);
     const address = cleanString(body.address);
-    const city = location.city;
-    const postalCode = location.postalCode;
+    const city = addressDetails.city;
+    const postalCode = addressDetails.postalCode;
     const country = location.country;
     const submittedDocuments = cleanDocuments(body.documents);
     const legacyDocumentUrl = cleanString(body.documentUrl) || cleanString(body.documentDataUrl);
@@ -190,7 +192,7 @@ export async function POST(request: NextRequest) {
         postal_code: postalCode || null,
         country,
         country_code: location.countryCode,
-        region: location.region || null,
+        region: addressDetails.region || null,
         location_verified_at: new Date().toISOString(),
         document_url: documentUrl,
         document_source: documentSource,

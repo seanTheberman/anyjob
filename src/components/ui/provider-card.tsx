@@ -91,7 +91,7 @@ const ProviderCard = React.forwardRef<HTMLDivElement, ProviderCardProps>(
                 {provider.name}
               </h3>
               <span className="text-xl font-bold whitespace-nowrap">
-                ${provider.rate}<span className="text-sm font-normal text-white/70">/h</span>
+                €{provider.rate}<span className="text-sm font-normal text-white/70">/h</span>
               </span>
             </div>
             

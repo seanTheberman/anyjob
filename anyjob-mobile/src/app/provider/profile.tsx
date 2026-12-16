@@ -347,11 +347,11 @@ export default function ProviderProfileScreen() {
           value={form.address}
           onChangeText={set("address")}
         />
-        <Field label={["IE", "IRELAND"].includes(form.country.trim().toUpperCase()) ? "Town / city" : "City"} value={form.city} editable={false} />
+        <Field label={["IE", "IRELAND"].includes(form.country.trim().toUpperCase()) ? "Town / city" : "City"} value={form.city} onChangeText={set("city")} />
         <Field
           label={["IE", "IRELAND"].includes(form.country.trim().toUpperCase()) ? "Eircode" : "Postal code"}
           value={form.postalCode}
-          editable={false}
+          onChangeText={set("postalCode")}
         />
         <Field label="Country" value={form.country} editable={false} />
         <ServiceAreaPicker

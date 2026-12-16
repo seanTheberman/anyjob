@@ -61,7 +61,7 @@ export function ProviderCard({ provider }: ProviderCardProps) {
 
         {/* Rate */}
         <p className="text-lg font-bold text-gray-900 mb-1">
-          ${provider.rate}/h
+          €{provider.rate}/h
         </p>
 
         {/* Category */}
