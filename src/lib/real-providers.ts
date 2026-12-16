@@ -602,7 +602,7 @@ function mapSellerToProfile(
     services: serviceList,
     packages,
     responseTime: providerResponseTime(provider),
-    hourlyRate: rate ? `From $${rate} / hour` : "Rate not set",
+    hourlyRate: rate ? `From €${rate} / hour` : "Rate not set",
     availability: providerAvailabilityLabel(provider),
     contactWindows: providerContactWindows(provider),
     unavailable: Boolean(metadata.unavailable),

@@ -41,6 +41,7 @@ const route=load('src/app/api/profile/[id]/route.ts',{
 const get=role=>route.GET(new Request(`http://localhost/api/profile/${id}${role?'?role=provider':''}`),{params:Promise.resolve({id})});
 (async()=>{
   const result=await get(true);assert.equal(result.status,200);const data=await result.json();
+  assert.equal(data.provider.hourlyRate,'From €50 / hour');
   assert.equal(data.provider.name,'QA Provider');assert.equal(data.provider.email,undefined);assert.equal(data.provider.phone,undefined);
   assert.equal(data.provider.reviewCount,0);assert.equal(data.provider.rating,0);
   reviews=[{id:'qa-job-review',reviewee_id:id,rating:5,is_public:true,booking_id:null,service_inquiry_id:'qa-job',comment:'Isolated QA job review',created_at:'2026-12-03',reviewer:{first_name:'QA',last_name:'Buyer'}},{id:'qa-shift-review',reviewee_id:id,rating:4,is_public:true,booking_id:null,shift_application_id:'qa-shift',comment:'Isolated QA shift review',created_at:'2026-12-03',reviewer:{first_name:'QA',last_name:'Business'}},{id:'private-review',reviewee_id:id,rating:1,is_public:false,comment:'Private'}];
