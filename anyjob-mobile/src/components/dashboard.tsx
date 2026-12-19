@@ -927,7 +927,7 @@ export function Dashboard() {
         onPress={() => router.push("/(app)/explore")}
       />
       <View style={styles.serviceGrid}>
-        {[...configuredCategoryItems, customJobItem].map((item) => (
+        {[...configuredCategoryItems.filter(item => homeCategoryKeys.has(item.key)), customJobItem].map((item) => (
           <ServiceIcon
             key={item.key}
             item={item}
