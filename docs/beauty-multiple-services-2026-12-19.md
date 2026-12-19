@@ -18,6 +18,6 @@ Apply these migrations, in order, to the existing AnyJob database before deployi
 1. `supabase/migrations/20261216093000_admin_service_catalogue.sql`
 2. `supabase/migrations/20261219090000_beauty_multiple_services.sql`
 
-The production readiness check found both the catalogue tables and the multiple-selection column missing. Supabase CLI authentication is waiting for the user's macOS Keychain unlock. `npm run build` now checks the required schema before compiling or running payment-webhook configuration. Until migrations are applied, the Vercel build is expected to stop and leave the previous deployment serving users. `npx next build` remains available for local compilation without a production database mutation.
+The initial deployment was stopped because the required database schema was missing. After Keychain access was restored, both migrations passed a production transaction dry run and were then committed to the existing AnyJob Supabase project. Verification returned 22 categories, 236 subcategories, 12 Beauty services and both migration-history entries. The database readiness check now passes. `npm run build` retains this check before compilation or payment-webhook configuration to prevent deploying against an outdated schema.
 
 The mobile exports validate JavaScript bundles; they are not signed IPA/APK/AAB builds or published EAS updates. A mobile release is still required for installed apps to receive the new selector.
