@@ -20,4 +20,9 @@ Apply these migrations, in order, to the existing AnyJob database before deployi
 
 The initial deployment was stopped because the required database schema was missing. After Keychain access was restored, both migrations passed a production transaction dry run and were then committed to the existing AnyJob Supabase project. Verification returned 22 categories, 236 subcategories, 12 Beauty services and both migration-history entries. The database readiness check now passes. `npm run build` retains this check before compilation or payment-webhook configuration to prevent deploying against an outdated schema.
 
-The mobile exports validate JavaScript bundles; they are not signed IPA/APK/AAB builds or published EAS updates. A mobile release is still required for installed apps to receive the new selector.
+## Production release verification — 19 December 2026
+
+- Main commit `6f3eb10` deployed successfully to the existing AnyJob Vercel project. Live catalogue responses returned 22 categories, 236 subcategories and 12 Beauty services. The homepage contains Beauty and Other links.
+- The live Beauty questionnaire accepted Makeup and Manicure together, loaded the three shared questions once, required the people count, retained selections on Back, and correctly kept the service physical. No browser console errors were observed in this flow. No job was submitted.
+- EAS production update group `9123b3fc-eaa2-41d5-a9d1-6fdbe2df30fe` published both platforms using the production environment. Public update manifests returned HTTP 200 and the new IDs: iOS `01a28ca3-94b0-7b71-9fb5-c89468cc8dbc`, Android `01a28ca3-94b0-70e1-a171-46995e88db55`.
+- This is an over-the-air JavaScript update for compatible installed apps with runtime `1.0.8`, not a new signed IPA/APK/AAB or a new store approval. Delivery to an individual device was not tested.
