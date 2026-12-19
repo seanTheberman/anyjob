@@ -1,3 +1,5 @@
+import { SOCIAL_LINKS, validSocialLink } from "@/lib/cms/footer";
+import { getPolicySettingKeys } from "@/lib/cms/policy-definitions";
 import { NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -32,7 +34,18 @@ export async function POST(request: Request) {
     if (!rows.length) {
       return NextResponse.json({ error: "No settings provided" }, { status: 400 });
     }
+    const policyKeys = new Set(getPolicySettingKeys());
     for (const row of rows) {
+      const link = SOCIAL_LINKS.find(link => link.key === row.key);
+      if (link) {
+        row.value = row.value.trim();
+        if (!validSocialLink(link, row.value)) {
+          return NextResponse.json({ error: `Enter an HTTPS link for ${link.label} or leave it blank.` }, { status: 400 });
+        }
+      }
+      if (policyKeys.has(row.key) && !row.key.endsWith("_updated_label") && !row.value.trim()) {
+        return NextResponse.json({ error: "Policy titles, introductions, headings and content cannot be blank." }, { status: 400 });
+      }
       if (String(row.value).length > 100_000) {
         return NextResponse.json({ error: `${row.key} is too large` }, { status: 400 });
       }

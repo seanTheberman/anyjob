@@ -1,3 +1,4 @@
+import { serviceIcons } from "@/lib/service-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -32,9 +33,7 @@ import {
   SprayCan,
   Store,
   Truck,
-  Users,
   UsersRound,
-  Wrench,
   type LucideIcon,
 } from "lucide-react-native";
 import { useMemo, useState } from "react";
@@ -164,24 +163,6 @@ const customJobItem = {
   Icon: Ellipsis,
   tint: "#dc2626",
   soft: "#fff1f2",
-};
-
-const serviceIcons: Record<string, LucideIcon> = {
-  "calendar-days": CalendarDays,
-  briefcase: BriefcaseBusiness,
-  hammer: Hammer,
-  wrench: Wrench,
-  leaf: Leaf,
-  truck: Truck,
-  "spray-can": SprayCan,
-  baby: Baby,
-  "paw-print": PawPrint,
-  "monitor-cog": MonitorCog,
-  "house-heart": HouseHeart,
-  "graduation-cap": GraduationCap,
-  users: Users,
-  star: Star,
-  sparkles: Sparkles,
 };
 
 const discoveryServices = [
@@ -407,10 +388,23 @@ function PlatformNotice({ notice }: { notice: PlatformNoticeData }) {
 
 export function Dashboard() {
   const catalogue = useServiceCatalogue();
-  const liveCategoryItems = useMemo(() => [categoryItems[0], ...catalogue.categories.map(category => {
-    const existing = categoryItems.find(item => item.key !== "work_shifts" && normalizeCategory(item.category) === category.slug);
-    return {...(existing || {key:category.slug.replaceAll("-","_"),Icon:Sparkles,soft:"#fff1f2"}),title:category.name,category:category.slug,tint:category.color};
-  })], [catalogue.categories]);
+  const liveCategoryItems = useMemo(() => [
+    { ...categoryItems[0], shortcut: true },
+    ...catalogue.categories.map(category => {
+      const original = categoryItems.find(item =>
+        item.key !== "work_shifts" && normalizeCategory(item.category) === category.slug
+      );
+      return {
+        key: original?.key ?? category.slug.replaceAll("-", "_"),
+        shortcut: !!original && homeCategoryKeys.has(original.key),
+        title: category.name,
+        category: category.slug,
+        tint: category.color,
+        soft: category.color + "15",
+        Icon: serviceIcons[category.icon] || original?.Icon || Sparkles,
+      };
+    }),
+  ], [catalogue.categories]);
 
   const router = useRouter();
   const { user } = useAuth();
@@ -425,12 +419,12 @@ export function Dashboard() {
       .map((item, index) => ({
         ...item,
         title: content[`home.services.${item.key}.name`] && content[`home.services.${item.key}.name`] !== categoryItems.find(original => original.key === item.key)?.title ? content[`home.services.${item.key}.name`] : item.title,
-        Icon: serviceIcons[content[`home.services.${item.key}.icon`]] || item.Icon,
+        Icon: item.key === "work_shifts" ? serviceIcons[content["home.services.work_shifts.icon"]] || item.Icon : item.Icon,
         order: Number(content[`home.services.${item.key}.order`]) || index + 1,
       }))
       .filter((item) => content[`home.services.${item.key}.enabled`]?.trim().toLowerCase() !== "false")
       .sort((left, right) => left.order - right.order),
-    [content, copy, liveCategoryItems],
+    [content, liveCategoryItems],
   );
   const searchableServices = useMemo(() => Array.from(
     new Map(
@@ -927,7 +921,7 @@ export function Dashboard() {
         onPress={() => router.push("/(app)/explore")}
       />
       <View style={styles.serviceGrid}>
-        {[...configuredCategoryItems.filter(item => homeCategoryKeys.has(item.key)), customJobItem].map((item) => (
+        {[...configuredCategoryItems.filter(item => item.shortcut), customJobItem].map((item) => (
           <ServiceIcon
             key={item.key}
             item={item}

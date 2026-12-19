@@ -6,10 +6,10 @@ import { getCmsPolicyDocument } from "@/lib/cms/policy-content";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Terms of Use — AnyJob",
-  description: "AnyJob terms of use for buyers, providers, shift workers, agencies, contractors, and businesses.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const document = await getCmsPolicyDocument("terms-of-use");
+  return document ? { title: `${document.title} — AnyJob`, description: document.description } : {};
+}
 
 export default async function TermsOfUsePage() {
   const document = await getCmsPolicyDocument("terms-of-use");

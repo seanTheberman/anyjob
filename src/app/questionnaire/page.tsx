@@ -1457,7 +1457,7 @@ function Step1Category({
               className="w-10 h-10 rounded-lg flex items-center justify-center mb-2"
               style={{ backgroundColor: `${category.color}20`, color: category.color }}
             >
-              <CategoryIcon slug={category.slug} className="w-5 h-5" />
+              <CategoryIcon slug={category.slug} iconName={category.icon} className="w-5 h-5" />
             </div>
             <span className="font-medium text-gray-900 dark:text-white text-sm">
               {category.name}
@@ -1625,7 +1625,7 @@ function Step2Subcategory({
             className="w-12 h-12 rounded-lg flex items-center justify-center"
             style={{ backgroundColor: `${category?.color}20`, color: category?.color }}
           >
-            {category && <CategoryIcon slug={category.slug} className="w-6 h-6" />}
+            {category && <CategoryIcon slug={category.slug} iconName={category.icon} className="w-6 h-6" />}
           </div>
           <span className="text-lg font-semibold text-gray-900 dark:text-white">
             {category?.name}
@@ -1660,7 +1660,7 @@ function Step2Subcategory({
                 color: category?.color,
               }}
             >
-              <SubcategoryIcon slug={sub.slug} categorySlug={formData.category_slug} className="w-6 h-6" />
+              <SubcategoryIcon slug={sub.slug} iconName={"icon" in sub ? sub.icon : undefined} parentIcon={category?.icon} categorySlug={formData.category_slug} className="w-6 h-6" />
               {selectedServiceSlugs(formData).includes(sub.slug) && (
                 <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white ring-2 ring-white dark:ring-gray-950">
                   <Check className="h-3.5 w-3.5" />

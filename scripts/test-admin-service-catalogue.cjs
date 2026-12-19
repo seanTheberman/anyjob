@@ -19,6 +19,7 @@ function loader(mocks={}) { const cache=new Map();function load(file){file=path.
  try {
  await db.exec('create role anon;create role authenticated;create role service_role;');
  await db.exec(fs.readFileSync('supabase/migrations/20261216093000_admin_service_catalogue.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261219233000_service_icons.sql','utf8'));
  const {readServiceCatalogue}=load('src/lib/service-catalogue/server.ts');
  const {providerCategorySlug}=load('src/lib/service-catalogue/provider-category.ts');
  const {allowsOnline,isAvailableService}=load('src/lib/service-catalogue/model.ts');
@@ -32,7 +33,8 @@ function loader(mocks={}) { const cache=new Map();function load(file){file=path.
  assert.equal((await post(category)).status,409);assert.equal((await post({...category,slug:'photo-alias',name:'PHOTOGRAPHY'})).status,409);
  const service={kind:'subcategory',name:'Wedding photography',slug:'wedding-photography',category_slug:'photography',display_order:1,is_active:true,supports_online:false};
  assert.equal((await post({...service,category_slug:'does-not-exist'})).status,400);
- const sub=await post(service);assert.equal(sub.status,200);assert.equal(sub.body.item.category_id,saved.id);
+ assert.equal((await post({...service,icon:'not-real'})).status,400);
+ const sub=await post({...service,icon:'camera'});assert.equal(sub.status,200);assert.equal(sub.body.item.category_id,saved.id);
  let catalogue=await readServiceCatalogue();assert.equal(isAvailableService(catalogue,'photography','wedding-photography'),true);assert.equal(allowsOnline(catalogue,'photography','wedding-photography'),false);
  const {createQuestionSchema}=load('src/lib/admin/service-questions.ts');
  const question={category_slug:'photography',subcategory_slug:'wedding-photography',question_key:'hours',label:'How many hours?',field_type:'number',placeholder:null,options:null,required:true,display_order:1,is_active:true};
@@ -42,7 +44,8 @@ function loader(mocks={}) { const cache=new Map();function load(file){file=path.
  const renamed=await post({...category,...saved,name:'Professional photography',display_order:0});assert.equal(renamed.status,200);
  assert.equal((await post({...category,...saved,name:'Stale overwrite'})).status,409);
  catalogue=await readServiceCatalogue();assert.equal(catalogue.categories[0].name,'Professional photography');assert.equal(providerCategorySlug('Photography',catalogue.categories),'photography');assert.equal(providerCategorySlug('Professional photography',catalogue.categories),'photography');assert.equal(providerCategorySlug('Furniture Assembly',catalogue.categories),'furniture-assembly');assert.equal(providerCategorySlug('IT support',catalogue.categories),'informatique');assert.equal(providerCategorySlug('Education',catalogue.categories),'cours-particuliers');assert.equal(catalogue.subcategories.photography[0].id,sub.body.item.id);
- const online=await post({...service,...sub.body.item,supports_online:true});assert.equal(online.status,200);assert.equal(allowsOnline(await readServiceCatalogue(),'photography','wedding-photography'),true);
+ assert.equal(catalogue.subcategories.photography[0].icon,'camera');
+ const online=await post({...service,...sub.body.item,supports_online:true,icon:null});assert.equal((await readServiceCatalogue()).subcategories.photography[0].icon,null);assert.equal(online.status,200);assert.equal(allowsOnline(await readServiceCatalogue(),'photography','wedding-photography'),true);
  const hidden=await post({...category,...renamed.body.item,is_active:false});assert.equal(hidden.status,200);
  catalogue=await readServiceCatalogue();assert.equal(isAvailableService(catalogue,'photography','wedding-photography'),false);assert.equal(catalogue.subcategories.photography,undefined);
  const admin=await readServiceCatalogue(true);assert.equal(admin.subcategories.photography[0].id,sub.body.item.id);assert.ok(admin.categories.some(c=>c.slug==='photography'));

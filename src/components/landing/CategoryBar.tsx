@@ -97,7 +97,7 @@ export function CategoryBar() {
                                 >
                                     <CategoryIcon
                                         slug={cat.slug}
-                                        iconName={content[`home.services.${cat.contentKey}.icon`] || cat.defaultIcon}
+                                        iconName={cat.contentKey === "work_shifts" ? content["home.services.work_shifts.icon"] || cat.defaultIcon : cat.defaultIcon}
                                         className="w-5 h-5 sm:w-6 sm:h-6"
                                     />
                                 </div>

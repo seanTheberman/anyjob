@@ -1,6 +1,17 @@
 "use client";
 
 import {
+    Camera,
+    ShoppingBag,
+    Gift,
+    Snowflake,
+    Car,
+    Bike,
+    Heart,
+    KeyRound,
+    Globe,
+    Palette,
+    Headphones,
     AppWindow,
     Armchair,
     Baby,
@@ -95,6 +106,38 @@ const ADMIN_CATEGORY_ICONS: Record<string, LucideIcon> = {
     users: Users,
     star: Star,
     sparkles: Sparkles,
+    "scissors": Scissors,
+    "camera": Camera,
+    "sofa": Sofa,
+    "drill": Drill,
+    "shopping-bag": ShoppingBag,
+    "gift": Gift,
+    "laptop": Laptop,
+    "snowflake": Snowflake,
+    "package": Package,
+    "armchair": Armchair,
+    "tv": Tv,
+    "car": Car,
+    "bike": Bike,
+    "paint-roller": PaintRoller,
+    "brush-cleaning": BrushCleaning,
+    "flower": Flower2,
+    "heart": Heart,
+    "house": House,
+    "trees": Trees,
+    "shirt": Shirt,
+    "book": BookOpen,
+    "utensils": Utensils,
+    "music": Music,
+    "dog": Dog,
+    "hand-heart": HandHeart,
+    "plug": PlugZap,
+    "droplets": Droplets,
+    "dumbbell": Dumbbell,
+    "key": KeyRound,
+    "globe": Globe,
+    "palette": Palette,
+    "headphones": Headphones,
 };
 
 const SUBCATEGORY_ICONS: Record<string, LucideIcon> = {
@@ -218,12 +261,16 @@ export function CategoryIcon({
 export function SubcategoryIcon({
     slug,
     categorySlug,
+    iconName,
+    parentIcon,
     className,
 }: {
     slug: string;
     categorySlug?: string;
+    iconName?: string | null;
+    parentIcon?: string;
     className?: string;
 }) {
-    const Icon = SUBCATEGORY_ICONS[slug] ?? (categorySlug ? CATEGORY_ICONS[categorySlug] : undefined) ?? CheckCircle;
+    const Icon = (iconName ? ADMIN_CATEGORY_ICONS[iconName] : undefined) ?? SUBCATEGORY_ICONS[slug] ?? (parentIcon ? ADMIN_CATEGORY_ICONS[parentIcon] : undefined) ?? (categorySlug ? CATEGORY_ICONS[categorySlug] : undefined) ?? CheckCircle;
     return <Icon className={className ?? "w-6 h-6"} />;
 }

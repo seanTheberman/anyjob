@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { ServiceQuestions } from "@/components/booking/ServiceQuestions";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
 import { ArrowLeft, ArrowRight, CheckCircle, Loader2, Calendar, Clock, MapPin } from "lucide-react";
 
@@ -22,6 +23,8 @@ type Category = {
 
 export default function NewBookingPage() {
     const router = useRouter();
+    const catalogue = useServiceCatalogue();
+    const iconFor = (slug: string) => catalogue.categories.find(c => c.slug === slug)?.icon;
     const [step, setStep] = useState(0);
     const [categories, setCategories] = useState<Category[]>([]);
     const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -161,7 +164,7 @@ export default function NewBookingPage() {
                                                 : "border-gray-200 dark:border-gray-700 hover:border-gray-300"
                                                 }`}
                                         >
-                                            <CategoryIcon slug={cat.slug} className="w-7 h-7" />
+                                            <CategoryIcon slug={cat.slug} iconName={iconFor(cat.slug)} className="w-7 h-7" />
                                             <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
                                                 {cat.name}
                                             </span>
@@ -297,7 +300,7 @@ export default function NewBookingPage() {
                                 <div className="space-y-4">
                                     <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-4 space-y-3">
                                         <div className="flex items-center gap-2">
-                                            <CategoryIcon slug={selectedCategory.slug} className="w-5 h-5" />
+                                            <CategoryIcon slug={selectedCategory.slug} iconName={iconFor(selectedCategory.slug)} className="w-5 h-5" />
                                             <span className="font-semibold text-gray-900 dark:text-white">
                                                 {selectedCategory.name}
                                             </span>

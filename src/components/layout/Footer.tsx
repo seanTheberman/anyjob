@@ -1,5 +1,7 @@
 "use client";
 import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
+import { useEffect, useState } from "react";
+import { footerContent } from "@/lib/cms/footer";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -15,19 +17,18 @@ const COMPANY_LINKS = [
 const SUPPORT_LINKS = [
     { href: "/dashboard/help", label: "Help Center" },
     { href: "/how-it-works#trust", label: "Trust & Safety" },
-    { href: "/terms-of-use", label: "Terms of Use" },
-    { href: "/privacy-policy", label: "Privacy Policy" },
-    { href: "/refund-policy", label: "Refund Policy" },
-];
-
-const SOCIAL_LINKS = [
-    { href: "https://twitter.com", label: "twitter" },
-    { href: "https://facebook.com", label: "facebook" },
-    { href: "https://instagram.com", label: "instagram" },
-    { href: "https://linkedin.com", label: "linkedin" },
 ];
 
 export function Footer() {
+    const [links, setLinks] = useState(() => ({ ...footerContent(new Map()), social: [] as ReturnType<typeof footerContent>["social"] }));
+    useEffect(() => {
+        const controller = new AbortController();
+        fetch("/api/public/footer", { signal: controller.signal })
+            .then(response => response.ok ? response.json() : null)
+            .then(value => { if (value?.social && value?.policies) setLinks(value); })
+            .catch(() => undefined);
+        return () => controller.abort();
+    }, []);
     const { categories } = useServiceCatalogue();
     const CATEGORY_LINKS = [...categories.map(c => ({href:`/search?cat=${c.slug}`,label:c.name})), {href:"/questionnaire?category=custom",label:"Other"}];
     return (
@@ -51,7 +52,7 @@ export function Footer() {
                         </p>
                         <div className="flex gap-3 pt-2">
                             {/* Social icons */}
-                            {SOCIAL_LINKS.map((social) => (
+                            {links.social.map((social) => (
                                 <a
                                     key={social.label}
                                     href={social.href}
@@ -94,7 +95,7 @@ export function Footer() {
                         </h3>
                         <ul className="space-y-2.5">
                             {COMPANY_LINKS.map((link) => (
-                                <li key={link.label}>
+                                <li key={link.href}>
                                     <Link
                                         href={link.href}
                                         className="text-sm text-gray-400 hover:text-white transition-colors duration-200"
@@ -112,8 +113,8 @@ export function Footer() {
                             Support
                         </h3>
                         <ul className="space-y-2.5">
-                            {SUPPORT_LINKS.map((link) => (
-                                <li key={link.label}>
+                            {[...SUPPORT_LINKS, ...links.policies].map((link) => (
+                                <li key={link.href}>
                                     <Link
                                         href={link.href}
                                         className="text-sm text-gray-400 hover:text-white transition-colors duration-200"

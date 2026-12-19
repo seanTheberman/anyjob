@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Bell, CreditCard, FileText, ListChecks, Plus, Save, Trash2, type LucideIcon } from "lucide-react";
+import { SOCIAL_LINKS, validSocialLink } from "@/lib/cms/footer";
+import { Link2, Bell, CreditCard, FileText, ListChecks, Plus, Save, Trash2, type LucideIcon } from "lucide-react";
 
 import { settingsGroups } from "./admin-data";
 import {
   POLICY_DOCUMENTS,
-  policySettingKey,
-  type CmsPolicyDocument,
+  policyFields,
 } from "@/lib/cms/policy-definitions";
 import {
   DEFAULT_PLATFORM_WARNING_MESSAGES,
@@ -51,7 +51,7 @@ const warningSeverityOptions: Array<{ value: PlatformWarningSeverity; label: str
   { value: "critical", label: "Critical" },
 ];
 
-type SettingsSectionId = "rules" | "pricing" | "policies" | "warnings";
+type SettingsSectionId = "rules" | "pricing" | "policies" | "social" | "warnings";
 
 const settingsSections = [
   {
@@ -71,6 +71,12 @@ const settingsSections = [
     label: "Policies",
     description: "Privacy, terms, refund, and public policy copy.",
     icon: FileText,
+  },
+  {
+    id: "social",
+    label: "Social links",
+    description: "Social profiles in the website footer.",
+    icon: Link2,
   },
   {
     id: "warnings",
@@ -119,15 +125,15 @@ function initialWarningMessages(saved: Map<string, string>): PlatformWarningMess
   });
 }
 
-function initialPolicyValues(saved: Map<string, string>) {
-  const initial: Record<string, string> = {};
-  for (const document of POLICY_DOCUMENTS) {
-    for (const block of document.blocks) {
-      const key = policySettingKey(document.slug, block.key);
-      initial[key] = savedOrDefault(saved, key, block.body);
-    }
-  }
-  return initial;
+const policyInputs = POLICY_DOCUMENTS.flatMap(document => policyFields(document).map(field => ({
+  ...field, groupTitle: `Policies: ${document.title}`,
+})));
+
+function initialContent(saved: Map<string, string>) {
+  return Object.fromEntries([
+    ...policyInputs.map(field => [field.key, savedOrDefault(saved, field.key, field.fallback)]),
+    ...SOCIAL_LINKS.map(link => [link.key, saved.get(link.key) ?? `https://${link.hosts[0]}`]),
+  ]) as Record<string, string>;
 }
 
 export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSetting[] }) {
@@ -141,10 +147,18 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
     }
     return initial;
   });
-  const [policyValues, setPolicyValues] = useState<Record<string, string>>(() => initialPolicyValues(saved));
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>("rules");
+  const [published, setPublished] = useState(() => initialContent(saved));
+  const [content, setContent] = useState(published);
+  const [policySlug, setPolicySlug] = useState(POLICY_DOCUMENTS[0].slug);
+  const policy = POLICY_DOCUMENTS.find(document => document.slug === policySlug)!;
+  const editingContent = activeSection === "policies" || activeSection === "social";
+  function changeContent(key: string, value: string) {
+    setContent(current => ({ ...current, [key]: value }));
+    setMessage(null);
+  }
   const [warningMessages, setWarningMessages] = useState<PlatformWarningMessage[]>(() => initialWarningMessages(saved));
   const [planRules, setPlanRules] = useState(() => parseProviderPlanRules(saved.get(PROVIDER_PLAN_RULES_SETTING_KEY)));
-  const [activeSection, setActiveSection] = useState<SettingsSectionId>("rules");
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const activeSectionMeta = settingsSections.find((section) => section.id === activeSection) || settingsSections[0];
@@ -160,6 +174,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
   }, []);
 
   function selectSection(section: SettingsSectionId) {
+    setMessage(null);
     setActiveSection(section);
     if (typeof window === "undefined") return;
 
@@ -309,16 +324,11 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
     const settings = settingsGroups.flatMap((group) => group.items.map((item) => {
       return { key: item.key, value: values[item.key] || "", groupTitle: group.title };
     }));
-    const policySettings = POLICY_DOCUMENTS.flatMap((document) => document.blocks.map((block) => {
-      const key = policySettingKey(document.slug, block.key);
-      return { key, value: policyValues[key] || "", groupTitle: `Policies: ${document.title}` };
-    }));
     settings.push({
       key: PROVIDER_PLAN_RULES_SETTING_KEY,
       value: JSON.stringify(normalizeProviderPlanRules(planRules)),
       groupTitle: "Pricing plans",
     });
-    settings.push(...policySettings);
     const insuranceWarning = warningMessages.find((warning) => warning.id === PROVIDER_INSURANCE_WARNING_ID);
     settings.push({
       key: PLATFORM_WARNING_MESSAGES_KEY,
@@ -333,14 +343,41 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
       );
     }
 
-    const response = await fetch("/api/admin/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ settings }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    setPending(false);
-    setMessage(response.ok ? payload.message || "Settings saved." : payload.error || "Settings save failed.");
+    try {
+      let changes = settings;
+      if (editingContent) {
+        const fields = activeSection === "social"
+          ? SOCIAL_LINKS.map(link => ({ ...link, groupTitle: "Footer social links" }))
+          : policyInputs;
+        changes = fields.filter(field => content[field.key] !== published[field.key])
+          .map(field => ({ key: field.key, value: content[field.key].trim(), groupTitle: field.groupTitle }));
+        if (!changes.length) return setMessage("No changes to save.");
+        if (activeSection === "social") {
+          const invalid = SOCIAL_LINKS.find(link => !validSocialLink(link, content[link.key].trim()));
+          if (invalid) return setMessage(`Enter a valid HTTPS link for ${invalid.label} or leave it blank.`);
+        } else {
+          const blank = policyInputs.find(field => !content[field.key].trim() && !field.key.endsWith("_updated_label"));
+          if (blank) return setMessage(`${blank.groupTitle} — ${blank.label} is required.`);
+        }
+      }
+      const response = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ settings: changes }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Settings save failed.");
+      if (editingContent) {
+        const savedValues = Object.fromEntries(changes.map(item => [item.key, item.value]));
+        setPublished(current => ({ ...current, ...savedValues }));
+        setContent(current => ({ ...current, ...savedValues }));
+      }
+      setMessage(payload.message || "Settings saved.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Settings save failed.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -362,8 +399,8 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
             {pending ? "Saving..." : "Save settings"}
           </button>
         </div>
-        {message ? <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{message}</div> : null}
-        <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="Settings sections">
+        {message ? <div role="status" className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{message}</div> : null}
+        <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-5" role="tablist" aria-label="Settings sections">
           {settingsSections.map((section) => {
             const Icon = section.icon;
             const selected = section.id === activeSection;
@@ -372,7 +409,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
               <button
                 key={section.id}
                 type="button"
-                role="tab"
+                role="tab" disabled={pending}
                 aria-selected={selected}
                 onClick={() => selectSection(section.id)}
                 className={[
@@ -980,42 +1017,51 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
         </div>
       </section>
       ) : null}
-      {activeSection === "policies" ? (
-      <details open className="rounded-lg border border-slate-200 bg-white shadow-sm">
-        <summary className="cursor-pointer list-none px-5 py-4">
-          <h2 className="inline text-lg font-semibold text-slate-950">Policies</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-500">
-            CMS-managed public policy pages. Updates saved here appear on the frontend policy pages.
-          </p>
-        </summary>
-        <div className="space-y-4 border-t border-slate-100 px-5 py-5">
-          {POLICY_DOCUMENTS.map((document: CmsPolicyDocument) => (
-            <details key={document.slug} open className="rounded-lg border border-slate-200">
-              <summary className="cursor-pointer list-none px-4 py-3">
-                <span className="text-base font-bold text-slate-950">{document.title}</span>
-                <span className="ml-2 text-sm text-slate-500">{document.path}</span>
-              </summary>
-              <div className="space-y-4 border-t border-slate-100 p-4">
-                {document.blocks.map((block) => {
-                  const key = policySettingKey(document.slug, block.key);
-                  return (
-                    <label key={key} className="block">
-                      <span className="text-sm font-medium text-slate-700">{block.title}</span>
-                      <textarea
-                        rows={5}
-                        className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm leading-6 outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
-                        value={policyValues[key] || ""}
-                        onChange={(event) => setPolicyValues((current) => ({ ...current, [key]: event.target.value }))}
-                      />
-                    </label>
-                  );
-                })}
+      {editingContent && (
+        <fieldset disabled={pending} className="min-w-0 space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          {activeSection === "social" ? (
+            <>
+              <p className="text-sm text-slate-600">Paste your public HTTPS profile links. Clear a field to hide its icon from the footer.</p>
+              {SOCIAL_LINKS.map(link => (
+                <label className="block text-sm font-semibold" key={link.key}>
+                  {link.label}
+                  <input type="url" placeholder={`https://${link.hosts[0]}/your-profile`}
+                    className="mt-2 block w-full rounded-lg border px-3 py-2.5 font-normal"
+                    value={content[link.key]} onChange={event => changeContent(link.key, event.target.value)} />
+                </label>
+              ))}
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                {POLICY_DOCUMENTS.map(doc => (
+                  <button type="button" key={doc.slug} aria-pressed={doc.slug === policySlug}
+                    onClick={() => setPolicySlug(doc.slug)}
+                    className="rounded-lg border px-3 py-2 text-sm font-semibold aria-pressed:border-red-300 aria-pressed:bg-red-50 aria-pressed:text-red-800">
+                    {doc.title}
+                  </button>
+                ))}
+                <a href={policy.path} target="_blank" rel="noopener noreferrer" className="ml-auto text-sm font-medium text-red-700 underline">View published page</a>
               </div>
-            </details>
-          ))}
-        </div>
-      </details>
-      ) : null}
+              <p className="text-sm text-slate-600">Changes to all three policies are published together. Use a blank line between paragraphs.</p>
+              {policyFields(policy).map(field => (
+                <label className="block text-sm font-semibold" key={field.key}>
+                  {field.label}
+                  <textarea rows={field.rows} value={content[field.key]}
+                    onChange={event => changeContent(field.key, event.target.value)}
+                    className="mt-1.5 block w-full rounded-lg border px-3 py-2 font-normal leading-6 focus:border-red-400 focus:ring-red-200" />
+                </label>
+              ))}
+            </>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={saveSettings} className="rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white">
+              {pending ? "Saving…" : activeSection === "social" ? "Save social links" : "Save policies"}
+            </button>
+            {message && <span className="text-sm text-slate-700">{message}</span>}
+          </div>
+        </fieldset>
+      )}
       {activeSection === "warnings" ? (
       <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

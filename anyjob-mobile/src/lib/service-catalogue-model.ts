@@ -6,6 +6,7 @@ export type ServiceCategory = {
   is_active: boolean; display_order: number; supports_online: boolean; updated_at?: string;
 };
 export type ServiceSubcategory = {
+  icon?: string | null;
   id: string; slug: string; name: string; category_id: string; category_slug: string;
   is_active: boolean; display_order: number; supports_online: boolean; updated_at?: string;
 };

@@ -9,10 +9,11 @@ export const dynamic = "force-dynamic";
 async function getSavedSettings() {
   const supabase = createAdminSupabaseClient() as never as {
     from(table: string): {
-      select(columns: string): Promise<{ data: Array<{ key: string; value: string | null }> | null }>;
+      select(columns: string): Promise<{ data: Array<{ key: string; value: string | null }> | null; error: unknown }>;
     };
   };
-  const { data } = await supabase.from("admin_settings").select("key,value");
+  const { data, error } = await supabase.from("admin_settings").select("key,value");
+  if (error) return null;
   return (data || []).map((setting) => ({ key: String(setting.key), value: String(setting.value || "") }));
 }
 
@@ -32,7 +33,7 @@ export default async function AdminSettingsPage() {
         </>
       }
     >
-      <AdminSettingsPanel savedSettings={savedSettings} />
+      {savedSettings ? <AdminSettingsPanel savedSettings={savedSettings} /> : <p role="alert">Settings could not be loaded. Reload this page before editing.</p>}
     </AdminShell>
   );
 }

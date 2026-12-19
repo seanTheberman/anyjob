@@ -3,7 +3,7 @@ async function verifyCatalogueSchema({ url, key, fetchImpl = fetch }) {
   if (!url || !key) throw new Error('Supabase configuration is required to verify the service catalogue migration.');
   const checks = [
     ['service_categories?select=id,slug,name,aliases,is_active,supports_online&limit=0', '20261216093000_admin_service_catalogue.sql'],
-    ['service_subcategories?select=id,category_slug,slug,is_active,supports_online&limit=0', '20261216093000_admin_service_catalogue.sql'],
+    ['service_subcategories?select=id,category_slug,slug,icon,is_active,supports_online&limit=0', '20261219233000_service_icons.sql'],
     ['service_inquiries?select=subcategory_slugs&limit=0', '20261219090000_beauty_multiple_services.sql'],
   ];
   await Promise.all(checks.map(async ([path, migration]) => {

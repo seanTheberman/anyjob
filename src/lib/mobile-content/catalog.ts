@@ -32,7 +32,7 @@ export const MOBILE_CONTENT_CATALOG: MobileContentDefinition[] = [
   entry("home.services.title", "Home sections", "Services heading", "Popular services", "Heading above service categories."),
   ...SERVICE_CATEGORY_CONTENT.flatMap((category, index) => [
     entry(`home.services.${category.key}.name`, "Popular services", `${category.defaultName} name`, category.defaultName, "Display name used for this service on both the website and mobile app."),
-    entry(`home.services.${category.key}.icon`, "Popular services", `${category.defaultName} icon`, category.defaultIcon, "Icon used for this service on both the website and mobile app.", "text", "icon"),
+    ...(category.key === "work_shifts" ? [entry(`home.services.${category.key}.icon`, "Popular services", `${category.defaultName} icon`, category.defaultIcon, "Icon used for this service on both the website and mobile app.", "text", "icon")] : []),
     entry(`home.services.${category.key}.enabled`, "Popular services", `${category.defaultName} visible`, "true", "Show this service in the website and mobile popular-services lists.", "text", "toggle"),
     entry(`home.services.${category.key}.order`, "Popular services", `${category.defaultName} order`, String(index + 1), "Display order in the website and mobile popular-services lists.", "text", "number"),
   ]),

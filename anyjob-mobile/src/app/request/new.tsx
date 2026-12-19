@@ -1,3 +1,4 @@
+import { serviceIcons } from "@/lib/service-icons";
 import { AddressDetailsFields, useAddressDetails } from '@/components/address-details-fields';
 import { allowsOnline } from "@/lib/service-catalogue-model";
 import { selectedServiceSlugs, serviceSelection, toggleServiceSelection } from "@/lib/service-selection";
@@ -189,7 +190,9 @@ function pickerDate(value: string, mode: "date" | "time") {
   return now;
 }
 
-function categoryIcon(slug: string, color: string) {
+function categoryIcon(slug: string, color: string, icon?: string | null) {
+  const Icon = icon && serviceIcons[icon];
+  if (Icon) return <Icon color={color} size={24} strokeWidth={2.2} />;
   const props = { color, size: 24, strokeWidth: 2.2 };
   switch (slug) {
     case "menage":
@@ -730,7 +733,7 @@ export default function NewRequestScreen() {
                 key={category.slug}
                 compact
                 title={category.name}
-                icon={categoryIcon(category.slug, category.color)}
+                icon={categoryIcon(category.slug, category.color, category.icon)}
                 selected={form.category_slug === category.slug}
                 onPress={() => selectCategory(category.slug)}
               />
@@ -804,6 +807,7 @@ export default function NewRequestScreen() {
               <Choice
                 key={subcategory.slug}
                 title={subcategory.name}
+                icon={subcategory.icon ? categoryIcon(form.category_slug, colors.brand, subcategory.icon) : undefined}
                 selected={selectedServiceSlugs(form).includes(subcategory.slug)}
                 onPress={() =>
                   setForm((current) => ({

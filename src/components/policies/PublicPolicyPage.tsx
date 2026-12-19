@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import type { CmsPolicyDocument } from "@/lib/cms/policy-definitions";
-import { POLICY_DOCUMENTS } from "@/lib/cms/policy-definitions";
+import { getPublicPolicies } from "@/lib/cms/policy-content";
 
 function renderPolicyBody(body: string) {
   return body
@@ -9,13 +9,13 @@ function renderPolicyBody(body: string) {
     .map((paragraph) => paragraph.trim())
     .filter(Boolean)
     .map((paragraph, index) => (
-      <p key={index} className="text-base leading-8 text-slate-600">
+      <p key={index} className="whitespace-pre-line break-words text-base leading-8 text-slate-600">
         {paragraph}
       </p>
     ));
 }
 
-export function PublicPolicyPage({ document }: { document: CmsPolicyDocument }) {
+export async function PublicPolicyPage({ document }: { document: CmsPolicyDocument }) {
   return (
     <div className="bg-slate-50 pt-24">
       <section className="border-b border-slate-200 bg-white">
@@ -23,7 +23,7 @@ export function PublicPolicyPage({ document }: { document: CmsPolicyDocument }) 
           <p className="text-sm font-bold uppercase tracking-wide text-red-600">AnyJob policies</p>
           <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl">{document.title}</h1>
           <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">{document.description}</p>
-          <p className="mt-4 text-sm font-medium text-slate-500">{document.updatedLabel}</p>
+          {document.updatedLabel && <p className="mt-4 text-sm font-medium text-slate-500">{document.updatedLabel}</p>}
         </div>
       </section>
 
@@ -32,7 +32,7 @@ export function PublicPolicyPage({ document }: { document: CmsPolicyDocument }) 
           <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Policy pages</p>
             <nav className="mt-3 space-y-1">
-              {POLICY_DOCUMENTS.map((policy) => (
+              {(await getPublicPolicies()).map((policy) => (
                 <Link
                   key={policy.slug}
                   href={policy.path}

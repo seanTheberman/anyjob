@@ -53,12 +53,13 @@ export default async function AdminMobileContentPage() {
   return (
     <AdminShell
       title="Web & mobile content"
-      description="Publish shared category names and icons, buyer-facing headings, banner copy, imagery, request steps, and core screen text without submitting a new native build."
+      description="Publish shared category names, buyer-facing headings, banner copy, imagery, request steps, and core screen text without submitting a new native build."
       actions={
+        <><AdminButtonLink href="/admin/service-categories">Service icons</AdminButtonLink>
         <AdminButtonLink href="/admin/history">
           <History className="h-4 w-4" />
           Audit changes
-        </AdminButtonLink>
+        </AdminButtonLink></>
       }
     >
       <AdminMobileContentPanel catalog={MOBILE_CONTENT_CATALOG} savedEntries={savedEntries} revisionBatches={revisionBatches} />

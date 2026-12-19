@@ -19,7 +19,7 @@ export const POLICY_DOCUMENTS: CmsPolicyDocument[] = [
     path: "/privacy-policy",
     title: "Privacy Policy",
     description: "How AnyJob collects, uses, stores, and protects account, marketplace, KYC, and payment-related data.",
-    updatedLabel: "Managed from Admin Settings",
+    updatedLabel: "",
     blocks: [
       {
         key: "overview",
@@ -58,7 +58,7 @@ export const POLICY_DOCUMENTS: CmsPolicyDocument[] = [
     path: "/terms-of-use",
     title: "Terms of Use",
     description: "Rules for using AnyJob as a buyer, provider, shift worker, agency, contractor, or business account.",
-    updatedLabel: "Managed from Admin Settings",
+    updatedLabel: "",
     blocks: [
       {
         key: "platform_role",
@@ -97,7 +97,7 @@ export const POLICY_DOCUMENTS: CmsPolicyDocument[] = [
     path: "/refund-policy",
     title: "Refund Policy",
     description: "How AnyJob reviews refunds, booking tokens, cancellations, disputes, and payment releases.",
-    updatedLabel: "Managed from Admin Settings",
+    updatedLabel: "",
     blocks: [
       {
         key: "overview",
@@ -137,17 +137,39 @@ export function policySettingKey(documentSlug: string, blockKey: string) {
   return `cms_policy_${documentSlug}_${blockKey}`.replace(/[^a-zA-Z0-9_]+/g, "_").toLowerCase();
 }
 
+export function policyFields(document: CmsPolicyDocument) {
+  const field = (key: string, label: string, fallback: string, rows = 1) => ({
+    key: policySettingKey(document.slug, key), label, fallback, rows,
+  });
+  return [
+    field("page_title", "Page title", document.title),
+    field("description", "Introduction", document.description, 3),
+    field("updated_label", "Last updated label (optional)", document.updatedLabel),
+    ...document.blocks.flatMap((block, index) => [
+      field(block.key + "_heading", `Section ${index + 1} heading`, block.title),
+      field(block.key, `Section ${index + 1} content`, block.body, 6),
+    ]),
+  ];
+}
+
 export function getPolicySettingKeys() {
-  return POLICY_DOCUMENTS.flatMap((document) => document.blocks.map((block) => policySettingKey(document.slug, block.key)));
+  return POLICY_DOCUMENTS.flatMap(document => policyFields(document).map(field => field.key));
 }
 
 export function mergePolicySettings(settings: Map<string, string | null | undefined>, document: CmsPolicyDocument): CmsPolicyDocument {
+  function read(key: string, fallback: string) {
+    const value = settings.get(policySettingKey(document.slug, key))?.trim();
+    return value && value !== "Default policy" ? value : fallback;
+  }
   return {
     ...document,
-    blocks: document.blocks.map((block) => {
-      const savedValue = settings.get(policySettingKey(document.slug, block.key));
-      const body = savedValue && savedValue !== "Default policy" ? savedValue : block.body;
-      return { ...block, body };
-    }),
+    title: read("page_title", document.title),
+    description: read("description", document.description),
+    updatedLabel: read("updated_label", document.updatedLabel),
+    blocks: document.blocks.map(block => ({
+      ...block,
+      title: read(block.key + "_heading", block.title),
+      body: read(block.key, block.body),
+    })),
   };
 }

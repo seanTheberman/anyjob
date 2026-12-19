@@ -6,10 +6,10 @@ import { getCmsPolicyDocument } from "@/lib/cms/policy-content";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy — AnyJob",
-  description: "AnyJob privacy policy for account, marketplace, KYC, provider, business, and payment-related data.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const document = await getCmsPolicyDocument("privacy-policy");
+  return document ? { title: `${document.title} — AnyJob`, description: document.description } : {};
+}
 
 export default async function PrivacyPolicyPage() {
   const document = await getCmsPolicyDocument("privacy-policy");

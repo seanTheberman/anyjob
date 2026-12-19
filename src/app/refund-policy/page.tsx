@@ -6,10 +6,10 @@ import { getCmsPolicyDocument } from "@/lib/cms/policy-content";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Refund Policy — AnyJob",
-  description: "AnyJob refund policy for booking tokens, cancellations, provider rejections, and disputes.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const document = await getCmsPolicyDocument("refund-policy");
+  return document ? { title: `${document.title} — AnyJob`, description: document.description } : {};
+}
 
 export default async function RefundPolicyPage() {
   const document = await getCmsPolicyDocument("refund-policy");
