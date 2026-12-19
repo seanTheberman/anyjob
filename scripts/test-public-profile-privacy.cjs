@@ -24,6 +24,8 @@ const db={from:table=>{
 }};
 const countries={countryCodeFromName:name=>name==='Ireland'?'IE':name==='UK'?'GB':null,viewerCountryCode:async()=>market};
 const providers=load('src/lib/real-providers.ts',{
+  '@/lib/service-catalogue/server':{readServiceCatalogue:async()=>({categories:[]})},
+  '@/lib/service-catalogue/provider-category':load('src/lib/service-catalogue/provider-category.ts'),
   'next/navigation':{notFound:()=>{throw new Error('not found');}},
   '@/lib/supabase/admin':{createAdminSupabaseClient:()=>db},
   '@/lib/provider-stats':{getProviderStatsMap:async()=>new Map([[id,{rating:0,reviewCount:0,completedJobs:0}]])},

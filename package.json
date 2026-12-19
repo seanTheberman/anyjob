@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build && node scripts/configure-booking-webhook.cjs",
+    "build": "node scripts/check-service-catalogue-schema.cjs && next build && node scripts/configure-booking-webhook.cjs",
     "start": "next start",
     "lint": "eslint",
     "test:mobile-content": "node scripts/check-mobile-content-contract.mjs",

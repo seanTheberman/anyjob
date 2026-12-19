@@ -1,6 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript');
 let authorized=true,writes=[],record=null,plans=[],workflowCalls=0;
 const mocks={
+ '@/lib/service-catalogue/server':{readServiceCatalogue:async()=>load('src/lib/service-catalogue/model.ts').bundledCatalogue},
  'server-only':{},
  '@/lib/auth/admin-api':{getAdminApiUser:async()=>authorized?{id:'11111111-1111-4111-8111-111111111111'}:null,adminForbidden:()=>new Response('{}',{status:403})},
  '@/lib/notifications/admin-record-events':{notifyAdminRecordChange:async()=>{}},

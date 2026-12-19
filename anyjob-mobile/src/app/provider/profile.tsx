@@ -17,7 +17,7 @@ import {
 import { OptionCards } from "@/components/form-options";
 import { ServiceAreaPicker, type ServiceAreaValue } from "@/components/service-area-picker";
 import { api, jsonBody } from "@/lib/api";
-import { CATEGORIES } from "@/lib/questionnaire";
+import { useServiceCatalogue } from "@/hooks/use-service-catalogue";
 import { uploadMarketplaceFile } from "@/lib/uploads";
 import { useAuth } from "@/providers/auth-provider";
 import { useAppTheme } from "@/providers/theme-provider";
@@ -62,6 +62,8 @@ const availabilityOptions = [
 ].map((value) => ({ value, label: value }));
 
 export default function ProviderProfileScreen() {
+ const {CATEGORIES} = useServiceCatalogue();
+
   const { refreshUser } = useAuth();
   const { colors } = useAppTheme();
   const client = useQueryClient();

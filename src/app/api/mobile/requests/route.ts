@@ -1,4 +1,6 @@
-import { questionAppliesToService, supportsOnlineWork, validateAnswers } from "@/lib/questionnaire/questions";
+import { readServiceCatalogue } from "@/lib/service-catalogue/server";
+import { allowsOnline, isAvailableService } from "@/lib/service-catalogue/model";
+import { questionsForServices, validateAnswers } from "@/lib/questionnaire/questions";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -72,7 +74,12 @@ export async function POST(request: NextRequest) {
   const addressDetails = addressForMarket(location, body.addressDetails);
   await persistUserMarketLocation(user.id, location);
   const category = text(value(body, "category_slug", "category"));
-  const subcategory = text(value(body, "subcategory_slug", "subcategory"));
+  const legacySubcategory = text(value(body, "subcategory_slug", "subcategory"));
+  if (body.subcategory_slugs !== undefined && (!Array.isArray(body.subcategory_slugs) || body.subcategory_slugs.length < 1 || body.subcategory_slugs.length > 64 || body.subcategory_slugs.some(item => typeof item !== "string" || !/^[a-z0-9-]{1,100}$/.test(item)))) {
+    return NextResponse.json({error:"Choose between 1 and 64 valid services."},{status:400});
+  }
+  const subcategories: string[] = Array.from(new Set(body.subcategory_slugs as string[] | undefined ?? [legacySubcategory]));
+  const subcategory = subcategories[0];
   const serviceType = text(value(body, "service_type", "serviceType"));
   const urgency = text(value(body, "job_urgency", "urgency"));
   const title = text(value(body, "job_title", "title"));
@@ -92,9 +99,11 @@ export async function POST(request: NextRequest) {
   const preferredServiceId = text(value(body, "preferredServiceId", "preferred_service_id"));
   const preferredPackageTier = text(value(body, "preferredPackageTier", "preferred_package_tier"));
 
+  const catalogue = await readServiceCatalogue();
   const validationError =
+    (!subcategories.every(service => isAvailableService(catalogue, category, service)) && "This service is no longer available. Please choose a category and service again.") ||
     (!["online", "in_person"].includes(mode) && "Choose online or at-location work.") ||
-    (mode === "online" && !supportsOnlineWork(category,subcategory) && "This service requires a provider at the job location.") ||
+    (mode === "online" && !subcategories.every(service => allowsOnline(catalogue,category,service)) && "This service requires a provider at the job location.") ||
     (!category && "Choose a service category.") ||
     (!subcategory && "Choose a service within the selected category.") ||
     (!serviceType && "Choose a service type.") ||
@@ -174,10 +183,10 @@ export async function POST(request: NextRequest) {
         .join(" - ")
     : "";
   let serviceAnswers: { questionId: string; label: string; answer: string | boolean }[] = [];
-  if (body.questionnaire_version === 1) {
+  if (body.questionnaire_version === 1 || subcategories.length > 1) {
     const {data: questions, error: questionError} = await admin.from("service_questions").select("*").eq("category_slug", category).eq("is_active",true).order("display_order");
     if (questionError) return NextResponse.json({error:"Could not validate service questions. Please retry."},{status:503});
-    const validated = validateAnswers((questions || []).filter((q:any)=>questionAppliesToService(q,subcategory)),body.service_answers);
+    const validated = validateAnswers(questionsForServices(questions || [], subcategories).map(q => ({...q, label: subcategories.length > 1 && q.subcategory_slug ? `${catalogue.subcategories[category]?.find(s => s.slug === q.subcategory_slug)?.name || q.subcategory_slug} — ${q.label}` : q.label})),body.service_answers);
     if (validated.error) return NextResponse.json({error:validated.error},{status:400});
     serviceAnswers = validated.snapshot;
   }
@@ -185,6 +194,7 @@ export async function POST(request: NextRequest) {
     title,
     description,
     packageLabel ? `Selected provider package: ${packageLabel}` : "",
+    subcategories.length > 1 ? `Selected services: ${subcategories.map(slug => catalogue.subcategories[category]?.find(service => service.slug === slug)?.name || (slug.startsWith("other-") ? "Other" : slug)).join(", ")}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -206,6 +216,7 @@ export async function POST(request: NextRequest) {
       last_name: person.last_name || user.user_metadata?.last_name || "Buyer",
       category_slug: category,
       subcategory_slug: subcategory,
+      subcategory_slugs: subcategories,
       custom_tags: Array.isArray(customTags)
         ? customTags
             .filter((tag): tag is string => typeof tag === "string")

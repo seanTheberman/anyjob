@@ -53,7 +53,8 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAppContent } from "@/lib/content";
-import { CATEGORIES, normalizeCategory } from "@/lib/questionnaire";
+import { useServiceCatalogue } from "@/hooks/use-service-catalogue";
+import { normalizeCategory } from "@/lib/questionnaire";
 import { serviceCover } from "@/lib/service-assets";
 import { isProviderRole, useAuth } from "@/providers/auth-provider";
 import { useAppTheme } from "@/providers/theme-provider";
@@ -148,10 +149,7 @@ const categoryItems: Array<{
     soft: "#eaf7fd",
   },
 ];
-for (const category of CATEGORIES) {
-  if(categoryItems.some(item => normalizeCategory(item.category) === category.slug)) continue;
-  categoryItems.push({key:category.slug.replaceAll("-","_"),title:category.name,category:category.slug,Icon:Sparkles,tint:category.color,soft:"#fff1f2"});
-}
+
 
 
 const homeCategoryKeys = new Set([
@@ -408,6 +406,12 @@ function PlatformNotice({ notice }: { notice: PlatformNoticeData }) {
 }
 
 export function Dashboard() {
+  const catalogue = useServiceCatalogue();
+  const liveCategoryItems = useMemo(() => [categoryItems[0], ...catalogue.categories.map(category => {
+    const existing = categoryItems.find(item => item.key !== "work_shifts" && normalizeCategory(item.category) === category.slug);
+    return {...(existing || {key:category.slug.replaceAll("-","_"),Icon:Sparkles,soft:"#fff1f2"}),title:category.name,category:category.slug,tint:category.color};
+  })], [catalogue.categories]);
+
   const router = useRouter();
   const { user } = useAuth();
   const { colors, isDark } = useAppTheme();
@@ -417,16 +421,16 @@ export function Dashboard() {
   const [searchFocused, setSearchFocused] = useState(false);
   const name = user?.displayName?.split(" ")[0] || "there";
   const configuredCategoryItems = useMemo(
-    () => categoryItems
+    () => liveCategoryItems
       .map((item, index) => ({
         ...item,
-        title: copy(`home.services.${item.key}.name`, item.title),
+        title: content[`home.services.${item.key}.name`] && content[`home.services.${item.key}.name`] !== categoryItems.find(original => original.key === item.key)?.title ? content[`home.services.${item.key}.name`] : item.title,
         Icon: serviceIcons[content[`home.services.${item.key}.icon`]] || item.Icon,
         order: Number(content[`home.services.${item.key}.order`]) || index + 1,
       }))
       .filter((item) => content[`home.services.${item.key}.enabled`]?.trim().toLowerCase() !== "false")
       .sort((left, right) => left.order - right.order),
-    [content, copy],
+    [content, copy, liveCategoryItems],
   );
   const searchableServices = useMemo(() => Array.from(
     new Map(
@@ -923,7 +927,7 @@ export function Dashboard() {
         onPress={() => router.push("/(app)/explore")}
       />
       <View style={styles.serviceGrid}>
-        {[...configuredCategoryItems.filter((item) => homeCategoryKeys.has(item.key)), customJobItem].map((item) => (
+        {[...configuredCategoryItems, customJobItem].map((item) => (
           <ServiceIcon
             key={item.key}
             item={item}

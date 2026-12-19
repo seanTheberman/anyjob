@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { CATEGORIES } from "@/lib/categories";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
+import type { ServiceCategory } from "@/lib/service-catalogue/model";
 import { Sparkles, Snowflake, Wrench, Flower2, Truck, Home, Baby, Cat, Monitor, HeartHandshake, GraduationCap } from "lucide-react";
 
 interface CategoryTabsProps {
@@ -25,7 +26,7 @@ const categoryIcons: Record<string, any> = {
 };
 
 // Get display categories
-const getDisplayCategories = () => {
+const getDisplayCategories = (CATEGORIES: ServiceCategory[]) => {
   const mainCategories = [
     { id: "for-you", label: "For you", icon: Sparkles },
     ...CATEGORIES.map(cat => ({
@@ -39,7 +40,8 @@ const getDisplayCategories = () => {
 };
 
 export function CategoryTabs({ activeCategory, onCategoryChange }: CategoryTabsProps) {
-  const categories = getDisplayCategories();
+  const { CATEGORIES } = useServiceCatalogue();
+  const categories = getDisplayCategories(CATEGORIES);
   
   return (
     <div className="border-b border-gray-200 mb-6">

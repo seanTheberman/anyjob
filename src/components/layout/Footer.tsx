@@ -1,17 +1,8 @@
+"use client";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 import Link from "next/link";
 import Image from "next/image";
 
-const CATEGORY_LINKS = [
-    { href: "/search?cat=menage", label: "Cleaning" },
-    { href: "/search?cat=bricolage", label: "Handyman" },
-    { href: "/search?cat=jardinage", label: "Gardening" },
-    { href: "/search?cat=demenagement", label: "Moving" },
-    { href: "/search?cat=enfants", label: "Childcare" },
-    { href: "/search?cat=animaux", label: "Pet care" },
-    { href: "/search?cat=informatique", label: "IT Support" },
-    { href: "/search?cat=aide-domicile", label: "Home Help" },
-    { href: "/search?cat=cours-particuliers", label: "Private Tutoring" },
-];
 
 const COMPANY_LINKS = [
     { href: "/how-it-works", label: "How it works" },
@@ -37,6 +28,8 @@ const SOCIAL_LINKS = [
 ];
 
 export function Footer() {
+    const { categories } = useServiceCatalogue();
+    const CATEGORY_LINKS = [...categories.map(c => ({href:`/search?cat=${c.slug}`,label:c.name})), {href:"/questionnaire?category=custom",label:"Other"}];
     return (
         <footer className="bg-gray-950 text-gray-300">
             {/* Main Footer */}

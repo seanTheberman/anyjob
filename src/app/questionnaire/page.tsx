@@ -53,7 +53,9 @@ import { CategoryIcon, SubcategoryIcon } from "@/components/shared/CategoryIcon"
 import type { User } from "@supabase/supabase-js";
 import { SHIFT_NICHES, WORK_TYPES, getShiftNiche } from "@/lib/shift-work";
 import { useMobileCameraCapture } from "@/hooks/useMobileCameraCapture";
-import { CATEGORIES, SUBCATEGORIES } from "@/lib/questionnaire/catalogue";
+import { selectedServiceSlugs, serviceSelection, toggleServiceSelection } from "@/lib/questionnaire/service-selection";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
+import type { ServiceCatalogue } from "@/lib/service-catalogue/model";
 import { ServiceFollowUp } from "@/components/shared/ServiceFollowUp";
 import { AddressAutocomplete } from "@/components/location/AddressAutocomplete";
 import { VerifiedLocationFields } from "@/components/location/VerifiedLocationFields";
@@ -76,7 +78,7 @@ interface Subcategory {
 }
 
 
-function getSubcategoryDisplayName(categorySlug: string, subcategorySlug: string) {
+function getSubcategoryDisplayName(categorySlug: string, subcategorySlug: string, SUBCATEGORIES: ServiceCatalogue["subcategories"]) {
   if (subcategorySlug.startsWith("other-")) return "Other";
   return SUBCATEGORIES[categorySlug]?.find((subcategory) => subcategory.slug === subcategorySlug)?.name || subcategorySlug;
 }
@@ -132,6 +134,7 @@ interface FormData {
   request_visibility: "public" | "private";
   category_slug: string;
   subcategory_slug: string;
+  subcategory_slugs?: string[];
   service_type: string;
   job_title: string;
   job_description: string;
@@ -326,6 +329,8 @@ function QuestionnaireShell() {
 
 // Inner component that uses useSearchParams
 function ServiceQuestionnaireContent() {
+  const { CATEGORIES, SUBCATEGORIES } = useServiceCatalogue();
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
@@ -400,7 +405,7 @@ function ServiceQuestionnaireContent() {
       setFormData((prev) => ({
         ...prev,
         request_visibility: "private",
-        category_slug: CATEGORIES.some((category) => category.slug === selectedCategory)
+        category_slug: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(selectedCategory)
           ? selectedCategory
           : prev.category_slug,
       }));
@@ -410,7 +415,7 @@ function ServiceQuestionnaireContent() {
       setFormData((prev) => ({
         ...prev,
         category_slug: cat,
-        subcategory_slug: subcategory || (cat === "custom" ? "custom-job" : prev.subcategory_slug),
+        ...serviceSelection(subcategory ? [subcategory] : cat === "custom" ? ["custom-job"] : []),
         service_type: urgency === "emergency" ? "emergency" : prev.service_type,
         job_urgency: urgency === "emergency" ? "asap" : prev.job_urgency,
         custom_tags: cat === "custom" && customQuery
@@ -515,7 +520,12 @@ function ServiceQuestionnaireContent() {
   }, [currentUser, isShiftQuestionnaire]);
 
   const updateFormData = (field: keyof FormData, value: unknown) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      if (field === "subcategory_slugs") return {...prev, ...serviceSelection(value as string[]), service_answers:{}, fulfillment_mode:""};
+      if (field === "subcategory_slug") return {...prev, ...serviceSelection(value ? [String(value)] : []), service_answers:{}, fulfillment_mode:""};
+      if (field === "category_slug") return {...prev, category_slug:String(value), ...serviceSelection([]), service_answers:{}, fulfillment_mode:""};
+      return {...prev, [field]:value};
+    });
   };
 
   const updateShiftFormData = (field: keyof ShiftBusinessPostForm, value: string | boolean) => {
@@ -556,7 +566,7 @@ function ServiceQuestionnaireContent() {
       case 1:
         return !!formData.category_slug;
       case 2:
-        return !!formData.subcategory_slug;
+        return selectedServiceSlugs(formData).length > 0;
       case 3:
         return followUpValid;
       case 4:
@@ -852,7 +862,7 @@ function ServiceQuestionnaireContent() {
           />
         );
       case 3:
-        return <div className="space-y-6"><ServiceFollowUp category={formData.category_slug} subcategory={formData.subcategory_slug} mode={formData.fulfillment_mode} answers={formData.service_answers} onMode={value=>updateFormData("fulfillment_mode",value)} onAnswers={value=>updateFormData("service_answers",value)} onValidity={setFollowUpValid}/><div className="flex justify-between"><Button onClick={handlePrevious} variant="outline">Back</Button><Button disabled={!followUpValid} onClick={handleNext}>Continue</Button></div></div>;
+        return <div className="space-y-6"><ServiceFollowUp category={formData.category_slug} subcategory={formData.subcategory_slug} subcategories={selectedServiceSlugs(formData)} mode={formData.fulfillment_mode} answers={formData.service_answers} onMode={value=>updateFormData("fulfillment_mode",value)} onAnswers={value=>updateFormData("service_answers",value)} onValidity={setFollowUpValid}/><div className="flex justify-between"><Button onClick={handlePrevious} variant="outline">Back</Button><Button disabled={!followUpValid} onClick={handleNext}>Continue</Button></div></div>;
       case 4:
         return (
           <Step3ServiceType
@@ -1415,6 +1425,8 @@ function Step1Category({
   updateFormData: (field: keyof FormData, value: unknown) => void;
   onNext: () => void;
 }) {
+  const { CATEGORIES, SUBCATEGORIES } = useServiceCatalogue();
+
   return (
     <div className="space-y-6">
       <div className="text-center mb-8">
@@ -1508,6 +1520,8 @@ function Step2Subcategory({
   onNext: () => void;
   onPrevious: () => void;
 }) {
+  const { CATEGORIES, SUBCATEGORIES } = useServiceCatalogue();
+
   const subcategories = SUBCATEGORIES[formData.category_slug] || [];
   const category = CATEGORIES.find((c) => c.slug === formData.category_slug);
   const visibleSubcategories = category
@@ -1621,7 +1635,7 @@ function Step2Subcategory({
           Specify your need
         </h1>
         <p className="text-gray-600 dark:text-gray-400">
-          What type of {category?.name.toLowerCase()} service?
+          Select all the {category?.name.toLowerCase()} services you need.
         </p>
       </div>
 
@@ -1629,10 +1643,12 @@ function Step2Subcategory({
         {visibleSubcategories.map((sub) => (
           <button
             key={sub.slug}
-            onClick={() => updateFormData("subcategory_slug", sub.slug)}
+            role="checkbox"
+            aria-checked={selectedServiceSlugs(formData).includes(sub.slug)}
+            onClick={() => updateFormData("subcategory_slugs", toggleServiceSelection(formData, sub.slug).subcategory_slugs)}
             className={cn(
               "p-4 rounded-xl border-2 text-left transition-all duration-200 flex items-center gap-3",
-              formData.subcategory_slug === sub.slug
+              selectedServiceSlugs(formData).includes(sub.slug)
                 ? "border-red-600 bg-red-50 dark:bg-red-950/20"
                 : "border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700"
             )}
@@ -1645,7 +1661,7 @@ function Step2Subcategory({
               }}
             >
               <SubcategoryIcon slug={sub.slug} categorySlug={formData.category_slug} className="w-6 h-6" />
-              {formData.subcategory_slug === sub.slug && (
+              {selectedServiceSlugs(formData).includes(sub.slug) && (
                 <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white ring-2 ring-white dark:ring-gray-950">
                   <Check className="h-3.5 w-3.5" />
                 </span>
@@ -1662,7 +1678,7 @@ function Step2Subcategory({
         </Button>
         <Button
           onClick={onNext}
-          disabled={!formData.subcategory_slug}
+          disabled={!selectedServiceSlugs(formData).length}
           className="bg-red-600 hover:bg-red-700 text-white px-8"
         >
           Continue <ArrowRight className="w-4 h-4 ml-2" />
@@ -2428,6 +2444,8 @@ function Step9Contact({
   providerId: string;
   providerName: string;
 }) {
+  const { CATEGORIES, SUBCATEGORIES } = useServiceCatalogue();
+
   const validateStep = (): boolean => {
     if (isLoggedIn) return true;
 
@@ -2614,7 +2632,7 @@ function Step9Contact({
             <span className="font-medium">Service:</span>{" "}
             {formData.category_slug === "custom"
               ? "Custom job request"
-              : `${CATEGORIES.find((c) => c.slug === formData.category_slug)?.name} - ${getSubcategoryDisplayName(formData.category_slug, formData.subcategory_slug)}`}
+              : `${CATEGORIES.find((c) => c.slug === formData.category_slug)?.name} - ${selectedServiceSlugs(formData).map(slug => getSubcategoryDisplayName(formData.category_slug, slug, SUBCATEGORIES)).join(", ")}`}
           </p>
           {formData.custom_tags.length > 0 && (
             <p>

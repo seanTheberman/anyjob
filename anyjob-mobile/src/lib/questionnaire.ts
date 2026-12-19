@@ -4,6 +4,7 @@ export type Category = {
   slug: string;
   name: string;
   color: string;
+  icon?: string;
 };
 
 export type Subcategory = {

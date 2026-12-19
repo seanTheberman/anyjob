@@ -6,7 +6,7 @@ import { CategoryTabs } from "@/components/dashboard/CategoryTabs";
 import { PromoBanner } from "@/components/dashboard/PromoBanner";
 import { ServiceSection, LargeServiceCard } from "@/components/dashboard/ServiceCards";
 import { ProviderSection } from "@/components/dashboard/ProviderCards";
-import { CATEGORIES } from "@/lib/categories";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 
 // Mock data for services
 const popularServices = [
@@ -206,6 +206,8 @@ const childrenCategories = [
 ];
 
 export default function DashboardPage() {
+  const { CATEGORIES } = useServiceCatalogue();
+
   const [activeCategory, setActiveCategory] = useState("for-you");
   const [providers, setProviders] = useState<RealProvider[]>([]);
 

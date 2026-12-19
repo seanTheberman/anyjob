@@ -1,4 +1,5 @@
 "use client";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 
 import { AddressDetailsFields } from '@/components/location/AddressDetailsFields';
 import type { AddressDetails } from '@/lib/location/address-details';
@@ -122,23 +123,8 @@ export default function SellerRegisterPage() {
     }));
   }, [marketLocation.location, marketLocation.addressDetails.city, marketLocation.addressDetails.postalCode]);
 
-  const SERVICE_CATEGORIES = [
-    "Cleaning",
-    "Handyman", 
-    "Gardening",
-    "Moving",
-    "IT",
-    "Home Help",
-    "Tutoring",
-    "Pet Care",
-    "Children",
-    "Healthcare",
-    "Hospitality",
-    "Retail",
-    "Logistics",
-    "Events",
-    "Other"
-  ];
+  const catalogue = useServiceCatalogue();
+  const SERVICE_CATEGORIES = [...new Set([...catalogue.categories.map(c => c.name), "Healthcare", "Hospitality", "Retail", "Logistics", "Events", "Other"])];
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

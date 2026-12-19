@@ -125,6 +125,13 @@
       "slug": "contactless",
       "name": "Contactless Tasks",
       "color": "#DC2626"
+    },
+    {
+      "id": "22",
+      "slug": "beauty",
+      "name": "Beauty",
+      "color": "#D946EF",
+      "icon": "sparkles"
     }
   ],
   "subcategories": {
@@ -1512,6 +1519,80 @@
         "slug": "virtual-assistant",
         "name": "Virtual Assistant",
         "category_id": "21"
+      }
+    ],
+    "beauty": [
+      {
+        "id": "beauty-haircut-styling",
+        "slug": "haircut-styling",
+        "name": "Haircut & styling",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-hair-colouring",
+        "slug": "hair-colouring",
+        "name": "Hair colouring",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-blow-dry",
+        "slug": "blow-dry",
+        "name": "Blow-dry",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-makeup",
+        "slug": "makeup",
+        "name": "Makeup",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-bridal-hair-makeup",
+        "slug": "bridal-hair-makeup",
+        "name": "Bridal hair & makeup",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-manicure",
+        "slug": "manicure",
+        "name": "Manicure",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-pedicure",
+        "slug": "pedicure",
+        "name": "Pedicure",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-gel-acrylic-nails",
+        "slug": "gel-acrylic-nails",
+        "name": "Gel & acrylic nails",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-brows-lashes",
+        "slug": "brows-lashes",
+        "name": "Brows & lashes",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-waxing-threading",
+        "slug": "waxing-threading",
+        "name": "Waxing & threading",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-facials-skincare",
+        "slug": "facials-skincare",
+        "name": "Facials & skincare",
+        "category_id": "22"
+      },
+      {
+        "id": "beauty-mens-grooming",
+        "slug": "mens-grooming",
+        "name": "Men’s grooming",
+        "category_id": "22"
       }
     ]
   },

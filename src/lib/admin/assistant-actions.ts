@@ -1,6 +1,7 @@
+import { catalogueWriteSchema } from "@/lib/service-catalogue/schema";
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
-import { questionSchema, questionValidationMessage } from "./service-questions";
+import { createQuestionSchema, questionValidationMessage } from "./service-questions";
 
 const ids = z.array(z.string().uuid()).min(1).max(25);
 const reason = z.string().trim().min(1).max(2000);
@@ -8,6 +9,7 @@ export class AssistantActionError extends Error {
   constructor(message: string, public status = 400, public code = "INVALID_ACTION") { super(message); }
 }
 const registry = {
+  service_category:{description:"Add or edit a service category or subcategory. Read service_catalogue first. values={kind:category|subcategory,name,slug,is_active,display_order,supports_online,color:#RRGGBB,icon:sparkles}. Subcategories require category_slug instead of colour/icon. Updates require exact id and updated_at from service_catalogue; never change existing slug or parent. Hide with is_active:false, never delete. Do not invent whether a service can be performed remotely.",schema:catalogueWriteSchema,run:async(r:NextRequest)=>(await import("@/app/api/admin/service-categories/route")).POST(r)},
   notification_retry:{description:"Retry one failed notification dispatch; read notification_dispatch_events first. values={dispatchId}. Only dead-letter events can be requeued; sent or processing notifications cannot be changed.",schema:z.strictObject({dispatchId:z.string().uuid()}),run:async(r:NextRequest)=>{
     const {dispatchId}=await r.json();
     const admin=await (await import("@/lib/auth/admin-api")).getAdminApiUser();
@@ -41,8 +43,8 @@ export async function runAdminAction(name:string,values:unknown) {
   if(!response.ok) throw new AssistantActionError(safeErrorText(String(body.error || "The admin workflow rejected this change.")),response.status,"WORKFLOW_REJECTED");
   return {message:body.message || "Admin workflow completed.", rows:[], count:1};
 }
-export function validateQuestion(input:unknown) {
-  const parsed=questionSchema.safeParse(input);
+export function validateQuestion(input:unknown, catalogue?: Parameters<typeof createQuestionSchema>[0]) {
+  const parsed=createQuestionSchema(catalogue).safeParse(input);
   if (!parsed.success) throw new AssistantActionError(questionValidationMessage(parsed.error));
   return parsed.data;
 }

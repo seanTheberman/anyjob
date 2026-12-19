@@ -1,3 +1,6 @@
+import { readServiceCatalogue } from "@/lib/service-catalogue/server";
+import { providerCategorySlug } from "@/lib/service-catalogue/provider-category";
+import type { ServiceCategory } from "@/lib/service-catalogue/model";
 import { notFound } from "next/navigation";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getProviderStatsMap, type ProviderStats } from "@/lib/provider-stats";
@@ -217,18 +220,6 @@ type ReviewRow = {
   } | null;
 };
 
-const CATEGORY_ALIASES: Record<string, string[]> = {
-  "aide-domicile": ["home help", "home care", "aide domicile", "aide-domicile", "assistance", "healthcare"],
-  animaux: ["pet", "pets", "animal", "animaux", "dog", "cat"],
-  bricolage: ["handyman", "bricolage", "diy", "repair", "painting", "plumbing", "electrical"],
-  "cours-particuliers": ["tutor", "tutoring", "teacher", "cours", "education", "lessons"],
-  demenagement: ["moving", "mover", "demenagement", "déménagement", "transport"],
-  enfants: ["child", "children", "childcare", "babysitter", "babysitting", "enfants"],
-  hiver: ["winter", "hiver", "snow", "seasonal"],
-  informatique: ["it", "tech", "computer", "informatique", "wifi", "software"],
-  jardinage: ["garden", "gardening", "jardinage", "landscaping"],
-  menage: ["cleaning", "cleaner", "menage", "ménage", "housekeeping"],
-};
 
 function normalize(value: string | null | undefined) {
   return (value || "")
@@ -281,22 +272,8 @@ function providerName(provider: SellerRow) {
   return [provider.first_name, provider.last_name].filter(Boolean).join(" ").trim() || "Provider";
 }
 
-function categorySlugFor(category: string | null | undefined) {
-  const normalizedCategory = normalize(category);
-  const entry = Object.entries(CATEGORY_ALIASES).find(([, aliases]) =>
-    aliases.some((alias) => normalizedCategory.includes(normalize(alias))),
-  );
-
-  return entry?.[0] || "search";
-}
-
-function providerMatchesCategory(provider: SellerRow, categorySlug?: string) {
-  if (!categorySlug) return true;
-
-  const aliases = CATEGORY_ALIASES[categorySlug] || [categorySlug];
-  const category = normalize(provider.service_category);
-
-  return aliases.some((alias) => category.includes(normalize(alias)));
+function providerMatchesCategory(provider: SellerRow, categorySlug: string | undefined, categories: ServiceCategory[]) {
+  return !categorySlug || providerCategorySlug(provider.service_category, categories) === categorySlug;
 }
 
 function serviceTags(provider: SellerRow) {
@@ -395,9 +372,10 @@ function mapSellerToMarketplace(
   providerStats?: ProviderStats,
   badges: string[] = [],
   availableForShifts = false,
+  categories: ServiceCategory[] = [],
 ): ProviderMarketplaceData {
   const category = provider.service_category || "Service provider";
-  const categorySlug = categorySlugFor(category);
+  const categorySlug = providerCategorySlug(category, categories);
   const services = serviceList(provider);
   const city = provider.city || "";
   const country = provider.country || "";
@@ -569,9 +547,10 @@ function mapSellerToProfile(
   badges: string[] = [],
   packages: ProviderPackageData[] = [],
   availableForShifts = false,
+  categories: ServiceCategory[] = [],
 ): ProviderProfileData {
   const category = provider.service_category || "Service provider";
-  const categorySlug = categorySlugFor(category);
+  const categorySlug = providerCategorySlug(category, categories);
   const rate = provider.hourly_rate && provider.hourly_rate > 0 ? provider.hourly_rate : 0;
   const location = [provider.city, provider.country].filter(Boolean).join(", ") || "Location not provided";
   const serviceList = serviceTags(provider);
@@ -652,8 +631,8 @@ async function getApprovedSellers() {
 }
 
 export async function getProviderCards(categorySlug?: string) {
-  const providers = await getApprovedSellers();
-  const filteredProviders = providers.filter((provider) => providerMatchesCategory(provider, categorySlug));
+  const [providers, { categories }] = await Promise.all([getApprovedSellers(), readServiceCatalogue(true)]);
+  const filteredProviders = providers.filter((provider) => providerMatchesCategory(provider, categorySlug, categories));
   const supabase = createAdminSupabaseClient() as never as { from(table: string): any };
   const providerIds = filteredProviders.map((provider) => provider.id);
   const [statsMap, shiftWorkerIds] = await Promise.all([
@@ -666,7 +645,7 @@ export async function getProviderCards(categorySlug?: string) {
 }
 
 export async function getMarketplaceProviders() {
-  const providers = await getApprovedSellers();
+  const [providers, { categories }] = await Promise.all([getApprovedSellers(), readServiceCatalogue(true)]);
   const providerIds = providers.map((provider) => provider.id);
   const supabase = createAdminSupabaseClient() as never as { from(table: string): any };
   const [mediaMap, ratingMap, statsMap, badgeMap, shiftWorkerIds] = await Promise.all([
@@ -684,6 +663,7 @@ export async function getMarketplaceProviders() {
     statsMap.get(provider.id),
     badgeMap.get(provider.id) || [],
     shiftWorkerIds.has(provider.id),
+    categories,
   ));
 }
 
@@ -872,6 +852,7 @@ export async function getProviderProfileById(id: string) {
   }
 
   if (!data) notFound();
+  const { categories } = await readServiceCatalogue(true);
 
   const [portfolioResult, reviewResult, servicesResult, approvedProviders, badgeMap] = await Promise.all([
     supabase
@@ -918,7 +899,7 @@ export async function getProviderProfileById(id: string) {
     seller.id !== id && marketCountry &&
     (seller.country_code || countryCodeFromName(seller.country)) === marketCountry,
   );
-  const sameCategoryProviders = possibleRelatedProviders.filter((seller) => providerMatchesCategory(seller, categorySlugFor(providerRow.service_category)));
+  const sameCategoryProviders = possibleRelatedProviders.filter((seller) => providerMatchesCategory(seller, providerCategorySlug(providerRow.service_category, categories), categories));
   const relatedSellerRows = (sameCategoryProviders.length ? sameCategoryProviders : possibleRelatedProviders).slice(0, 4);
   const relatedIds = relatedSellerRows.map((seller) => seller.id);
   const [relatedMediaMap, relatedRatingMap, relatedStatsMap, relatedBadgeMap, shiftWorkerIds] = await Promise.all([
@@ -936,6 +917,7 @@ export async function getProviderProfileById(id: string) {
       relatedStatsMap.get(seller.id),
       relatedBadgeMap.get(seller.id) || [],
       shiftWorkerIds.has(seller.id),
+      categories,
     ))
     .slice(0, 4);
   const writtenReviews = mapReviewRows(reviewResult.data || [], providerRow);
@@ -958,5 +940,6 @@ export async function getProviderProfileById(id: string) {
     badges,
     packages,
     shiftWorkerIds.has(id),
+    categories,
   );
 }

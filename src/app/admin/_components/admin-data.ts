@@ -30,6 +30,7 @@ export const adminNavItems = [
   { label: "Web & Mobile Content", href: "/admin/mobile-content", icon: PanelsTopLeft },
   { label: "KYC Review", href: "/admin/kyc", icon: ScanFace },
   { label: "Reviews", href: "/admin/reviews", icon: Star },
+  { label: "Service Categories", href: "/admin/service-categories", icon: PanelsTopLeft },
   { label: "Service Questions", href: "/admin/service-questions", icon: FileText },
   { label: "Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },

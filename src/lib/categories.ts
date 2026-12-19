@@ -419,7 +419,7 @@ export function getLocalizedCategories(): Category[] {
 }
 
 // Search categories with multi-language support
-export function searchCategories(query: string, language?: string): Category[] {
+export function searchCategories(query: string, language?: string, categories: Category[] = CATEGORIES): Category[] {
   if (!query.trim()) return getLocalizedCategories();
   
   const searchLanguage = language || getUserLanguageAndCountry().language;
@@ -430,7 +430,7 @@ export function searchCategories(query: string, language?: string): Category[] {
     ['cleaning', 'handyman', 'gardening', 'moving', 'childcare', 'pet care', 'it support', 'home help', 'private tutoring', 'winter services'].includes(queryLower);
   
   // Search across ALL categories (not just localized ones) for better results
-  const scoredCategories = CATEGORIES.map(category => {
+  const scoredCategories = categories.map(category => {
     let score = 0;
     let matchType = '';
     

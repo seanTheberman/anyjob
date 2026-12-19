@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { questionSchema as schema, questionValidationMessage } from "@/lib/admin/service-questions";
+import { createQuestionSchema, questionValidationMessage } from "@/lib/admin/service-questions";
 import { adminForbidden, getAdminApiUser, logAdminAction } from "@/lib/auth/admin-api";
+import { readServiceCatalogue } from "@/lib/service-catalogue/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 export async function GET() {
   if (!await getAdminApiUser()) return adminForbidden();
   const db = createAdminSupabaseClient() as any;
   const {data,error} = await db.from("service_questions").select("*").order("category_slug").order("display_order");
-  return error ? NextResponse.json({error:"Could not load questions."},{status:500}) : NextResponse.json({questions:data});
+  if (error) return NextResponse.json({error:"Could not load questions."},{status:500});
+  try { return NextResponse.json({questions:data, catalogue: await readServiceCatalogue(true)}); }
+  catch { return NextResponse.json({error:"Could not load service categories. Please retry."},{status:503}); }
 }
 export async function POST(request: NextRequest) {
   const admin = await getAdminApiUser(); if (!admin) return adminForbidden();
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  let catalogue;
+  try { catalogue = await readServiceCatalogue(true); } catch { return NextResponse.json({error:"Could not load service categories. Please retry."},{status:503}); }
+  const parsed = createQuestionSchema(catalogue).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({error: questionValidationMessage(parsed.error)},{status:400});
   const {id,updated_at,...values} = parsed.data;
   const db = createAdminSupabaseClient() as any;

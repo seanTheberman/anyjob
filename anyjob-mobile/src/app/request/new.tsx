@@ -1,5 +1,7 @@
 import { AddressDetailsFields, useAddressDetails } from '@/components/address-details-fields';
-import { supportsOnlineWork } from "@/lib/service-questions";
+import { allowsOnline } from "@/lib/service-catalogue-model";
+import { selectedServiceSlugs, serviceSelection, toggleServiceSelection } from "@/lib/service-selection";
+import { useServiceCatalogue } from "@/hooks/use-service-catalogue";
 import { ServiceFollowUp } from "@/components/service-follow-up";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -48,14 +50,10 @@ import { api, jsonBody } from "@/lib/api";
 import { useAppContent } from "@/lib/content";
 import {
   BUDGET_OPTIONS,
-  CATEGORIES,
-  categoryName,
   DURATION_OPTIONS,
   normalizeCategory,
   PEOPLE_OPTIONS,
   SERVICE_TYPES,
-  SUBCATEGORIES,
-  subcategoryName,
   URGENCY_OPTIONS,
 } from "@/lib/questionnaire";
 import { uploadWorkImage } from "@/lib/uploads";
@@ -93,6 +91,7 @@ type Form = {
   request_visibility: "public" | "private";
   category_slug: string;
   subcategory_slug: string;
+  subcategory_slugs?: string[];
   custom_tags: string[];
   tag_input: string;
   service_type: string;
@@ -237,7 +236,7 @@ function createInitialForm({
   return {
     request_visibility: requestVisibility,
     category_slug: category,
-    subcategory_slug: subcategory,
+    ...serviceSelection(subcategory ? [subcategory] : []),
     custom_tags: query ? [query] : [],
     tag_input: "",
     service_type: "",
@@ -320,6 +319,11 @@ function buildReturnTo(params: {
 }
 
 export default function NewRequestScreen() {
+  const catalogue = useServiceCatalogue();
+  const {CATEGORIES, SUBCATEGORIES} = catalogue;
+  const categoryName = (slug:string) => CATEGORIES.find(c => c.slug === slug)?.name || (slug === "custom" ? "Custom job request" : slug);
+  const subcategoryName = (category:string, slug:string) => SUBCATEGORIES[category]?.find(s => s.slug === slug)?.name || (slug.startsWith("other-") ? "Other" : slug);
+
   const router = useRouter();
   const client = useQueryClient();
   const { user } = useAuth();
@@ -355,7 +359,7 @@ export default function NewRequestScreen() {
   const requestedCategory = normalizeCategory(params.category);
   const initialCategory =
     requestedCategory === "custom" ||
-    CATEGORIES.some((category) => category.slug === requestedCategory)
+    /^[a-z0-9-]{1,80}$/.test(requestedCategory)
       ? requestedCategory
       : "";
   const initialSubcategory =
@@ -415,7 +419,7 @@ export default function NewRequestScreen() {
         try {
           const result=await api<{draft:Partial<Form>}>(`/api/jobs/${encodeURIComponent(routeParams.copyFrom)}/copy`);
           if(cancelled)return;
-          setForm({...initialForm,...result.draft,service_answers:{},work_images:[],preferred_date:"",request_visibility:"public"});
+          setForm({...initialForm,...result.draft,...serviceSelection(selectedServiceSlugs(result.draft)),service_answers:{},work_images:[],preferred_date:"",request_visibility:"public"});
           setStep(2); setDraftReady(true); return;
         } catch(error) {
           if(cancelled)return;
@@ -435,7 +439,7 @@ export default function NewRequestScreen() {
       );
 
       if (shouldResume && draft) {
-        setForm({ ...initialForm, ...draft, work_images: [] });
+        setForm({ ...initialForm, ...draft, ...serviceSelection(selectedServiceSlugs(draft)), work_images: [] });
         setStep(draft.version !== REQUEST_DRAFT_VERSION ? Math.min(3, Math.max(1, draft.step || 1)) : Math.min(TOTAL_STEPS, Math.max(1, draft.step || 1)));
         setRestoredDraft(true);
       } else {
@@ -575,7 +579,7 @@ export default function NewRequestScreen() {
 
   const validationMessage = () => {
     if (step === 1 && !form.category_slug) return "Choose a service category.";
-    if (step === 2 && !form.subcategory_slug && form.custom_tags.length === 0)
+    if (step === 2 && !selectedServiceSlugs(form).length && form.custom_tags.length === 0)
       return "Choose a service or add at least one custom job tag.";
     if (step === 3 && !followUpValid) return "Choose online or at-location and complete the service questions.";
     if (step === 4 && (!form.service_type || !form.job_urgency))
@@ -795,15 +799,17 @@ export default function NewRequestScreen() {
         }
         return (
           <View style={styles.choiceList}>
+            <Text style={{color:colors.muted}}>Select all the services you need.</Text>
             {(SUBCATEGORIES[form.category_slug] || []).map((subcategory) => (
               <Choice
                 key={subcategory.slug}
                 title={subcategory.name}
-                selected={form.subcategory_slug === subcategory.slug}
+                selected={selectedServiceSlugs(form).includes(subcategory.slug)}
                 onPress={() =>
                   setForm((current) => ({
                     ...current,
-                    subcategory_slug: subcategory.slug,
+                    ...toggleServiceSelection(current, subcategory.slug),
+                    service_answers:{}, fulfillment_mode:"",
                   }))
                 }
               />
@@ -811,18 +817,19 @@ export default function NewRequestScreen() {
             <Choice
               title="Other"
               description="Describe another service in this category."
-              selected={form.subcategory_slug === `other-${form.category_slug}`}
+              selected={selectedServiceSlugs(form).includes(`other-${form.category_slug}`)}
               onPress={() =>
                 setForm((current) => ({
                   ...current,
-                  subcategory_slug: `other-${form.category_slug}`,
+                  ...toggleServiceSelection(current, `other-${form.category_slug}`),
+                  service_answers:{}, fulfillment_mode:"",
                 }))
               }
             />
           </View>
         );
       case 3:
-        return <ServiceFollowUp category={form.category_slug} subcategory={form.subcategory_slug} mode={form.fulfillment_mode} answers={form.service_answers} onMode={value=>setForm(p=>({...p,fulfillment_mode:value}))} onAnswers={value=>setForm(p=>({...p,service_answers:value}))} onValidity={setFollowUpValid}/>;
+        return <ServiceFollowUp category={form.category_slug} subcategory={form.subcategory_slug} subcategories={selectedServiceSlugs(form)} mode={form.fulfillment_mode} answers={form.service_answers} onMode={value=>setForm(p=>({...p,fulfillment_mode:value}))} onAnswers={value=>setForm(p=>({...p,service_answers:value}))} onValidity={setFollowUpValid}/>;
       case 4:
         return (
           <View style={styles.sectionStack}>
@@ -1189,7 +1196,7 @@ export default function NewRequestScreen() {
             <Card>
               <ReviewRow
                 label="Service"
-                value={`${categoryName(form.category_slug)} · ${subcategoryName(form.category_slug, form.subcategory_slug)}`}
+                value={`${categoryName(form.category_slug)} · ${selectedServiceSlugs(form).map(slug => subcategoryName(form.category_slug, slug)).join(", ")}`}
               />
               <ReviewRow label="Job" value={form.job_title} />
               <ReviewRow
@@ -1348,10 +1355,10 @@ export default function NewRequestScreen() {
       </View>
       <View style={styles.stepIntro}>
         <Text style={[styles.stepTitle, { color: colors.ink }]}>
-          {step === 3 && !supportsOnlineWork(form.category_slug,form.subcategory_slug) ? "A few more details" : copy(`request.step.${step === 3 ? "followup" : step > 3 ? step - 1 : step}.title`, STEP_COPY[step - 1][0])}
+          {step === 3 && !selectedServiceSlugs(form).every(slug => allowsOnline(catalogue,form.category_slug,slug)) ? "A few more details" : copy(`request.step.${step === 3 ? "followup" : step > 3 ? step - 1 : step}.title`, STEP_COPY[step - 1][0])}
         </Text>
         <Text style={[styles.stepSubtitle, { color: colors.muted }]}>
-          {step === 3 && !supportsOnlineWork(form.category_slug,form.subcategory_slug) ? "Tell us more about the work at your location." : copy(`request.step.${step === 3 ? "followup" : step > 3 ? step - 1 : step}.subtitle`, STEP_COPY[step - 1][1])}
+          {step === 3 && !selectedServiceSlugs(form).every(slug => allowsOnline(catalogue,form.category_slug,slug)) ? "Tell us more about the work at your location." : copy(`request.step.${step === 3 ? "followup" : step > 3 ? step - 1 : step}.subtitle`, STEP_COPY[step - 1][1])}
         </Text>
       </View>
       {params.providerName && step !== 10 ? (

@@ -28,8 +28,9 @@ export const jobManagementErrors:Record<string,[number,string]> = {
 // private messages, photos, answers or stale schedule/location verification tokens.
 export function reusableJobDraft(j:Record<string,any>) {
  const description=String(j.job_description||'').trim(); const blocks=description.split(/\n\s*\n/);
+ if (blocks.at(-1)?.startsWith('Selected services: ')) blocks.pop();
  const titled=blocks.length>1&&blocks[0].length<=120;
- return {category_slug:j.category_slug,subcategory_slug:j.subcategory_slug||'',
+ return {category_slug:j.category_slug,subcategory_slug:j.subcategory_slug||'',subcategory_slugs:Array.isArray(j.subcategory_slugs)&&j.subcategory_slugs.length?j.subcategory_slugs:(j.subcategory_slug?[j.subcategory_slug]:[]),
   job_title:titled?blocks[0].replace(/^Title:\s*/i,''):description.split('\n')[0].slice(0,90),
   job_description:titled?blocks.slice(1).join('\n\n'):description,
   service_type:j.service_type||'one_time',fulfillment_mode:j.fulfillment_mode||'in_person',

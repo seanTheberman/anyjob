@@ -31,3 +31,7 @@ export function supportsOnlineWork(category: string, service: string) {
 export function questionAppliesToService(question: ServiceQuestion, service: string) {
   return (!question.subcategory_slug || question.subcategory_slug === service) && !question.excluded_subcategory_slugs?.includes(service);
 }
+
+export function questionsForServices(questions: ServiceQuestion[], services: string[]) {
+  return questions.filter(question => services.some(service => questionAppliesToService(question, service)));
+}

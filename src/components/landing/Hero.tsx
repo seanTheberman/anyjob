@@ -2,11 +2,14 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { CATEGORIES } from "@/lib/categories";
+import { CATEGORIES as translatedCategories } from "@/lib/categories";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 
 const JOB_MODES = ["Find a Jobber", "Hire for Shifts"] as const;
 
 export function Hero() {
+  const { CATEGORIES } = useServiceCatalogue();
+
     const [selectedLanguage, setSelectedLanguage] = useState("en");
     const [isClient, setIsClient] = useState(false);
     const [selectedJobMode, setSelectedJobMode] = useState<(typeof JOB_MODES)[number]>("Find a Jobber");
@@ -161,7 +164,7 @@ export function Hero() {
                     <span className="text-xs text-white/50">{isClient ? getLocalizedPopularText() : "Popular:"}</span>
                     {(isClient ? getPopularCategories() : ["Cleaning", "Handyman", "Gardening", "Moving"]).map((term) => {
                         const category = CATEGORIES.find(cat => 
-                            cat.translations[selectedLanguage] === term || cat.name === term
+                            translatedCategories.find(item => item.slug === cat.slug)?.translations[selectedLanguage] === term || cat.name === term
                         );
                         const categorySlug = category?.slug || term.toLowerCase()
                             .normalize("NFD")

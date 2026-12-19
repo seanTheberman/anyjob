@@ -1,5 +1,6 @@
 "use client";
 
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 import Link from "next/link";
 import { Ellipsis } from "lucide-react";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
@@ -7,17 +8,13 @@ import { CATEGORIES as GLOBAL_CATEGORIES, getUserLanguageAndCountry } from "@/li
 import { MAIN_SERVICE_CATEGORY_CONTENT } from "@/lib/mobile-content/service-categories";
 import { useEffect, useMemo, useState } from "react";
 
-const CATEGORIES = MAIN_SERVICE_CATEGORY_CONTENT
-    .filter(({ key }) => key !== "tutoring")
-    .map(({ key, webSlug, defaultName, defaultIcon }) => ({
-        contentKey: key,
-        slug: webSlug,
-        defaultName,
-        defaultIcon,
-        color: GLOBAL_CATEGORIES.find(({ slug }) => slug === webSlug)?.color || "#DC2626",
-    }));
-
 export function CategoryBar() {
+    const catalogue = useServiceCatalogue();
+    const CATEGORIES = useMemo(() => [{contentKey:"work_shifts",slug:"hiver",defaultName:"Work Shifts",defaultIcon:"calendar-days",color:"#60A5FA"}, ...catalogue.categories.map(category => {
+      const legacy = MAIN_SERVICE_CATEGORY_CONTENT.find(c => c.webSlug === category.slug && c.key !== "work_shifts");
+      return { contentKey:legacy?.key || category.slug.replaceAll("-","_"),slug:category.slug,defaultName:category.name,defaultIcon:category.icon,color:category.color };
+    })], [catalogue.categories]);
+
     const [language, setLanguage] = useState("en");
     const [isClient, setIsClient] = useState(false);
     const [content, setContent] = useState<Record<string, string>>({});
@@ -52,11 +49,12 @@ export function CategoryBar() {
 
     const getLocalizedName = ({ slug, contentKey, defaultName }: (typeof CATEGORIES)[number]) => {
         const configured = content[`home.services.${contentKey}.name`]?.trim();
-        if (configured) return configured;
+        const legacyName = MAIN_SERVICE_CATEGORY_CONTENT.find(item => item.key === contentKey)?.defaultName;
+        if (configured && configured !== legacyName) return configured;
         if (contentKey === "work_shifts") return "Work Shifts";
         const globalCat = GLOBAL_CATEGORIES.find(c => c.slug === slug);
         if (globalCat) {
-            return globalCat.translations[language] || globalCat.name;
+            return language === "en" ? defaultName : globalCat.translations[language] || defaultName;
         }
         return defaultName;
     };
@@ -67,7 +65,7 @@ export function CategoryBar() {
             order: Number(content[`home.services.${category.contentKey}.order`]) || index + 1,
         }))
         .filter((category) => content[`home.services.${category.contentKey}.enabled`]?.trim().toLowerCase() !== "false")
-        .sort((left, right) => left.order - right.order), [content]);
+        .sort((left, right) => left.order - right.order), [content, CATEGORIES]);
 
     return (
         <section className="relative -mt-10 sm:-mt-14 z-20 px-4 sm:px-6 lg:px-8">

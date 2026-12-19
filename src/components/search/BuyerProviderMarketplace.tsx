@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { CATEGORIES } from "@/lib/categories";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 import type { ProviderMarketplaceData } from "@/lib/real-providers";
 import { cn } from "@/lib/utils";
 
@@ -64,8 +65,8 @@ function formatRate(value: number) {
   }).format(value);
 }
 
-function categoryLabel(slug: string) {
-  return CATEGORIES.find((category) => category.slug === slug)?.name || "Service";
+function categoryLabel(slug: string, categories: {slug:string;name:string}[] = CATEGORIES) {
+  return categories.find((category) => category.slug === slug)?.name || slug;
 }
 
 function cardAccent(provider: ProviderMarketplaceData) {
@@ -101,6 +102,8 @@ function ProviderBadgePill({ label }: { label: string }) {
 }
 
 export function BuyerProviderMarketplace({ providers, buyerName = "there" }: BuyerProviderMarketplaceProps) {
+  const { CATEGORIES } = useServiceCatalogue();
+
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [city, setCity] = useState("all");
@@ -419,7 +422,7 @@ export function BuyerProviderMarketplace({ providers, buyerName = "there" }: Buy
           <div className="mb-5 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-semibold text-slate-700">
               {filteredProviders.length} Jobber{filteredProviders.length === 1 ? "" : "s"} found
-              {category !== "all" ? ` in ${categoryLabel(category)}` : ""}
+              {category !== "all" ? ` in ${categoryLabel(category, CATEGORIES)}` : ""}
             </p>
             <div className="flex items-center gap-2">
               <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50 lg:hidden" onClick={() => setFiltersOpen(true)}>
@@ -495,6 +498,8 @@ function FilterControls({
   setMaxRate,
   clearFilters,
 }: FilterControlsProps) {
+  const { CATEGORIES } = useServiceCatalogue();
+
   return (
     <>
       <FilterSelect label="Category" value={category} onChange={setCategory}>
@@ -566,6 +571,8 @@ function MobileDiscoveryRails({
   openFilters: () => void;
   providers: ProviderMarketplaceData[];
 }) {
+  const { CATEGORIES } = useServiceCatalogue();
+
   const relatedTerms = useMemo(() => {
     const base = query.trim()
       ? [query.trim(), `${query.trim()} near me`, `${query.trim()} today`, `best ${query.trim()}`]
@@ -579,7 +586,7 @@ function MobileDiscoveryRails({
       ...item,
       count: providers.filter((provider) => provider.categorySlug === item.slug).length,
     })).filter((item) => item.count > 0).slice(0, 8);
-  }, [providers]);
+  }, [providers, CATEGORIES]);
 
   return (
     <div className="mt-5 space-y-4 sm:hidden">

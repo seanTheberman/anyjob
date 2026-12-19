@@ -1,4 +1,5 @@
 "use client";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -17,11 +18,7 @@ import {
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { logoutClientSession } from "@/lib/auth/logout-client";
-import {
-    getTaskrabbitCategoryHref,
-    getTaskrabbitServiceHref,
-    TASKRABBIT_CATEGORIES,
-} from "@/lib/taskrabbit-categories";
+
 
 const NAV_LINKS = [
     { href: "/tasks", label: "Browse Jobs" },
@@ -56,6 +53,8 @@ function getCachedHeaderAccount(): HeaderAccount | null {
 }
 
 function setCachedHeaderAccount(account: HeaderAccount | null) {
+
+
     if (typeof window === "undefined") return;
     try {
         if (account) {
@@ -69,6 +68,8 @@ function setCachedHeaderAccount(account: HeaderAccount | null) {
 }
 
 export function Header() {
+  const catalogue = useServiceCatalogue();
+  const serviceCategories = catalogue.categories.map(category => ({...category, title:category.name, href:`/questionnaire?category=${category.slug}`, services:(catalogue.subcategories[category.slug] || []).map(service => ({...service,title:service.name,href:`/questionnaire?category=${category.slug}&subcategory=${service.slug}`}))}));
     const pathname = usePathname();
     const router = useRouter();
     const isHomePage = pathname === "/";
@@ -370,10 +371,10 @@ export function Header() {
                                     </section>
                                     <p className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">Service categories</p>
                                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                                        {TASKRABBIT_CATEGORIES.map((category) => (
+                                        {serviceCategories.map((category) => (
                                             <div key={category.slug} className="min-w-0">
                                                 <Link
-                                                    href={getTaskrabbitCategoryHref(category)}
+                                                    href={category.href}
                                                     onClick={() => setCategoriesMenuOpen(false)}
                                                     className="block rounded-lg px-2 py-1.5 text-sm font-bold text-gray-950 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-white dark:hover:bg-red-950/40"
                                                 >
@@ -384,7 +385,7 @@ export function Header() {
                                                         <Link
                                                             key={`${category.slug}-${service.slug}`}
                                                             role="menuitem"
-                                                            href={getTaskrabbitServiceHref(service)}
+                                                            href={service.href}
                                                             onClick={() => setCategoriesMenuOpen(false)}
                                                             className="block rounded-md px-2 py-1 text-xs leading-5 text-gray-600 transition-colors hover:bg-gray-50 hover:text-red-600 dark:text-gray-300 dark:hover:bg-gray-900"
                                                         >
@@ -558,7 +559,7 @@ export function Header() {
                                         </div>
                                     </section>
                                     <p className="mb-2 px-3 text-xs font-bold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">Service categories</p>
-                                    {TASKRABBIT_CATEGORIES.map((category) => (
+                                    {serviceCategories.map((category) => (
                                         <details key={category.slug} className="group rounded-lg">
                                             <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 hover:bg-white dark:text-white dark:hover:bg-gray-800">
                                                 {category.title}
@@ -566,7 +567,7 @@ export function Header() {
                                             </summary>
                                             <div className="pb-2 pl-3 pr-1">
                                                 <Link
-                                                    href={getTaskrabbitCategoryHref(category)}
+                                                    href={category.href}
                                                     onClick={() => {
                                                         setMobileMenuOpen(false);
                                                         setMobileCategoriesOpen(false);
@@ -578,7 +579,7 @@ export function Header() {
                                                 {category.services.map((service) => (
                                                     <Link
                                                         key={`${category.slug}-${service.slug}`}
-                                                        href={getTaskrabbitServiceHref(service)}
+                                                        href={service.href}
                                                         onClick={() => {
                                                             setMobileMenuOpen(false);
                                                             setMobileCategoriesOpen(false);

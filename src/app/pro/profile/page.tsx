@@ -4,7 +4,7 @@ import { ProviderLayout } from "@/components/provider/ProviderLayout";
 import { Edit2, ExternalLink, Lock, Mail, Save, ShieldCheck } from "lucide-react";
 import { useState, useEffect } from "react";
 import { ImageUploader } from "@/components/upload/ImageUploader";
-import { CATEGORIES } from "@/lib/categories";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 import { ProviderMediaManager } from "./ProviderMediaManager";
 import { ReceivedReviewsPanel } from "@/components/reviews/ReceivedReviewsPanel";
 import { ServiceAreaPicker, type ServiceAreaValue } from "@/components/location/ServiceAreaPicker";
@@ -121,6 +121,8 @@ function availabilityFields(value: unknown) {
 }
 
 export default function ProfilePage() {
+  const { CATEGORIES } = useServiceCatalogue();
+
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<ProfileState>(emptyProfile);
   const [savedProfile, setSavedProfile] = useState<ProfileState>(emptyProfile);

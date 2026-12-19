@@ -4,7 +4,7 @@ function load(file){const m={exports:{}};new Function('exports','require','modul
 (async()=>{
  const data=require('../src/lib/questionnaire/service-catalogue.json');assert.deepEqual(data,require('../anyjob-mobile/src/lib/service-catalogue.json'));
  const {TASKRABBIT_CATEGORIES,getTaskrabbitServiceHref,getTaskrabbitCategoryHref}=load('src/lib/taskrabbit-categories.ts');
- assert.equal(data.categories.length,21);let entries=0;
+ assert.equal(data.categories.length,22);let entries=0;
  for(const group of TASKRABBIT_CATEGORIES){assert.ok(!getTaskrabbitCategoryHref(group).includes('custom'));for(const service of group.services){const url=new URL(getTaskrabbitServiceHref(service),'http://localhost');const cat=url.searchParams.get('category'),sub=url.searchParams.get('subcategory');assert.ok(data.subcategories[cat].some(s=>s.slug===sub),service.title);entries++;}}
  for(const cat of data.categories){const services=data.subcategories[cat.slug];assert.equal(new Set(services.map(s=>s.slug)).size,services.length);assert.ok(services.every(s=>s.category_id===cat.id));}
  const {supportsOnlineWork,questionAppliesToService}=load('src/lib/questionnaire/questions.ts');
@@ -22,6 +22,6 @@ function load(file){const m={exports:{}};new Function('exports','require','modul
  assert.deepEqual((await db.query("select * from service_questions where category_slug='menage' order by display_order")).rows,ordered);
  assert.equal((await db.query("select has_function_privilege('authenticated','move_service_question(uuid,integer,uuid)','execute') allowed")).rows[0].allowed,false);
  assert.equal((await db.query('select count(*)::int n from admin_action_logs')).rows[0].n,1);
- console.log(`PASS: ${entries} listed service links, 21 categories, web/native parity, no duplicate slugs, physical/remote eligibility, 546 idempotent questions, atomic reordering, rejected invalid position and denied browser RPC.`);
+ console.log(`PASS: ${entries} listed service links, 22 categories, web/native parity, no duplicate slugs, physical/remote eligibility, 546 idempotent questions, atomic reordering, rejected invalid position and denied browser RPC.`);
  }finally{await db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

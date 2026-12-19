@@ -1,6 +1,6 @@
 "use client";
 
-import { CATEGORIES } from "@/lib/categories";
+import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 import {
   ArrowLeft,
   ArrowRight,
@@ -194,6 +194,8 @@ function characterHint(value: string, max: number) {
 }
 
 export default function ServicesPage() {
+  const { CATEGORIES } = useServiceCatalogue();
+
   const [services, setServices] = useState<GigService[]>([]);
   const [draft, setDraft] = useState<GigDraft>(blankDraft);
   const [loading, setLoading] = useState(true);

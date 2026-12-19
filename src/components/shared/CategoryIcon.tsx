@@ -66,6 +66,7 @@ import {
 } from "lucide-react";
 
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
+    beauty: Sparkles,
     hiver: CloudSnow,
     bricolage: Hammer,
     jardinage: Leaf,
@@ -97,6 +98,18 @@ const ADMIN_CATEGORY_ICONS: Record<string, LucideIcon> = {
 };
 
 const SUBCATEGORY_ICONS: Record<string, LucideIcon> = {
+    "haircut-styling": Scissors,
+    "hair-colouring": BrushCleaning,
+    "blow-dry": Scissors,
+    makeup: Sparkles,
+    "bridal-hair-makeup": HeartHandshake,
+    manicure: HandHeart,
+    pedicure: Sparkles,
+    "gel-acrylic-nails": HandHeart,
+    "brows-lashes": Sparkles,
+    "waxing-threading": Sparkles,
+    "facials-skincare": Droplets,
+    "mens-grooming": Scissors,
     "menage-regulier": House,
     "home-cleaning-menage": House,
     "grand-menage": BrushCleaning,
@@ -198,7 +211,7 @@ export function CategoryIcon({
     iconName?: string;
     className?: string;
 }) {
-    const Icon = (iconName ? ADMIN_CATEGORY_ICONS[iconName] : undefined) ?? CATEGORY_ICONS[slug] ?? Hammer;
+    const Icon = (iconName ? ADMIN_CATEGORY_ICONS[iconName] : undefined) ?? CATEGORY_ICONS[slug] ?? Sparkles;
     return <Icon className={className ?? "w-6 h-6"} />;
 }
 
