@@ -19,7 +19,7 @@ const cursive = Dancing_Script({
 });
 
 export const metadata: Metadata = {
-  title: "AnyJob — Post a job. Find a Jobber.",
+  title: "AnyJob | Post a job. Find a Jobber.",
   description:
     "Post a job, compare local Jobbers, and get it done. Cleaning, repairs, gardening, moving, work shifts, and more.",
   keywords: [
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     "AnyJob",
   ],
   openGraph: {
-    title: "AnyJob — Post a job. Find a Jobber.",
+    title: "AnyJob | Post a job. Find a Jobber.",
     description:
       "Post a job, compare local Jobbers, and get it done.",
     type: "website",

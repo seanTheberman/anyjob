@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const document = await getCmsPolicyDocument("terms-of-use");
-  return document ? { title: `${document.title} — AnyJob`, description: document.description } : {};
+  return document ? { title: `${document.title} | AnyJob`, description: document.description } : {};
 }
 
 export default async function TermsOfUsePage() {
