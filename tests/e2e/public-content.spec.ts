@@ -35,7 +35,7 @@ test("admin publishes only the intended footer and policy edits", async ({ page 
   }
   await page.getByRole("button", {name:"Save policies"}).click();
   await expect(page.getByRole("status")).toHaveText("Saved changes.");
-  expect(writes[1]).toHaveLength(9);
+  expect(writes[1]).toHaveLength(POLICY_DOCUMENTS.length * 3);
   expect(writes[1].every(row => row.key.startsWith("cms_policy_") && row.value.startsWith("QA"))).toBeTruthy();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });

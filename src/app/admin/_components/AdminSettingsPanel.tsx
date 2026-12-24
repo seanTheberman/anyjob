@@ -1043,7 +1043,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
                 ))}
                 <a href={policy.path} target="_blank" rel="noopener noreferrer" className="ml-auto text-sm font-medium text-red-700 underline">View published page</a>
               </div>
-              <p className="text-sm text-slate-600">Changes to all three policies are published together. Use a blank line between paragraphs.</p>
+              <p className="text-sm text-slate-600">Changes to all four policies are published together. Use a blank line between paragraphs.</p>
               {policyFields(policy).map(field => (
                 <label className="block text-sm font-semibold" key={field.key}>
                   {field.label}
