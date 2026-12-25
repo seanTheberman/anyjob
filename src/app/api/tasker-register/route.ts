@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     if (!firstName || !lastName || !email || !phone || !password || !address || !city || !postalCode || !birthDate || !serviceCategory || !termsAccepted) {
       return NextResponse.json(
-        { error: "Tous les champs obligatoires doivent être remplis" },
+        { error: "All required fields must be filled in" },
         { status: 400 }
       );
     }
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       return NextResponse.json(
-        { error: "Format d'email invalide" },
+        { error: "Invalid email format" },
         { status: 400 }
       );
     }
@@ -52,14 +52,14 @@ export async function POST(request: NextRequest) {
 
     if (checkError && checkError.code !== 'PGRST116') {
       return NextResponse.json(
-        { error: "Erreur lors de la vérification de l'email" },
+        { error: "Error while checking the email" },
         { status: 500 }
       );
     }
 
     if (existingUser) {
       return NextResponse.json(
-        { error: "Un compte avec cet email existe déjà" },
+        { error: "An account with this email already exists" },
         { status: 409 }
       );
     }
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
     if (insertError) {
       console.error('Insert error:', insertError);
       return NextResponse.json(
-        { error: "Erreur lors de la création du compte" },
+        { error: "Error while creating the account" },
         { status: 500 }
       );
     }
@@ -131,14 +131,14 @@ export async function POST(request: NextRequest) {
     
     return NextResponse.json({
       success: true,
-      message: "Inscription envoyée avec succès! Votre compte est en attente de validation.",
+      message: "Registration submitted successfully! Your account is awaiting approval.",
       tasker: taskerResponse
     });
 
   } catch (error) {
     console.error('Registration error:', error);
     return NextResponse.json(
-      { error: "Erreur serveur lors de l'inscription" },
+      { error: "Server error during registration" },
       { status: 500 }
     );
   }
@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   return NextResponse.json(
-    { error: "Méthode non autorisée" },
+    { error: "Method not allowed" },
     { status: 405 }
   );
 }

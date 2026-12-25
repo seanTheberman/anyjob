@@ -1,18 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { CATEGORIES, searchCategories } from '@/lib/categories';
+import { CATEGORIES, SUPPORTED_LANGUAGES, searchCategories } from '@/lib/categories';
 
 import { readServiceCatalogue } from "@/lib/service-catalogue/server";
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const query = searchParams.get('q') || '';
-  const language = searchParams.get('lang') || undefined;
+  // Default to English; other languages are used only when passed explicitly by the UI
+  const requestedLanguage = searchParams.get('lang')?.toLowerCase();
+  const language = SUPPORTED_LANGUAGES.some(({ code }) => code === requestedLanguage)
+    ? requestedLanguage!
+    : 'en';
 
   if (!query.trim()) {
     return NextResponse.json({ results: [] });
   }
 
   try {
-    // Use the search function with geolocation-based language detection
+    // Default language is English; other languages are used only when requested via the lang param
     const catalogue = await readServiceCatalogue();
     const categories = catalogue.categories.map(category => {
       const legacy = CATEGORIES.find(c => c.slug === category.slug);

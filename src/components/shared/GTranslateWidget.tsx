@@ -8,6 +8,7 @@ export function GTranslateWidget() {
         // @ts-ignore
         window.gtranslateSettings = {
             default_language: "en",
+            detect_browser_language: false,
             native_language_names: true,
             languages: ["fr", "en", "es", "de", "it", "nl", "pt", "ar"],
             wrapper_selector: ".gtranslate_wrapper",

@@ -74,7 +74,7 @@ export default function NewBookingPage() {
             client_id: user.id,
             category_id: selectedCategory.id,
             title: title || `${selectedCategory.name} — ${city}`,
-            description: `${description}\n\n--- Détails ---\n${JSON.stringify(answers, null, 2)}`,
+            description: `${description}\n\n--- Details ---\n${JSON.stringify(answers, null, 2)}`,
             address,
             city,
             postal_code: postalCode,

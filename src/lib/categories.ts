@@ -376,8 +376,8 @@ export const SUPPORTED_LANGUAGES = [
 ];
 
 // Get user's language and country (synchronous for simplicity)
+// The website defaults to English. Other languages only apply after an explicit manual selection.
 export function getUserLanguageAndCountry(): { language: string; country: string } {
-  // Server-side default
   if (typeof window === 'undefined') {
     return { language: 'en', country: LAUNCH_COUNTRY };
   }
@@ -388,20 +388,7 @@ export function getUserLanguageAndCountry(): { language: string; country: string
     return { language: savedLang, country: LAUNCH_COUNTRY };
   }
 
-  try {
-    // Fallback to browser language while keeping the launch country fixed to Ireland.
-    const browserLang = navigator.language.split('-')[0];
-
-    // Check if language is supported
-    const supportedLang = SUPPORTED_LANGUAGES.find(lang => lang.code === browserLang);
-    if (supportedLang) {
-      return { language: browserLang, country: LAUNCH_COUNTRY };
-    }
-  } catch (error) {
-    console.warn('Error detecting language:', error);
-  }
-
-  // Default to English
+  // Default to English regardless of the browser language
   return { language: 'en', country: LAUNCH_COUNTRY };
 }
 

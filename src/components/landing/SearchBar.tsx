@@ -36,7 +36,7 @@ export function SearchBar() {
     const searchBoxRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    // Detect language from the browser, while launch geography stays Ireland-only.
+    // Restore saved preferences. Language stays English unless the user picked one manually.
     useEffect(() => {
         const savedMode = localStorage.getItem("home_job_mode");
         if (savedMode === "Find a Jobber" || savedMode === "Hire for Shifts") {
@@ -52,23 +52,11 @@ export function SearchBar() {
 
         window.addEventListener("homeJobModeChanged", handleJobModeChange);
 
+        // Default language is English; only switch after an explicit manual language selection.
         const savedLang = localStorage.getItem('user_language');
-        if (savedLang) {
+        if (savedLang && SUPPORTED_LANGUAGES.some((lang) => lang.code === savedLang)) {
             setSelectedLanguage(savedLang);
-            return () => window.removeEventListener("homeJobModeChanged", handleJobModeChange);
         }
-
-        const detectLanguage = () => {
-            try {
-                const browserLang = navigator.language.split('-')[0];
-                setSelectedLanguage(browserLang || 'en');
-            } catch (error) {
-                console.warn('Error detecting language:', error);
-                setSelectedLanguage('en');
-                return;
-            }
-        };
-        detectLanguage();
         return () => window.removeEventListener("homeJobModeChanged", handleJobModeChange);
     }, []);
 
@@ -281,7 +269,7 @@ export function SearchBar() {
             ja: "カテゴリーが見つかりません",
             hi: "कोई श्रेणी नहीं मिली"
         };
-        return texts[selectedLanguage] || texts.fr;
+        return texts[selectedLanguage] || texts.en;
     };
 
 

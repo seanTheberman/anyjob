@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { CATEGORIES as translatedCategories } from "@/lib/categories";
+import { CATEGORIES as translatedCategories, SUPPORTED_LANGUAGES } from "@/lib/categories";
 import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 
 const JOB_MODES = ["Find a Jobber", "Hire for Shifts"] as const;
@@ -29,25 +29,13 @@ export function Hero() {
         }
     }, []);
 
-    // Detect language from the browser, while launch geography stays Ireland-only.
+    // Default language is English; only switch after an explicit manual language selection.
     useEffect(() => {
         if (isClient) {
             const savedLang = localStorage.getItem('user_language');
-            if (savedLang) {
+            if (savedLang && SUPPORTED_LANGUAGES.some((lang) => lang.code === savedLang)) {
                 setSelectedLanguage(savedLang);
-                return;
             }
-
-            const detectLanguage = () => {
-                try {
-                    const browserLang = navigator.language.split('-')[0];
-                    setSelectedLanguage(browserLang || 'en');
-                } catch (error) {
-                    console.warn('Error detecting language:', error);
-                    setSelectedLanguage('en');
-                }
-            };
-            detectLanguage();
         }
     }, [isClient]);
 
@@ -92,7 +80,7 @@ export function Hero() {
             ja: ["清掃", "修理", "園芸", "引っ越し"],
             hi: ["सफाई", "ठेकेदार", "बागवानी", "बदली"]
         };
-        return popularMaps[selectedLanguage] || popularMaps.fr;
+        return popularMaps[selectedLanguage] || popularMaps.en;
     };
 
     return (
