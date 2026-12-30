@@ -287,6 +287,16 @@ const originalFlag = process.env.ANYJOB_AUTO_PUBLISH_VERIFIED;
     settings = false;
     await post({ serviceType: "one_time", urgency: "flexible" }, "submitted");
     assert.equal(alerts.length, 1);
+    // The production schema keeps the required active flag on user_profiles only.
+    await db.exec("alter table buyers drop column is_active; alter table eloo_profiles drop column is_active");
+    await post({}, "submitted");
+    await db.exec("update user_profiles set is_active=false");
+    await post();
+    await db.exec("update user_profiles set is_active=null");
+    await post();
+    await db.exec("delete from user_profiles");
+    await post();
+    await db.exec(`insert into user_profiles values('${userId}','buyer',true)`);
     await db.exec("alter table user_profiles rename column is_active to missing_status");
     await post();
     await db.exec("set request.jwt.claim.role='authenticated'");

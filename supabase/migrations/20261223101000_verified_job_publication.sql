@@ -29,14 +29,17 @@ begin
         select 1 from public.buyers b
         join public.eloo_profiles p on p.id = b.id
         join auth.users u on u.id = b.id
-        where b.id = new.user_id and b.is_active and p.is_active
+        join public.user_profiles account on account.id = b.id and account.is_active is true
+        where b.id = new.user_id
+          -- Older schemas also have flags on buyers and eloo_profiles.
+          and (not (to_jsonb(b) ? 'is_active') or (to_jsonb(b)->>'is_active')::boolean is true)
+          and (not (to_jsonb(p) ? 'is_active') or (to_jsonb(p)->>'is_active')::boolean is true)
           and u.email_confirmed_at is not null and u.deleted_at is null
           and (u.banned_until is null or u.banned_until <= now())
           and lower(b.kyc_status::text) = any(approved)
           and (p.kyc_status is null or lower(p.kyc_status::text) = any(approved)
                or p.kyc_status::text = 'not_started')
       )
-      and not exists (select 1 from public.user_profiles where id = new.user_id and is_active is false)
       and not exists (select 1 from public.admin_user_flags where user_id = new.user_id
         and (status <> 'active' or risk_override in ('Medium','High')))
       and not exists (select 1 from public.sellers where id = new.user_id and status::text in ('suspended','blocked','rejected'))
