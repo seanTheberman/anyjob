@@ -390,6 +390,7 @@ export default function SellerRegisterPage() {
 
         const data = await response.json();
 
+        if (response.ok && data.warning) window.alert(data.warning);
         if (response.ok && (data.session || existingAccount)) {
           // Auto-login: Set the session in Supabase client
           const supabase = createClient();

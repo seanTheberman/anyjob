@@ -13,7 +13,7 @@ export type BuyerKycStatus = {
 };
 
 export async function getBuyerKycStatus(supabase: SupabaseLike, userId: string): Promise<BuyerKycStatus> {
-  const [{ data: files }, { data: buyer }, { data: profile }] = await Promise.all([
+  const [fileResult, buyerResult, profileResult] = await Promise.all([
     supabase
       .from("user_images")
       .select("id,image_type,title,description")
@@ -31,6 +31,13 @@ export async function getBuyerKycStatus(supabase: SupabaseLike, userId: string):
       .maybeSingle(),
   ]);
 
+  if (fileResult.error || buyerResult.error || profileResult.error) {
+    throw new Error("Verification status unavailable. Please retry.");
+  }
+  const {data: files} = fileResult, {data:buyer} = buyerResult, {data:profile} = profileResult;
+  const blocked = [buyer?.kyc_status, profile?.kyc_status].map(s => String(s).toLowerCase())
+    .find(s => ["rejected","suspended","blocked","revoked"].includes(s));
+  if (blocked) return {isComplete:false, status:blocked, adminOverride:false, missing:["valid KYC status"]};
   const imageRows = (files || []) as Array<{ image_type?: string | null; title?: string | null; description?: string | null }>;
   const idDocuments = imageRows.filter((file) => file.image_type === "id_document");
   const selfieVideos = imageRows.filter((file) => file.image_type === "selfie_video");

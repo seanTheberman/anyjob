@@ -1,6 +1,9 @@
 // Explicit isolated suites only. Live QA scripts are never run by this command.
 const { spawnSync } = require('node:child_process');
 const suites = [
+  "test-sean-publication.cjs",
+  "test-ireland-fees.cjs",
+  "test-recovery-transactions.cjs",
   "test-multiple-services.cjs",
   "test-admin-service-catalogue.cjs",
   "test-euro-marketplace.cjs",

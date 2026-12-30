@@ -1,3 +1,4 @@
+import { documentSides } from "@/lib/kyc/document-sides";
 import { NextResponse } from "next/server";
 
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -56,20 +57,23 @@ export async function GET() {
   }
 
   const admin = createAdminSupabaseClient() as never as LooseAdminClient;
-  const [{ data: seller, error: sellerError }, { count: idDocumentCount, error: idDocumentCountError }] = await Promise.all([
+  const [{ data: seller, error: sellerError }, { data: documents, error: documentError }] = await Promise.all([
     admin
       .from<SellerVerificationRow>("sellers")
       .select("status, email_verified, phone_verified, id_document_url, selfie_video_url, insurance_document_url, insurance_status, background_check_status")
       .eq("id", user.id)
       .maybeSingle(),
     admin
-      .from("user_images")
-      .select("id", { count: "exact", head: true })
+      .from<{image_type: string; title: string | null; description: string | null}[]>("user_images")
+      .select("image_type,title,description")
       .eq("user_id", user.id)
       .eq("image_type", "id_document"),
   ]);
 
-  if (sellerError || !seller) {
+  if (sellerError || documentError) {
+    return NextResponse.json({ error: "Verification temporarily unavailable." }, { status: 503 });
+  }
+  if (!seller) {
     return NextResponse.json({
       verification: {
         ...LOCKED_STATUS,
@@ -79,14 +83,15 @@ export async function GET() {
   }
 
   const status = seller.status || null;
-  const hasTwoSidedId = idDocumentCountError ? Boolean(seller.id_document_url) : (idDocumentCount || 0) >= 2;
+  const { front, back } = documentSides(documents ?? []);
+  const hasTwoSidedId = Boolean(front && back);
   const documentsUploaded = Boolean(
     hasTwoSidedId &&
     seller.selfie_video_url &&
     (seller.insurance_document_url || seller.insurance_status === "approved")
   );
   const isVerified = status === "approved";
-  const kycComplete = Boolean(isVerified || (seller.email_verified && seller.phone_verified && documentsUploaded));
+  const kycComplete = Boolean(isVerified || (status === "pending" && seller.email_verified && seller.phone_verified && documentsUploaded));
 
   return NextResponse.json({
     verification: {

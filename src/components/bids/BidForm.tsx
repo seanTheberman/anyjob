@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Euro, Clock, Calendar, Send, X, Loader2 } from "lucide-react";
+import { useBookingFees } from "@/hooks/useBookingFees";
 import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
 import { PROVIDER_QUOTE_TERMS_PATH, PROVIDER_QUOTE_TERMS_VERSION } from "@/lib/legal/provider-terms";
 
@@ -22,8 +23,9 @@ export function BidForm({ inquiryId, budgetMin, budgetMax, onSubmit, onCancel }:
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountValue = parseFloat(amount);
+  const pricing = useBookingFees();
   const hasAmount = Number.isFinite(amountValue) && amountValue > 0;
-  const feeBreakdown = calculateBookingTokenBreakdown(hasAmount ? amountValue : 0);
+  const feeBreakdown = pricing && calculateBookingTokenBreakdown(hasAmount ? amountValue : 0, { ...pricing, expiresAt: null });
   const minBudget = Number(budgetMin || 0);
   const maxBudget = Number(budgetMax || 0);
   const amountValidationError = !amount.trim()
@@ -133,7 +135,7 @@ export function BidForm({ inquiryId, budgetMin, budgetMax, onSubmit, onCancel }:
           </div>
         )}
 
-        {hasAmount && !amountValidationError && (
+        {feeBreakdown && hasAmount && !amountValidationError && (
           <div className="rounded-xl border border-red-100 bg-red-50 p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="text-gray-600">Your job payout</span>
@@ -145,11 +147,11 @@ export function BidForm({ inquiryId, budgetMin, budgetMax, onSubmit, onCancel }:
             </div>
             <div className="mt-3 border-t border-red-100 pt-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-700">Buyer sees total bid</span>
+                <span className="text-sm font-medium text-gray-700">Estimated buyer total</span>
                 <span className="text-lg font-bold text-gray-900">{formatMoney(feeBreakdown.buyerTotal)}</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-gray-600">
-                The buyer is shown one total bid. AnyJob collects the fee when the buyer accepts; you collect your job payout at the location.
+                Membership may reduce this estimate. The buyer pays you directly and pays AnyJob online.
               </p>
             </div>
           </div>

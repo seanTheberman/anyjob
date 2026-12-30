@@ -2,7 +2,7 @@
 
 import { AddressDetailsFields } from '@/components/location/AddressDetailsFields';
 import type { AddressDetails } from '@/lib/location/address-details';
-import { useState, useEffect, useMemo, Suspense } from "react";
+import { useRef, useState, useEffect, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
@@ -339,6 +339,7 @@ function ServiceQuestionnaireContent() {
   const [currentStep, setCurrentStep] = useState(1);
   const [copyLoading, setCopyLoading] = useState(false);
   const [followUpValid, setFollowUpValid] = useState(false);
+  const submissionKey = useRef<string | null>(null);
   const [formData, setFormData] = useState<FormData>(INITIAL_FORM_DATA);
   const [shiftAudience, setShiftAudience] = useState<ShiftAudience>("");
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
@@ -692,6 +693,7 @@ function ServiceQuestionnaireContent() {
           work_image_count: formData.work_images.length,
           work_images: undefined,
           tag_input: undefined,
+          submission_key: submissionKey.current ??= crypto.randomUUID(),
           session_id: sessionId,
           preferredProviderId: searchParams.get("provider"),
           preferredServiceId: searchParams.get("serviceId"),
@@ -739,7 +741,7 @@ function ServiceQuestionnaireContent() {
       });
 
       // Store inquiry ID for the suggestions page
-      localStorage.setItem("last_inquiry_id", inquiry.id);
+      try { localStorage.setItem("last_inquiry_id", inquiry.id); } catch { /* creation already confirmed */ }
 
       // Navigate to dashboard to show the new request
       router.push(`/dashboard/requests/${inquiry.id}`);

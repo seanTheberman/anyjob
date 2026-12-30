@@ -9,7 +9,10 @@ function load(file, mocks) {
 }
 async function scenario({ blocked = false, country = 'IE', providerId = 'seller', user = 'buyer', overrides = {}, questions = [] } = {}) {
   let inserts = 0, conversations = 0, notifications = 0, inserted;
-  const admin = { from: table => {
+  const admin = { rpc:async(name,{p_job,p_message,p_provider})=>{
+    assert.equal(name,'submit_market_request');assert.equal(p_message,'private');assert.ok(p_provider);
+    inserted=p_job;inserts++;conversations++;return {data:{inquiry:{id:'inquiry'},conversation:{id:'conversation'},dispatchId:'alert'}};
+  }, from: table => {
     const q = { select: () => q, eq: () => q, order: async () => ({data:questions}), maybeSingle: async () => ({ data: table === 'sellers' ? { id: providerId, country_code: country } : {} }), insert: row => { inserts++; inserted=row; return q; }, single: async () => ({ data: { id: 'inquiry', user_id: user } }) };
     return q;
   } };
@@ -26,8 +29,8 @@ async function scenario({ blocked = false, country = 'IE', providerId = 'seller'
     '@/lib/supabase/admin': { createAdminSupabaseClient: () => admin },
     '@/lib/safety/blocks': { usersHaveBlockedEachOther: async () => blocked },
     '@/lib/location/market-location': { addressForMarket: (location) => location, MarketLocationError: class extends Error {}, reviewMarketLocationForUser: () => ({ countryCode: 'IE', country: 'Ireland', city: 'Dublin', postalCode: 'QA' }), persistUserMarketLocation: async () => {} },
-    '@/lib/notifications/email-functions': { scheduleJobEvent: () => { notifications++; } },
-    '@/lib/private-requests': { createPrivateRequestConversation: async () => { conversations++; return { id: 'conversation' }; } },
+    '@/lib/notifications/email-functions': { wakeNotification: () => { notifications++; } },
+    '@/lib/private-requests': { privateRequestMessage:()=> 'private', createPrivateRequestConversation: async () => { conversations++; return { id: 'conversation' }; } },
   };
   const route = load('src/app/api/mobile/requests/route.ts', mocks);
   const response = await route.POST(new NextRequest('http://localhost/api/mobile/requests', { method: 'POST', body: JSON.stringify({ category: 'menage', subcategory: 'menage-regulier', serviceType: 'one_time', urgency: 'flexible', title: 'QA private mock', description: 'Only a mocked request, no network', preferredDate: '2026-12-10', address: 'QA', durationHours: 2, budgetRange: '50-100', requestVisibility: 'private', preferredProviderId: providerId, ...overrides }) }));

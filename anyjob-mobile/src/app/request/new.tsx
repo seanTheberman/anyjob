@@ -35,7 +35,7 @@ import {
   Truck,
   X,
 } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import {
   Alert,
   Modal,
@@ -387,6 +387,7 @@ export default function NewRequestScreen() {
   const [pickingImages, setPickingImages] = useState(false);
   const marketLocation = useMarketLocation();
   const propertyAddress = useAddressDetails(marketLocation.location);
+  const submissionKey = useRef<string | null>(null);
   const [form, setForm] = useState<Form>(initialForm);
 
   useEffect(() => {
@@ -622,6 +623,7 @@ export default function NewRequestScreen() {
   const discardDraft = async () => {
     setDiscardConfirmVisible(false);
     setForm(initialForm);
+    submissionKey.current = null;
     setStep(initialStep);
     setRestoredDraft(false);
     await AsyncStorage.removeItem(PENDING_REQUEST_KEY).catch(() => undefined);
@@ -644,6 +646,7 @@ export default function NewRequestScreen() {
             work_image_count: form.work_images.length,
             work_images: undefined,
             tag_input: undefined,
+            submission_key: submissionKey.current ??= makeSessionId() + "-" + makeSessionId(),
             session_id: sessionId,
             preferredProviderId: params.providerId || null,
             preferredServiceId: params.serviceId || null,
@@ -663,11 +666,11 @@ export default function NewRequestScreen() {
         method: "POST",
         ...jsonBody({ jobId: result.inquiry.id }),
       }).catch(() => undefined);
-      await AsyncStorage.setItem("last_inquiry_id", result.inquiry.id);
+      await AsyncStorage.setItem("last_inquiry_id", result.inquiry.id).catch(() => undefined);
       return { ...result, failedUploads };
     },
     onSuccess: async (result) => {
-      await AsyncStorage.removeItem(PENDING_REQUEST_KEY);
+      await AsyncStorage.removeItem(PENDING_REQUEST_KEY).catch(() => undefined);
       void client.invalidateQueries({ queryKey: ["requests"] });
       const live = result.inquiry.status === "submitted";
       if (live) {

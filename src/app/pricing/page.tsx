@@ -1,3 +1,4 @@
+import { ConnectionPass } from "./ConnectionPass";
 import type { Metadata } from "next";
 import { CheckCircle, Star } from "lucide-react";
 
@@ -42,6 +43,7 @@ export default async function PricingPage() {
       </section>
 
       <section className="px-4 pb-16 sm:px-6 lg:px-8">
+        <ConnectionPass />
         <div className="mx-auto mb-6 max-w-6xl">
           <h2 className="text-2xl font-black text-slate-950">Buyer plans</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">

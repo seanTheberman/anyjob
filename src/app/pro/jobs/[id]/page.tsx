@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { useBookingFees } from "@/hooks/useBookingFees";
 import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
 import { PROVIDER_QUOTE_TERMS_PATH, PROVIDER_QUOTE_TERMS_VERSION } from "@/lib/legal/provider-terms";
 import { 
@@ -160,6 +161,7 @@ function BuyerTrustBadges({ trust }: { trust?: BuyerTrustSummary | null }) {
 }
 
 export default function JobDetailsPage() {
+  const pricing = useBookingFees();
   const params = useParams();
   const router = useRouter();
   const jobId = params.id as string;
@@ -319,7 +321,7 @@ export default function JobDetailsPage() {
   const existingBid = job.my_bid ?? null;
   const bidAmountValue = parseFloat(bidAmount);
   const hasBidAmount = Number.isFinite(bidAmountValue) && bidAmountValue > 0;
-  const feeBreakdown = calculateBookingTokenBreakdown(hasBidAmount ? bidAmountValue : 0);
+  const feeBreakdown = pricing && calculateBookingTokenBreakdown(hasBidAmount ? bidAmountValue : 0, { ...pricing, expiresAt: null });
   const bidValidationError = !bidAmount.trim()
     ? null
     : !hasBidAmount
@@ -595,7 +597,7 @@ export default function JobDetailsPage() {
                       </div>
                     ) : null}
 
-                    {hasBidAmount && !bidValidationError && (
+                    {feeBreakdown && hasBidAmount && !bidValidationError && (
                       <div className="rounded-xl border border-red-100 bg-red-50 p-4">
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-gray-600">Your job payout</span>
@@ -611,13 +613,13 @@ export default function JobDetailsPage() {
                         </div>
                         <div className="mt-3 border-t border-red-100 pt-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-sm font-medium text-gray-700">Buyer sees total bid</span>
+                            <span className="text-sm font-medium text-gray-700">Estimated buyer total</span>
                             <span className="text-lg font-bold text-gray-900">
                               {formatMoney(feeBreakdown.buyerTotal, job.budget.currency)}
                             </span>
                           </div>
                           <p className="mt-2 text-xs leading-relaxed text-gray-600">
-                            The buyer is shown one total bid. AnyJob collects the fee when the buyer accepts; you collect your job payout at the location.
+                            Membership may reduce this estimate. The buyer pays you directly and pays AnyJob online.
                           </p>
                         </div>
                       </div>

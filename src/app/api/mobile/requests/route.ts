@@ -3,7 +3,7 @@ import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtim
 import { readServiceCatalogue } from "@/lib/service-catalogue/server";
 import { allowsOnline, isAvailableService } from "@/lib/service-catalogue/model";
 import { questionsForServices, validateAnswers } from "@/lib/questionnaire/questions";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -14,9 +14,9 @@ import {
   reviewMarketLocationForUser,
   verifyMarketLocationToken,
 } from "@/lib/location/market-location";
-import { scheduleJobEvent } from "@/lib/notifications/email-functions";
+import { wakeNotification } from "@/lib/notifications/email-functions";
 import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
-import { createPrivateRequestConversation } from "@/lib/private-requests";
+import { privateRequestMessage } from "@/lib/private-requests";
 
 const BUDGETS: Record<string, { min: number; max: number }> = {
   "0-50": { min: 0, max: 50 },
@@ -68,6 +68,10 @@ export async function POST(request: NextRequest) {
     string,
     unknown
   >;
+  const submissionKey = text(body.submission_key);
+  if (body.submission_key !== undefined && !/^[a-zA-Z0-9_-]{16,100}$/.test(submissionKey)) {
+    return NextResponse.json({ error: "Invalid request identifier." }, { status: 400 });
+  }
   const reviewLocation = reviewMarketLocationForUser(user);
   const location = reviewLocation || verifyMarketLocationToken(
     request,
@@ -128,6 +132,7 @@ export async function POST(request: NextRequest) {
     // The generated database type does not yet include these legacy marketplace tables.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     from(table: string): any;
+    rpc(name: string, args: Record<string, unknown>): Promise<{data: any; error?: {message:string;code?:string}}>;
   };
   const [{ data: profile }, { data: buyer }] = await Promise.all([
     admin
@@ -224,9 +229,7 @@ export async function POST(request: NextRequest) {
       console.error("Publication settings unavailable. Holding request for review.");
     }
   }
-  const { data, error } = await admin
-    .from("service_inquiries")
-    .insert({
+  const job = {
       user_id: user.id,
       email: user.email || person.email,
       phone: text(body.phone) || person.phone || "",
@@ -285,41 +288,31 @@ export async function POST(request: NextRequest) {
       ...(candidate ? { auto_published: true } : {}),
       session_id: text(body.session_id) || randomUUID(),
       submitted_at: new Date().toISOString(),
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  };
+  // Ignore refreshed location credentials, server timestamps and profile defaults on retry.
+  const fingerprint = createHash("sha256").update(JSON.stringify({
+    ...job, submitted_at: undefined, location_verified_at: undefined, session_id: undefined,
+    first_name: undefined, last_name: undefined, email: undefined, phone: text(body.phone),
+    auto_published: undefined, coarse_latitude: undefined, coarse_longitude: undefined,
+    location_accuracy_meters: undefined, imageCount: body.work_image_count, preferredServiceId,
+  })).digest("hex");
+  const { data, error } = await admin.rpc("submit_market_request", {
+    p_job: job, p_key: submissionKey || null, p_hash: fingerprint, p_alert: alertsEnabled,
+    p_message: requestVisibility === "private" ? privateRequestMessage(job) : null,
+    p_provider: targetProvider ? {email: targetProvider.email,
+      name: [targetProvider.first_name,targetProvider.last_name].filter(Boolean).join(" ")} : null,
+  });
+  if (error?.message === "SUBMISSION_CONFLICT" || error?.code === "23505") {
+    return NextResponse.json({error:"This request was already submitted. Check My requests before starting another."},{status:409});
   }
-  if (candidate && data.auto_published === true && data.status === "submitted" && alertsEnabled) {
-    try {
-      await scheduleJobEvent({action:"job_marked_live", source:"service_inquiry", jobId:data.id, status:data.status});
-    } catch {
-      // Never ask the customer to resubmit a successfully created job.
-      console.error("Could not queue live job alerts", data.id);
-    }
+  if (error || !data?.inquiry?.id) {
+    return NextResponse.json({error:"Could not confirm submission. Retry this request."},{status:503});
   }
-  let conversation = null;
-  if (requestVisibility === "private" && targetProvider) {
-    try {
-      conversation = await createPrivateRequestConversation(admin, data, targetProvider.id);
-    } catch (conversationError) {
-      await admin.from("service_inquiries").delete().eq("id", data.id).eq("user_id", user.id);
-      throw conversationError;
-    }
-
-    await scheduleJobEvent({
-      action: "direct_request_received",
-      jobId: data.id,
-      inquiryId: data.id,
-      buyerUserId: user.id,
-      providerUserId: targetProvider.id,
-      providerEmail: targetProvider.email,
-      providerName: [targetProvider.first_name, targetProvider.last_name].filter(Boolean).join(" "),
-    });
+  if (data.dispatchId) {
+    try { wakeNotification(data.dispatchId); } catch { /* already durable, picked up by cron */ }
   }
-  return NextResponse.json({ inquiry: data, conversation }, { status: 201 });
+  return NextResponse.json({ inquiry: data.inquiry, conversation: data.conversation ?? null, replayed: data.replayed },
+    {status: data.replayed ? 200 : 201});
   } catch (error) {
     if (error instanceof MarketLocationError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

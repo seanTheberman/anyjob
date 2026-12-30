@@ -1,3 +1,4 @@
+import { feesFor, originalFee, paidFees } from "@/lib/payments/fees";
 import "server-only";
 
 import { isAnyJobSelectInquiry } from "@/lib/anyjob-select";
@@ -418,7 +419,7 @@ export async function getKycReviews(): Promise<KycReview[]> {
 
 export async function getAdminJobs() {
   const baseInquirySelect =
-    "id,user_id,first_name,last_name,email,phone,address,city,postal_code,coarse_location_label,category_slug,subcategory_slug,service_type,job_description,job_urgency,preferred_date,preferred_time_start,preferred_time_end,flexible_timing,estimated_duration_hours,number_of_people_needed,budget_range_min,budget_range_max,specific_requirements,equipment_needed,materials_provided,status,created_at,updated_at,submitted_at";
+    "id,user_id,country_code,first_name,last_name,email,phone,address,city,postal_code,coarse_location_label,category_slug,subcategory_slug,service_type,job_description,job_urgency,preferred_date,preferred_time_start,preferred_time_end,flexible_timing,estimated_duration_hours,number_of_people_needed,budget_range_min,budget_range_max,specific_requirements,equipment_needed,materials_provided,status,created_at,updated_at,submitted_at";
   const selectInquirySelect =
     `${baseInquirySelect},admin_posted,admin_posted_by,anyjob_select,select_quote_recipient_email,select_quote_recipient_name,select_quote_note,select_quote_selected_bid_id,select_quote_selected_at,select_quote_payment_status`;
   const [inquiries, bids, businessPosts, shiftApplications, businesses, profiles, conversations, messages] = await Promise.all([
@@ -475,11 +476,14 @@ export async function getAdminJobs() {
     messagesByConversationId.set(conversationId, [...(messagesByConversationId.get(conversationId) || []), message]);
   }
 
+  const [fees, receipts] = await Promise.all([feesFor(), paidFees(bids.filter(b => b.status === "accepted").map(b => String(b.id)))]);
+  const countries = new Map(inquiries.map(i => [i.id, i.country_code]));
   const quoteDetailsForBids = (jobBids: AnyRecord[]) =>
     jobBids.map((bid) => {
       const provider = profilesById.get(String(bid.provider_id || "")) || {};
       const amount = Number(bid.amount || 0);
-      const breakdown = calculateBookingTokenBreakdown(amount);
+      const breakdown = bid.status === "accepted" ? originalFee(amount, receipts.get(String(bid.id)))
+        : calculateBookingTokenBreakdown(amount, { ...fees, country: String(countries.get(bid.inquiry_id) || "IE") });
 
       return {
         id: String(bid.id || ""),
@@ -838,10 +842,10 @@ export async function getAdminHistory() {
 }
 
 export async function getAdminPayments() {
-  const [bookings, shiftEscrows, acceptedBids, legacySubscriptions, providerPlanSubscriptions, buyerPlanSubscriptions] = await Promise.all([
+  const [bookings, shiftEscrows, transactions, legacySubscriptions, providerPlanSubscriptions, buyerPlanSubscriptions] = await Promise.all([
     maybeRows<AnyRecord>("eloo_bookings", "id,total_price,is_paid,status,created_at,updated_at", 100),
     maybeRows<AnyRecord>("shift_escrow_payments", "id,total_charged,agreed_amount,platform_fee,currency,status,payment_reference,paid_at,released_at,created_at,updated_at", 100),
-    maybeRows<AnyRecord>("bids", "id,amount,status,accepted_at,created_at,updated_at", 100),
+    maybeRows<AnyRecord>("payment_transactions", "id,kind,source_id,amount,status,created_at", 100),
     maybeRows<AnyRecord>("eloo_subscriptions", "id,plan,price_monthly,status,created_at", 100),
     maybeRows<AnyRecord>("provider_plan_subscriptions", "user_id,plan_id,status,current_period_start,current_period_end,started_at,updated_at", 100),
     maybeRows<AnyRecord>("buyer_plan_subscriptions", "user_id,plan_id,status,current_period_start,current_period_end,started_at,updated_at", 100),
@@ -862,18 +866,13 @@ export async function getAdminPayments() {
       String(payment.status || "requires_payment"),
       "Open",
     ]),
-    ...acceptedBids
-      .filter((bid) => String(bid.status || "").toLowerCase() === "accepted")
-      .map((bid) => {
-        const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0));
-        return [
-          String(bid.id).slice(0, 8),
-          "Booking token",
-          money(Number(breakdown.bookingToken || 0)),
-          "Accepted / paid",
-          "Open",
-        ];
-      }),
+    ...transactions
+      .filter(row => ["booking_token", "anyjob_select_booking_token", "connection_pass"].includes(String(row.kind)))
+      .map(row => [
+        String(row.source_id || row.id).slice(0, 8),
+        row.kind === "connection_pass" ? "Annual connection pass" : "Booking fee",
+        money(Number(row.amount)), String(row.status), "Open",
+      ]),
     ...legacySubscriptions.map((sub) => [
       String(sub.id).slice(0, 8),
       `Legacy subscription ${sub.plan || ""}`.trim(),
@@ -947,8 +946,11 @@ function mapPaymentTransaction(row: AnyRecord): AdminPaymentTransaction {
 }
 
 export async function getAdminPaymentTransactions(limit = 100): Promise<AdminPaymentTransaction[]> {
-  const rows = await maybeRows<AnyRecord>("payment_transactions", "*", limit);
-  return rows.map(mapPaymentTransaction);
+  const admin = createAdminSupabaseClient() as any;
+  const { data, error } = await admin.from("payment_transactions").select("*")
+    .order("created_at", { ascending: false }).limit(limit);
+  if (error || !Array.isArray(data)) throw new Error("Payment ledger unavailable");
+  return data.map(mapPaymentTransaction);
 }
 
 export async function getAdminPaymentTransaction(id: string): Promise<AdminPaymentTransaction | null> {

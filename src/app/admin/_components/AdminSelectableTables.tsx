@@ -907,14 +907,9 @@ export function ProvidersWorklist({
       return;
     }
 
-    const emailResult = payload.emailResult;
-    const emailError = Array.isArray(emailResult?.errors) && emailResult.errors.length ? ` ${emailResult.errors[0]}` : "";
-    const emailMessage =
-      action === "request_docs" && emailResult
-        ? emailResult.failed
-          ? ` Docs email sent to ${emailResult.sent}/${emailResult.attempted}; ${emailResult.failed} failed.${emailError}`
-          : ` Docs email sent to ${emailResult.sent}/${emailResult.attempted}.`
-        : "";
+    const emailMessage = action === "request_docs" && Number.isInteger(payload.queued)
+      ? ` Document requests queued for delivery · ${payload.queued}.`
+      : "";
     setSelected(new Set());
     setMessage(`Updated ${providerIds.length} provider${providerIds.length === 1 ? "" : "s"}.${emailMessage}`);
     if (["approve", "reject", "suspend"].includes(action)) {
@@ -1506,14 +1501,9 @@ export function KycWorklist({
       return;
     }
 
-    const emailResult = payload.emailResult;
-    const emailError = Array.isArray(emailResult?.errors) && emailResult.errors.length ? ` ${emailResult.errors[0]}` : "";
-    const emailMessage =
-      action === "request_docs" && emailResult
-        ? emailResult.failed
-          ? ` Docs email sent to ${emailResult.sent}/${emailResult.attempted}; ${emailResult.failed} failed.${emailError}`
-          : ` Docs email sent to ${emailResult.sent}/${emailResult.attempted}.`
-        : "";
+    const emailMessage = action === "request_docs" && Number.isInteger(payload.queued)
+      ? ` Document requests queued for delivery · ${payload.queued}.`
+      : "";
     setSelected(new Set());
     setMessage(`Updated ${providerIds.length} provider${providerIds.length === 1 ? "" : "s"}.${emailMessage}`);
     router.refresh();

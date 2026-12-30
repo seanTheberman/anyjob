@@ -29,13 +29,19 @@ function load(file,mocks){const m={exports:{}};new Function('exports','require',
   await insert('shift_escrow',{shift_fulfilled:true,shift_application_id:'app',post_id:'post'});
   assert.equal((await db.query('select * from claim_payment_notification_events()')).rows[0].payload.action,'shift_payment_received');
  } finally {await db.close();}
- for(const mode of ['success','transport','body','throw','save']){
-  const writes=[],filters=[];let callback;
-  const api={rpc:async()=>({data:[{id:'event',lease_token:'lease',attempts:2,payload:{action:'qa'}}]}),from:()=>{const q={update:row=>{writes.push(row);return q;},eq:(...args)=>{filters.push(args);return q;},then:resolve=>resolve({error:mode==='save'?{}:null})};return q;}};
-  const helper=load('src/lib/payments/notification-outbox.ts',{'server-only':{},'next/server':{after:fn=>callback=fn},'@/lib/supabase/admin':{createAdminSupabaseClient:()=>api},'@/lib/notifications/email-functions':{notifyJobEvent:async()=>{if(mode==='throw')throw Error('QA');return{ok:mode!=='transport',body:mode==='body'?{error:'failed'}:{}};}}});
-  if(mode==='save')await assert.rejects(()=>helper.dispatchPaymentNotifications());
-  else {const result=await helper.dispatchPaymentNotifications();assert.equal(result.pending,mode==='success'?0:1);assert.equal(writes[0].status,mode==='success'?'delivered':'pending');assert.ok(filters.some(([key,value])=>key==='lease_token'&&value==='lease'));}
-  helper.schedulePaymentNotifications('receipt');assert.equal(typeof callback,'function');
+ for(const mode of ['success','error','empty']){
+  const seen=[];
+  const api={rpc:async(name,args)=>{
+   assert.equal(name,'queue_due_payment_notifications');assert.equal(args.p_transaction_id,'receipt');
+   return mode==='error'?{error:{code:'timeout'}}:{data:mode==='empty'?[]:[{dispatch_id:'new-id'}]};
+  }};
+  const helper=load('src/lib/payments/notification-outbox.ts',{'server-only':{},'next/server':{},'@/lib/supabase/admin':{createAdminSupabaseClient:()=>api},'@/lib/notifications/email-functions':{wakeNotification:id=>seen.push(id)}});
+  if(mode==='error')await assert.rejects(()=>helper.dispatchPaymentNotifications('receipt'));
+  else {
+    const result=await helper.dispatchPaymentNotifications('receipt');
+    assert.equal(result.queued,mode==='empty'?0:1);assert.equal(result.delivered,undefined);
+  }
+  assert.deepEqual(seen,mode==='success'?['new-id']:[]);
  }
- console.log('PASS: transactional payment event creation/rollback, service-role access, lease exclusion/recovery/stale-worker guard, delivered exclusion, dispatch errors/backoff and deferred wakeup.');
-})().catch(e=>{console.error(e);process.exitCode=1;});
+ console.log('PASS: payment queue role gates, replay, legacy leases and transactional handoff boundaries');
+})().catch(e=>{console.error(e);process.exitCode=1});

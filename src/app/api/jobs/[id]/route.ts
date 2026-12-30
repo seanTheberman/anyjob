@@ -1,3 +1,4 @@
+import { feesFor, originalFee, paidFees } from "@/lib/payments/fees";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { isAnyJobSelectInquiry } from "@/lib/anyjob-select";
@@ -214,6 +215,12 @@ export async function GET(
         ])
       : [{ data: [] }, { data: [] }, new Map()];
 
+    const owner = user?.id === job.user_id;
+    const [context, receipts] = await Promise.all([
+      feesFor(owner ? user?.id : undefined),
+      paidFees(((bids || []) as LooseRow[]).filter(b => b.status === "accepted" && (owner || b.provider_id === user?.id)).map(b => b.id)),
+    ]);
+    const fees = { ...context, country: marketCountry };
     const profilesById = new Map(((providerProfiles || []) as LooseRow[]).map((profile) => [String(profile.id), profile]));
     const sellersById = new Map(((providerSellers || []) as LooseRow[]).map((seller) => [String(seller.id), seller]));
 
@@ -231,7 +238,8 @@ export async function GET(
         id: String(bid.id),
         providerId,
         amount: Number(bid.amount || 0),
-        buyerTotal: calculateBookingTokenBreakdown(Number(bid.amount || 0)).buyerTotal,
+        buyerTotal: receipts.has(bid.id) ? originalFee(Number(bid.amount), receipts.get(bid.id)).buyerTotal
+          : calculateBookingTokenBreakdown(Number(bid.amount || 0), fees).buyerTotal,
         message: String(bid.message || ""),
         estimatedDurationHours: bid.estimated_duration_hours ? Number(bid.estimated_duration_hours) : null,
         availableDate: bid.available_date || null,

@@ -1,3 +1,4 @@
+import { selectFees } from "@/lib/payments/fees";
 import { NextRequest, NextResponse } from "next/server";
 
 import { verifyAnyJobSelectToken } from "@/lib/anyjob-select";
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     }
 
     const now = new Date().toISOString();
-    const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0));
+    const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0), await selectFees(selection.recipient_email, inquiry.country_code));
 
     if (String(selection.status || "") === "emailed") {
       await supabase
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest) {
           return NextResponse.redirect(thankYouUrl(request, { status: "unavailable", token }));
         }
         const now = new Date().toISOString();
-        const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0));
+        const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0), await selectFees(payload.recipientEmail, inquiry.country_code));
         await supabase.from("eloo_notifications").insert({
           user_id: payload.adminUserId || inquiry.user_id,
           title: "AnyJob Select quote chosen",

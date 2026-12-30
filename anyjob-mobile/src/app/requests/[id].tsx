@@ -1,3 +1,6 @@
+import { useCallback } from "react";
+import { useFocusEffect } from "expo-router";
+import type { BookingTokenBreakdown } from "@/lib/booking-token";
 import { ServiceAnswers, type ServiceAnswer } from "@/components/service-answers";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
@@ -64,6 +67,9 @@ export default function RequestDetailScreen() {
     queryFn: () => api<any>(`/api/bids?inquiry_id=${id}`),
   });
 
+  const { refetch: reloadQuotes } = bids;
+  useFocusEffect(useCallback(() => { void reloadQuotes(); }, [reloadQuotes]));
+
   const refresh = async () => {
     await Promise.all([
       detail.refetch(),
@@ -82,10 +88,10 @@ export default function RequestDetailScreen() {
     onError: (error: Error) => Alert.alert("Could not update job", error.message),
   });
   const accept = useMutation({
-    mutationFn: (bidId: string) =>
+    mutationFn: ({bidId, expectedFeeCents}: {bidId: string; expectedFeeCents: number}) =>
       api<any>("/api/payments/bid-checkout", {
         method: "POST",
-        ...jsonBody({ bid_id: bidId, client: "mobile" }),
+        ...jsonBody({ bid_id: bidId, client: "mobile", expectedFeeCents }),
       }),
     onSuccess: async (data) => {
       if (data.checkoutUrl && !data.dummyPayment) {
@@ -112,7 +118,7 @@ export default function RequestDetailScreen() {
         "No checkout link was returned. Please try again later or contact support.",
       );
     },
-    onError: (error: Error) => Alert.alert("Could not accept quote", error.message),
+    onError: (error: Error) => { void reloadQuotes(); Alert.alert("Could not accept quote", error.message); },
   });
   const decline = useMutation({
     mutationFn: (bidId: string) =>
@@ -223,8 +229,9 @@ export default function RequestDetailScreen() {
             .filter(Boolean)
             .join(" ") || "Provider";
           const sellerQuote = Number(bid.amount || 0);
-          const bookingPayment = sellerQuote > 0 ? Math.max(sellerQuote * 0.2, 20) : 0;
-          const buyerTotal = sellerQuote + bookingPayment;
+          const fees: BookingTokenBreakdown = bid.fees;
+          if (!fees) return <Card key={bid.id}><Text style={styles.muted}>Refresh to load current quote fees.</Text></Card>;
+          const { bookingToken: bookingPayment, buyerTotal } = fees;
           return (
             <Card key={bid.id}>
               <View style={styles.provider}>
@@ -239,15 +246,26 @@ export default function RequestDetailScreen() {
               {bid.message ? <Text style={styles.body}>{bid.message}</Text> : null}
               <View style={styles.paymentBreakdown}>
                 <View style={styles.paymentRow}>
-                  <Text style={styles.muted}>Provider quote</Text>
+                  <Text style={styles.muted}>Pay provider directly</Text>
                   <Text style={styles.paymentValue}>€{sellerQuote.toFixed(2)}</Text>
                 </View>
+                {fees.rateBps > 0 && <>
+                  <View style={styles.paymentRow}>
+                    <Text style={styles.muted}>Platform fee ({fees.rateBps/100}%)</Text>
+                    <Text style={styles.paymentValue}>€{fees.platformFee.toFixed(2)}</Text>
+                  </View>
+                  <View style={styles.paymentRow}>
+                    <Text style={styles.muted}>Connection fee</Text>
+                    <Text style={styles.paymentValue}>{fees.waived ? "Waived with pass" : "€"+fees.connectionFee.toFixed(2)}</Text>
+                  </View>
+                  {!fees.waived && bid.status==="pending" && <Button variant="ghost" title="View annual connection pass" onPress={()=>router.push("/plans")}/>}
+                </>}
                 <View style={styles.paymentRow}>
-                  <Text style={styles.muted}>Original AnyJob fee</Text>
+                  <Text style={styles.muted}>AnyJob online fee</Text>
                   <Text style={styles.paymentValue}>€{bookingPayment.toFixed(2)}</Text>
                 </View>
                 <View style={styles.paymentRow}>
-                  <Text style={styles.heading}>Original quote total</Text>
+                  <Text style={styles.heading}>Quote total</Text>
                   <Text style={styles.quote}>€{buyerTotal.toFixed(2)}</Text>
                 </View>
               </View>
@@ -260,7 +278,7 @@ export default function RequestDetailScreen() {
                   <Button
                     title={`Pay €${bookingPayment.toFixed(2)} and accept`}
                     loading={accept.isPending}
-                    onPress={() => accept.mutate(bid.id)}
+                    onPress={() => accept.mutate({bidId:bid.id, expectedFeeCents:Math.round(bookingPayment*100)})}
                   />
                   <Button
                     title="Decline quote"

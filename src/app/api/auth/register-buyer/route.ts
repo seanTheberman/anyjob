@@ -1,3 +1,4 @@
+import { completeRegistration, incompleteRegistration, verificationWarning } from "@/lib/auth/registration";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { upsertCustomAuthUser } from "@/lib/custom-auth/users";
@@ -6,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   MarketLocationError,
   addressForMarket,
-  persistUserMarketLocation,
+  marketLocationRow,
   verifyMarketLocationToken,
 } from "@/lib/location/market-location";
 
@@ -31,15 +32,20 @@ export async function POST(request: NextRequest) {
     );
   const addressDetails = addressForMarket(location, body.addressDetails);
 
+    const existingAccount = body.useExistingAccount === true ? (await supabase.auth.getUser()).data.user : null;
+    if (body.useExistingAccount === true && (!existingAccount?.email_confirmed_at ||
+        existingAccount.email?.toLowerCase() !== String(email).toLowerCase())) {
+      return NextResponse.json({error:"Sign in with your verified email to finish setup."},{status:401});
+    }
     // Validation
-    if (!firstName || !lastName || !email || !password || !address) {
+    if (!firstName || !lastName || !email || (!existingAccount && !password) || !address) {
       return NextResponse.json(
         { error: "First name, last name, email, password, and address are required" },
         { status: 400 }
       );
     }
 
-    if (password.length < 8) {
+    if (!existingAccount && password.length < 8) {
       return NextResponse.json(
         { error: "Password must be at least 8 characters long" },
         { status: 400 }
@@ -55,11 +61,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if user already exists
-    const { data: existingUser } = await supabase
+    const { data: existingUser, error: existingUserError } = await supabase
       .from('buyers')
       .select('email')
       .eq('email', email.toLowerCase())
-      .single();
+      .maybeSingle();
+    if (existingUserError) {
+      return NextResponse.json({ error: "Account lookup unavailable. Please retry." }, { status: 503 });
+    }
 
     if (existingUser) {
       return NextResponse.json(
@@ -69,7 +78,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create auth user with Supabase Auth
-    const { data: authData, error: authError } = await supabase.auth.signUp({
+    const { data: authData, error: authError } = existingAccount ? {data:{user:existingAccount},error:null} : await supabase.auth.signUp({
       email: email.toLowerCase(),
       password: password,
       options: {
@@ -101,16 +110,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Please sign in or recover your existing account to continue." }, { status: 409 });
     }
 
-    // Insert buyer profile data
-    const adminSupabase = createAdminSupabaseClient() as unknown as {
-      from: (table: string) => {
-        insert: (values: unknown) => Promise<{ error: { message: string } | null }>;
-      };
-    };
-    const { error: buyerError } = await adminSupabase
-      .from('buyers')
-      .insert([
-        {
+    if (existingAccount) {
+      const admin = createAdminSupabaseClient() as any;
+      const result = await admin.from("eloo_profiles").select("role").eq("id", existingAccount.id).maybeSingle();
+      if (result.error || !result.data || result.data.role === "admin")
+        return NextResponse.json({error:"Cannot resume this registration."},{status:409});
+    }
+    const account = {
           id: authData.user.id,
           email: email.toLowerCase(),
           first_name: firstName,
@@ -124,32 +130,15 @@ export async function POST(request: NextRequest) {
           region: addressDetails.region || null,
           location_verified_at: new Date().toISOString(),
           newsletter_subscribed: newsletterSubscribed || false,
-          email_verified: false,
+          email_verified: Boolean(existingAccount?.email_confirmed_at),
           phone_verified: false
-        }
-      ]);
-
-    if (buyerError) {
-      console.error('Buyer insert error:', buyerError);
-      // If buyer profile creation fails, we should clean up the auth user
-      // but Supabase doesn't provide easy way to delete auth users from server
-      return NextResponse.json(
-        { error: "Failed to create buyer profile" },
-        { status: 500 }
-      );
+        };
+    try {
+      await completeRegistration(marketLocationRow(authData.user.id, location), account, null, null, newsletterSubscribed === true);
+    } catch {
+      return NextResponse.json(incompleteRegistration, {status:503});
     }
-
-    await persistUserMarketLocation(authData.user.id, location, addressDetails);
-
-    await (createAdminSupabaseClient() as never as { from(table: string): any })
-      .from("user_notification_preferences")
-      .upsert({
-        user_id: authData.user.id,
-        marketing_emails: newsletterSubscribed === true,
-        marketing_consent_at: newsletterSubscribed === true ? new Date().toISOString() : null,
-      }, { onConflict: "user_id" });
-
-    await upsertCustomAuthUser({
+    const customAuth = existingAccount ? {ok:true} : await upsertCustomAuthUser({
       supabaseUserId: authData.user.id,
       email: email.toLowerCase(),
       password,
@@ -161,7 +150,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    const verificationEmail = await invokeEmailFunction({
+    const verificationEmail = existingAccount ? {ok:true} : await invokeEmailFunction({
       functionName: "email-verification",
       payload: {
         tenantSlug: "default",
@@ -171,19 +160,17 @@ export async function POST(request: NextRequest) {
       useServiceRole: true,
     });
 
-    if (!verificationEmail.ok) {
-      console.error("Buyer verification email failed:", verificationEmail);
-    }
-
+    const warning = !verificationEmail.ok ? verificationWarning :
+      customAuth?.ok === false ? "Account created. Additional account setup needs review. Sign in before continuing." : null;
     return NextResponse.json({
-      success: true,
-      message: "Account created successfully. Check your email to verify your account.",
+      success: true, warning, verificationRequested: !existingAccount && verificationEmail.ok,
+      message: warning || (existingAccount ? "Account setup complete." : "Account created. Check your email for verification."),
       user: {
         id: authData.user.id,
         email: authData.user.email,
         role: 'buyer'
       }
-    }, { status: 201 });
+    }, { status: warning ? 202 : 201 });
 
   } catch (error) {
     if (error instanceof MarketLocationError) {

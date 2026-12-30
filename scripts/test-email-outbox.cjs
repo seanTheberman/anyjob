@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const ts=require('typescript');
 const compiled=ts.transpileModule(fs.readFileSync('supabase/functions/_shared/tenant-email.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
-const rows=[]; const tasks=[]; let sendCalls=0; let transport=async()=>({}); let insertFailure=false;
+const rows=[]; const tasks=[]; let sendCalls=0; let transport=async()=>({}); let insertFailure=false,failAcks=0;
 const supabase={from(table){
   assert.equal(table,'email_outbox');
   let op='select',payload,filters=[],limit=Infinity;
@@ -24,6 +24,7 @@ const supabase={from(table){
       const row={id:`qa-${rows.length+1}`,attempts:0,created_at:new Date().toISOString(),send_after:new Date().toISOString(),...payload};rows.push(row);return {data:[{...row}],error:null};
     }
     const matches=rows.filter(r=>filters.every(f=>f(r))).slice(0,limit);
+    if(op==='update'&&payload.status==='sent'&&failAcks>0){failAcks--;return {error:Error('save unavailable')}}
     if(op==='update')for(const row of matches)Object.assign(row,payload);
     return {data:matches.map(r=>({...r})),error:null};
   }
@@ -48,7 +49,7 @@ async function main(){
   const duplicate=await queueAndSendEmail(context,input('background'),{background:true});assert.equal(duplicate.reason,'duplicate');assert.equal(sendCalls,1);
   insertFailure=true;
   await assert.rejects(queueAndSendEmail(context,input('no-durable-row'),{background:true}));assert.equal(tasks.length,1);insertFailure=false;
-  transport=async()=>{throw new Error('Mock SMTP unavailable');};
+  transport=async()=>{throw Object.assign(new Error('Mock SMTP unavailable'),{responseCode:451});};
   await assert.rejects(queueAndSendEmail(context,input('failure')));
   const failed=rows.find(r=>r.dedupe_key==='failure');assert.equal(failed.status,'failed');assert.equal(failed.attempts,1);assert.ok(Date.parse(failed.send_after)>Date.now());
   failed.send_after=new Date(Date.now()-1000).toISOString();transport=async()=>({});
@@ -61,6 +62,15 @@ async function main(){
   assert.equal((await retryPendingEmailOutbox(context)).processed,0,'Active delivery lease must not be reclaimed');
   failed.status='failed';failed.attempts=5;failed.send_after=new Date(Date.now()-1000).toISOString();
   assert.equal((await retryPendingEmailOutbox(context)).processed,0,'Retry cap must be enforced');
+  const beforeAck=sendCalls;failAcks=1;
+  await queueAndSendEmail(context,input('retry-save'));
+  assert.equal(sendCalls,beforeAck+1);assert.equal(rows.at(-1).status,'sent');
+  failAcks=2;await assert.rejects(queueAndSendEmail(context,input('lost-save')),/SMTP accepted/);
+  assert.equal(rows.at(-1).send_after,'infinity');
+  transport=async()=>{throw Object.assign(Error('timeout'),{command:'DATA'})};
+  await assert.rejects(queueAndSendEmail(context,input('ambiguous')),/unknown/);
+  assert.equal(rows.at(-1).send_after,'infinity');
+  assert.equal((await retryPendingEmailOutbox(context)).processed,0);assert.equal(sendCalls,beforeAck+3);
   console.log('PASS: durable enqueue before acknowledgement, background SMTP, duplicate suppression, insertion failure, send failure/backoff, concurrent claims, stale-send recovery, active leases and retry cap');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

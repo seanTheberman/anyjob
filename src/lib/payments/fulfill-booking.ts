@@ -1,7 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import type Stripe from "stripe";
-import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
+
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { schedulePaymentNotifications } from "@/lib/payments/notification-outbox";
 
@@ -36,8 +36,17 @@ export async function fulfillBookingCheckout(session: Stripe.Checkout.Session) {
     throw new BookingVerificationError("verification_failed");
   }
   const amount = Number(bid.amount);
-  const fee = calculateBookingTokenBreakdown(amount).bookingToken;
-  const expectedMinor = Math.round(fee * 100);
+  const legacy = metadata.fee_version === undefined;
+  const rate = Number(metadata.rate_bps);
+  const connection = Number(metadata.connection_cents);
+  const waived = metadata.connection_waived === "true";
+  if (!legacy && (metadata.fee_version !== "ie1" || !Number.isSafeInteger(rate) || rate < 1 || rate > 10000 ||
+      !metadata.connection_cents || !Number.isSafeInteger(connection) || connection < 0 || connection > 99999999 ||
+      (!waived && metadata.connection_waived !== "false") || (waived && connection !== 0))) {
+    throw new BookingVerificationError("verification_failed");
+  }
+  const expectedMinor = legacy ? Math.round(Math.max(amount * 0.2, 20) * 100)
+    : Math.round(Math.round(amount * 100) * rate / 10000) + connection;
   if (!Number.isFinite(amount) || amount <= 0 || Number(metadata.seller_quote) !== amount ||
       !Number.isSafeInteger(expectedMinor) || expectedMinor <= 0 || session.amount_total !== expectedMinor ||
       Math.round(Number(metadata.anyjob_fee) * 100) !== expectedMinor || session.currency?.toUpperCase() !== "EUR") {
@@ -52,7 +61,8 @@ export async function fulfillBookingCheckout(session: Stripe.Checkout.Session) {
       throw new BookingVerificationError("verification_failed");
     }
   }
-  const { data: result, error: fulfillmentError } = await admin.rpc("fulfill_booking_checkout", {
+  const { data: result, error: fulfillmentError } = await admin.rpc(legacy ? "fulfill_booking_checkout" : "fulfill_booking_checkout_ie1", {
+    ...(legacy ? {} : { p_rate_bps: rate, p_connection_cents: connection, p_waived: waived }),
     p_bid_id: bid.id, p_inquiry_id: inquiry.id, p_buyer_id: inquiry.user_id, p_provider_id: bid.provider_id,
     p_session_id: session.id, p_amount_minor: expectedMinor, p_currency: "EUR", p_quote_amount: amount,
     p_visit_code: String(randomInt(0, 10000)).padStart(4, "0"),
@@ -60,7 +70,7 @@ export async function fulfillBookingCheckout(session: Stripe.Checkout.Session) {
     p_selection_id: selected ? metadata.selection_id : null, p_selection_token: selected ? metadata.token : null,
   });
   if (fulfillmentError) {
-    console.error("Booking fulfillment requires attention:", { sessionId: session.id, code: fulfillmentError.code, message: fulfillmentError.message });
+    console.error("Booking fulfillment requires attention", fulfillmentError.code);
     const conflicts = ["BOOKING_NO_LONGER_OPEN", "BOOKING_PROVIDER_NOT_ACCEPTED", "BOOKING_SELECTION_CLOSED", "BOOKING_PARTICIPANT_BLOCKED", "BOOKING_CONVERSATION_CONFLICT", "BOOKING_RECONCILIATION_REQUIRED"];
     if (fulfillmentError.code === "P0001" && conflicts.includes(fulfillmentError.message)) {
       // Money was received but the job changed during checkout. Keep it visible

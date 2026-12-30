@@ -3,8 +3,9 @@ const {PGlite}=require('@electric-sql/pglite');
 function load(file,mocks={}) {const m={exports:{}};new Function('exports','require','module',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(m.exports,n=>n in mocks?mocks[n]:require(n),m);return m.exports;}
 (async()=>{
  const {verifyCatalogueSchema}=require('./check-service-catalogue-schema.cjs');
- await verifyCatalogueSchema({url:'https://test.invalid',key:'test',fetchImpl:async()=>({ok:true})});
+ await verifyCatalogueSchema({url:'https://test.invalid',key:'test',fetchImpl:async()=>({ok:true,json:async()=>true})});
  await assert.rejects(verifyCatalogueSchema({url:'https://test.invalid',key:'test',fetchImpl:async()=>({ok:false,status:404})}),/Apply 20261216093000/);
+ await assert.rejects(verifyCatalogueSchema({url:'https://test.invalid',key:'test',fetchImpl:async()=>({ok:true,json:async()=>false})}),/Required atomic/);
  const select=load('src/lib/questionnaire/service-selection.ts');
  let selection=select.toggleServiceSelection({},'makeup');selection=select.toggleServiceSelection(selection,'manicure');assert.deepEqual(selection,{subcategory_slug:'makeup',subcategory_slugs:['makeup','manicure']});
  selection=select.toggleServiceSelection(selection,'makeup');assert.equal(selection.subcategory_slug,'manicure');selection=select.toggleServiceSelection(selection,'manicure');assert.deepEqual(select.selectedServiceSlugs(selection),[]);

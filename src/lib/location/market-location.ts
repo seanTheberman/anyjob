@@ -285,12 +285,9 @@ export function verifyMarketLocationToken(
   return location;
 }
 
-export async function persistUserMarketLocation(userId: string, location: VerifiedMarketLocation, address?: AddressDetails) {
-  // Generated database types do not yet include the location migration tables.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const admin = createAdminSupabaseClient() as never as { from(table: string): any };
+export function marketLocationRow(userId: string, location: VerifiedMarketLocation) {
   const now = new Date().toISOString();
-  const row = {
+  return {
     user_id: userId,
     country_code: location.countryCode,
     country_name: location.country,
@@ -306,6 +303,14 @@ export async function persistUserMarketLocation(userId: string, location: Verifi
     verified_at: now,
     updated_at: now,
   };
+}
+
+export async function persistUserMarketLocation(userId: string, location: VerifiedMarketLocation, address?: AddressDetails) {
+  // Generated database types do not yet include the location migration tables.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const admin = createAdminSupabaseClient() as never as { from(table: string): any };
+  const row = marketLocationRow(userId, location);
+  const now = row.verified_at;
   const { error } = await admin.from("user_market_locations").upsert(row, { onConflict: "user_id" });
   if (error) throw new Error(error.message);
 

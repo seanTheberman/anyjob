@@ -1,4 +1,5 @@
-import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
+import { feesFor, checkoutAccount } from "@/lib/payments/fees";
+import { calculateBookingTokenBreakdown, feeMetadata } from "@/lib/booking-token";
 import { getStripe, getStripeSecretKey } from "@/lib/stripe/server";
 import { getBuyerKycStatus } from "@/lib/kyc/buyer-kyc";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { bid_id: bidId, client: requestedClient } = await request.json();
+    const { bid_id: bidId, client: requestedClient, expectedFeeCents } = await request.json();
     const client = requestedClient === "mobile" ? "mobile" : "web";
     if (!bidId) {
       return NextResponse.json({ error: "bid_id is required" }, { status: 400 });
@@ -76,7 +77,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const breakdown = calculateBookingTokenBreakdown(Number(bid.amount));
+    const fees = await feesFor(user.id);
+    if ((!inquiry.country_code || inquiry.country_code === "IE")) await checkoutAccount();
+    const breakdown = calculateBookingTokenBreakdown(Number(bid.amount), { ...fees, country: inquiry.country_code });
+    if (expectedFeeCents !== undefined && expectedFeeCents !== Math.round(breakdown.bookingToken * 100)) {
+      return NextResponse.json({ error: "Fees changed. Refresh your quotes and review the updated price." }, { status: 409 });
+    }
     if (!Number.isFinite(Number(bid.amount)) || Number(bid.amount) <= 0 || !Number.isFinite(breakdown.bookingToken) || breakdown.bookingToken <= 0) {
       return NextResponse.json({ error: "Invalid bid amount" }, { status: 400 });
     }
@@ -89,7 +95,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (breakdown.bookingToken < 0.50) {
+      return NextResponse.json({ error: "The online fee is below the €0.50 payment minimum. Please contact support." }, { status: 422 });
+    }
     const stripe = getStripe();
+    // Bound rapid retries without storing a checkout intent in the database.
+    // Stripe rejects conflicting parameters (including a different client URL).
+    const window = Math.floor(Date.now() / 300_000);
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       payment_method_types: ["card"],
@@ -102,7 +114,7 @@ export async function POST(request: NextRequest) {
             unit_amount: Math.round(breakdown.bookingToken * 100),
             product_data: {
               name: "AnyJob booking confirmation",
-              description: "Confirms the provider and unlocks chat and contact details.",
+              description: `Platform €${breakdown.platformFee.toFixed(2)} + connection €${breakdown.connectionFee.toFixed(2)}. Pay the provider €${breakdown.sellerQuote.toFixed(2)} separately in cash/on-site.`,
             },
           },
         },
@@ -113,6 +125,7 @@ export async function POST(request: NextRequest) {
         inquiry_id: bid.inquiry_id,
         buyer_id: user.id,
         provider_id: bid.provider_id,
+        ...feeMetadata(breakdown),
         seller_quote: String(breakdown.sellerQuote),
         anyjob_fee: String(breakdown.bookingToken),
         buyer_total: String(breakdown.buyerTotal),
@@ -123,12 +136,13 @@ export async function POST(request: NextRequest) {
         client === "mobile"
           ? `${origin}/api/payments/bid-checkout/return?inquiry_id=${encodeURIComponent(bid.inquiry_id)}&payment=cancelled`
           : `${origin}/dashboard/requests/${bid.inquiry_id}?payment=cancelled`,
-    });
+    }, { idempotencyKey: `bid-checkout-${bid.id}-${window}` });
 
     return NextResponse.json({ checkoutUrl: session.url, sessionId: session.id });
   } catch (error) {
-    console.error("Bid checkout creation failed:", error);
-    const message = error instanceof Error ? error.message : "Failed to create Stripe checkout";
-    return NextResponse.json({ error: message }, { status: 500 });
+    if ((error as { type?: string })?.type === "StripeIdempotencyError") {
+      return NextResponse.json({ error: "A checkout is already open for this quote. Check it before retrying." }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Could not confirm checkout. Please retry shortly." }, { status: 503 });
   }
 }

@@ -63,7 +63,7 @@ const STEPS = [
         icon: CreditCard,
         number: "4",
         title: "Understand AnyJob fees",
-        description: "Anyjob adds €20 or 20%, whichever is higher, into the buyer's total bid. You still collect your job payout yourself."
+        description: "AnyJob adds the applicable booking fees to the buyer’s total. You still collect your job payout yourself."
     },
     {
         icon: Calendar,

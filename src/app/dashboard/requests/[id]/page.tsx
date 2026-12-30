@@ -13,7 +13,7 @@ import { ReviewForm, ReviewData } from "@/components/reviews/ReviewForm";
 import { ReviewDisplay } from "@/components/reviews/ReviewDisplay";
 import { BidCard, type Bid } from "@/components/bids/BidCard";
 import { ImageUploader } from "@/components/upload/ImageUploader";
-import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
+import { formatMoney } from "@/lib/booking-token";
 import { getJobStatusColor, getJobStatusLabel, jobStatusIcons } from "@/lib/job-status";
 import { cn } from "@/lib/utils";
 
@@ -331,7 +331,7 @@ export default function RequestDetailPage() {
 
   const StatusIcon = jobStatusIcons[inquiry.status as keyof typeof jobStatusIcons] || Clock3;
   const acceptedBid = bids.find((bid) => bid.status === "accepted") || null;
-  const acceptedBreakdown = acceptedBid ? calculateBookingTokenBreakdown(Number(acceptedBid.amount)) : null;
+  const acceptedBreakdown = acceptedBid?.fees;
   const requestCopy = splitStoredJobDescription(inquiry.job_description);
   const requestTitle = requestCopy.title || getServiceName(inquiry.category_slug, inquiry.subcategory_slug);
   const isPrivateRequest = inquiry.request_visibility === "private";

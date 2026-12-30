@@ -24,12 +24,13 @@ export type AdminNotification = {
 };
 
 export type EmailDeliveryHealth = {
-  configured: boolean;
+  configured: boolean | null;
   fromEmail: string;
   smtpHost: string;
-  pending: number;
-  failed: number;
-  sentLastSevenDays: number;
+  pending: number | null;
+  failed: number | null;
+  sentLastSevenDays: number | null;
+  outbox: {push:{accepted:number;rejected:number}; sending:number; uncertain:number; exhausted:number; due:number} | null;
   latestSentAt: string | null;
   captureEnabled: boolean | null;
   dispatchPending: number | null;
@@ -219,7 +220,7 @@ export async function getEmailDeliveryHealth(): Promise<EmailDeliveryHealth> {
   await requireAdmin();
   const supabase = createAdminSupabaseClient() as never as { from(table: string): any };
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [configResult, pendingResult, failedResult, sentResult, latestResult, dispatchPending, dispatchFailed, captureResult] = await Promise.all([
+  const [configResult, pendingResult, failedResult, sentResult, latestResult, dispatchPending, dispatchFailed, review, captureResult] = await Promise.all([
     supabase.from("tenant_email_configs").select("from_email,smtp_host,smtp_password,is_active").eq("is_active", true).limit(1).maybeSingle(),
     supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("email_outbox").select("id", { count: "exact", head: true }).eq("status", "failed"),
@@ -227,20 +228,22 @@ export async function getEmailDeliveryHealth(): Promise<EmailDeliveryHealth> {
     supabase.from("email_outbox").select("sent_at").eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("notification_dispatch_events").select("id", { count: "exact", head: true }).in("status", ["pending", "processing"]),
     supabase.from("notification_dispatch_events").select("id,action,event_type:payload->>notificationType,attempts,created_at", { count: "exact" }).eq("status", "dead_letter").order("created_at", { ascending: false }).limit(20),
+    (supabase as any).rpc("outbox_review_summary"),
     supabase.from("notification_capture_settings").select("enabled").eq("singleton", true).maybeSingle(),
   ]);
   const config = configResult.data;
   return {
-    configured: Boolean(config?.is_active && config?.smtp_host && config?.smtp_password),
+    configured: configResult.error ? null : Boolean(config?.is_active && config?.smtp_host && config?.smtp_password),
     fromEmail: String(config?.from_email || "Not configured"),
     smtpHost: String(config?.smtp_host || "Not configured"),
-    pending: Number(pendingResult.count || 0),
-    failed: Number(failedResult.count || 0),
-    sentLastSevenDays: Number(sentResult.count || 0),
+    outbox: review.error ? null : review.data,
+    pending: pendingResult.error ? null : pendingResult.count ?? null,
+    failed: failedResult.error ? null : failedResult.count ?? null,
+    sentLastSevenDays: sentResult.error ? null : sentResult.count ?? null,
     latestSentAt: latestResult.data?.sent_at || null,
     captureEnabled: captureResult.error || !captureResult.data ? null : captureResult.data.enabled === true,
-    dispatchPending: dispatchPending.error ? null : Number(dispatchPending.count || 0),
-    dispatchFailed: dispatchFailed.error ? null : Number(dispatchFailed.count || 0),
+    dispatchPending: dispatchPending.error ? null : dispatchPending.count ?? null,
+    dispatchFailed: dispatchFailed.error ? null : dispatchFailed.count ?? null,
     deadLetters: dispatchFailed.data || [],
   };
 }
@@ -348,7 +351,7 @@ export async function sendAdminBroadcastNotification(formData: FormData) {
   revalidatePath("/admin/notifications");
   revalidatePath("/dashboard/notifications");
   revalidatePath("/pro/notifications");
-  redirect(`/admin/notifications?broadcast_sent=${recipientIds.length}&audience=${encodeURIComponent(audience)}&email_sent=${emailDelivered}&email_queued=${emailQueued}&email_skipped=${emailSkipped}&email_failed=${emailFailed}&push_sent=${pushResult.delivered}&push_failed=${pushResult.failed}`);
+  redirect(`/admin/notifications?broadcast_sent=${recipientIds.length}&audience=${encodeURIComponent(audience)}&email_sent=${emailDelivered}&email_queued=${emailQueued}&email_skipped=${emailSkipped}&email_failed=${emailFailed}&push_untracked=${pushResult.untracked ?? 0}&push_sent=${pushResult.delivered}&push_failed=${pushResult.failed}`);
 }
 
 export async function markAdminNotificationRead(formData: FormData) {

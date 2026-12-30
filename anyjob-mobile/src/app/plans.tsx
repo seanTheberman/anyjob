@@ -1,3 +1,4 @@
+import { ConnectionPass } from "@/components/connection-pass";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { Check, Crown, Sparkles } from "lucide-react-native";
@@ -119,6 +120,7 @@ export default function PlansScreen() {
         title={copy("plans.title", "Plans")}
         subtitle={copy("plans.subtitle", "Choose the marketplace access that fits your work.")}
       />
+      <ConnectionPass />
       <View style={[styles.intro, { backgroundColor: colors.infoSoft }]}>
         <View style={[styles.introIcon, { backgroundColor: colors.surface }]}>
           <Crown color={colors.info} size={22} />

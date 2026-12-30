@@ -2,7 +2,7 @@
 
 import { AddressDetailsFields } from '@/components/location/AddressDetailsFields';
 import type { AddressDetails } from '@/lib/location/address-details';
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -27,6 +27,15 @@ function SignupPageContent() {
     const isBusinessRegistrationSignup = searchParams.get("flow") === "business" || redirectTarget === "/register-business";
     const [showPassword, setShowPassword] = useState(false);
     const [email, setEmail] = useState("");
+    const [resume, setResume] = useState(false);
+    useEffect(() => {
+        void createClient().auth.getUser().then(({data}) => {
+            if (data.user?.email && data.user.email_confirmed_at) {
+                setEmail(data.user.email);
+                setResume(true);
+            }
+        });
+    },[]);
     const [password, setPassword] = useState("");
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
@@ -64,10 +73,11 @@ function SignupPageContent() {
             return;
         }
 
+        try {
         const response = await fetch("/api/auth/register-buyer", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ firstName, lastName, email, password, phone, address, locationToken: marketLocation.token, addressDetails: marketLocation.addressDetails }),
+            body: JSON.stringify({ firstName, lastName, email, useExistingAccount:resume, password:resume ? undefined : password, phone, address, locationToken: marketLocation.token, addressDetails: marketLocation.addressDetails }),
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -75,7 +85,12 @@ function SignupPageContent() {
             setLoading(false);
             return;
         }
-        window.location.href = redirectTarget || "/login?registered=1";
+        if (payload.warning) window.alert(payload.warning);
+        window.location.href = redirectTarget || (resume ? "/dashboard" : "/login?registered=1");
+        } catch {
+            setError("Could not confirm account setup. Sign in first, then return here to finish.");
+            setLoading(false);
+        }
     }
 
     return (
@@ -187,6 +202,7 @@ function SignupPageContent() {
                                 <Input
                                     type="email"
                                     placeholder="Email address"
+                                    readOnly={resume}
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     required
@@ -211,7 +227,7 @@ function SignupPageContent() {
                                 error={marketLocation.error}
                                 onRetry={() => void marketLocation.requestLocation()}
                             />
-                            <div className="relative">
+                            {!resume && <div className="relative">
                                 <Input
                                     type={showPassword ? "text" : "password"}
                                     placeholder="Password"
@@ -227,7 +243,7 @@ function SignupPageContent() {
                                 >
                                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                 </button>
-                            </div>
+                            </div>}
                             <Button type="submit" className="w-full h-11" disabled={loading || (signupRole === "client" && !marketLocation.token)}>
                                 {loading ? (
                                     <>
@@ -236,7 +252,7 @@ function SignupPageContent() {
                                     </>
                                 ) : (
                                     <>
-                                        {signupRole === "provider" ? "Continue provider registration" : isBusinessRegistrationSignup ? "Create account and continue" : "Create Account"}
+                                        {signupRole === "provider" ? "Continue provider registration" : isBusinessRegistrationSignup ? "Create account and continue" : resume ? "Finish account setup" : "Create Account"}
                                         <ArrowRight className="w-4 h-4 ml-2" />
                                     </>
                                 )}

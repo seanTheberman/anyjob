@@ -1,3 +1,5 @@
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth/admin";
 import { Suspense } from "react";
 import { Banknote, Download } from "lucide-react";
 import { AdminShell } from "../_components/AdminShell";
@@ -7,8 +9,22 @@ import { getAdminPaymentTransactions } from "../_lib/admin-live-data";
 
 export const dynamic = "force-dynamic";
 
+async function PaymentReview() {
+  await requireAdmin();
+  const {data, error} = await (createAdminSupabaseClient() as any).rpc("payment_review_summary");
+  return <section className="mb-4 rounded-lg border bg-white p-4 text-sm">
+    <h2 className="font-semibold">Reconciliation and notification handoff</h2>
+    {error || !data ? <p>Review counts unavailable.</p> : <>
+      <p>Paid webhook failures with no receipt · {data.unmatched} | Receipts requiring review · {data.review}</p>
+      <p>Awaiting handoff · {data.pending} | Awaiting handler · {data.unaccepted} | Dead letters · {data.dead}</p>
+      <p className="text-slate-600">Covers recorded failures and linked dispatches only. Check Stripe delivery history for missing events.</p>
+    </>}
+  </section>;
+}
+
 async function PaymentsContent() {
-  const payments = await getAdminPaymentTransactions();
+  const payments = await getAdminPaymentTransactions().catch(() => null);
+  if (!payments) return <p role="alert">Payment records unavailable. Please retry.</p>;
 
   return payments.length ? (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -66,6 +82,7 @@ export default function AdminPaymentsPage() {
         Refunds and reconciliation must target a specific Stripe transaction. Bulk controls are hidden until transaction-level actions and confirmation are available.
       </div>
       <Suspense fallback={<div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">Loading payments...</div>}>
+        <PaymentReview />
         <PaymentsContent />
       </Suspense>
     </AdminShell>

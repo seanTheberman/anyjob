@@ -6,7 +6,7 @@ import { AddressAutocomplete } from "@/components/address-autocomplete";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button, Field, Screen } from "@/components/ui";
 import { fetchApiResponse } from "@/lib/api";
@@ -72,7 +72,7 @@ export default function RegisterScreen() {
       postalCode: propertyAddress.details.postalCode,
     }));
   }, [marketLocation.location, propertyAddress.details.city, propertyAddress.details.postalCode]);
-  const existingAccount = Boolean(session) && kind === "seller";
+  const existingAccount = Boolean(session);
   useEffect(()=>{if(!session)return;void supabase.auth.getUser().then(({data})=>{if(!data.user)return;setKind("seller");setForm(p=>({...p,email:data.user!.email||"",firstName:p.firstName||data.user!.user_metadata?.given_name||"",lastName:p.lastName||data.user!.user_metadata?.family_name||""}));});},[session?.user.id]);
   const needsShiftProfile = kind === "seller" && hasShiftWork;
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
@@ -109,7 +109,7 @@ export default function RegisterScreen() {
         kind === "buyer" ? "/api/auth/register-buyer" : "/api/auth/register-seller";
       const body =
         kind === "buyer"
-          ? { ...form, locationToken: marketLocation.token, addressDetails: propertyAddress.details, newsletterSubscribed: false }
+          ? { ...form, useExistingAccount:existingAccount, password:existingAccount ? undefined : form.password, locationToken: marketLocation.token, addressDetails: propertyAddress.details, newsletterSubscribed: false }
           : {
               ...form,
               locationToken: marketLocation.token, addressDetails: propertyAddress.details,
@@ -138,7 +138,8 @@ export default function RegisterScreen() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Registration failed");
-      if (existingAccount) { await refreshUser(); router.replace("/provider/profile"); return; }
+      if (result.warning) Alert.alert("Account setup", result.warning);
+      if (existingAccount) { await refreshUser(); router.replace(kind==="seller" ? "/provider/profile" : "/(app)"); return; }
       router.replace({
         pathname: "/(auth)/sign-in",
         params: { registered: "1", redirectTo: redirectTo || "" },
@@ -171,7 +172,6 @@ export default function RegisterScreen() {
       </View>
       <View style={styles.segment}>
         <Pressable
-          disabled={Boolean(session)}
           onPress={() => setKind("buyer")}
           style={[styles.segmentButton, kind === "buyer" && styles.active]}
         >

@@ -15,7 +15,15 @@ async function scenario(options={}){
   return{result,error,calls,events,receipts,helper,session};
 }
 (async()=>{
+  const modern={fee_version:"ie1",rate_bps:"1500",connection_cents:"1795",connection_waived:"false",anyjob_fee:"40.45"};
+  const paid=await scenario({metadata:modern,session:{amount_total:4045}});
+  assert.equal(paid.calls[0].name,"fulfill_booking_checkout_ie1");
+  assert.equal(paid.calls[0].args.p_connection_cents,1795);
+  const member=await scenario({metadata:{...modern,connection_cents:"0",connection_waived:"true",anyjob_fee:"22.50"},session:{amount_total:2250}});
+  assert.equal(member.calls[0].args.p_waived,true);
   for(const [options,reason] of [
+    [{metadata:modern},"verification_failed"],
+    [{metadata:{...modern,connection_waived:"true"},session:{amount_total:4045}},"verification_failed"],
     [{session:{mode:'subscription'}},'not_paid'],[{session:{payment_status:'unpaid'}},'not_paid'],[{metadata:{type:'other'}},'not_paid'],
     [{metadata:{buyer_id:'malformed'}},'verification_failed'],[{metadata:{buyer_id:id(3)}},'verification_failed'],
     [{metadata:{provider_id:id(3)}},'verification_failed'],[{metadata:{inquiry_id:id(99)}},'verification_failed'],
@@ -37,7 +45,11 @@ async function scenario(options={}){
   // Real SDK signature verification, with network/fulfillment replaced by mocks.
   const stripe=new Stripe('sk_test_not_a_real_key'),secret='whsec_local_qa',prior=process.env.STRIPE_BOOKING_WEBHOOK_SECRET;
   let fulfilled=0,fail=false;
-  const webhook=load('src/app/api/payments/booking-webhook/route.ts',{'@/lib/payments/webhook-secret':{getBookingWebhookSecret:async()=>process.env.STRIPE_BOOKING_WEBHOOK_SECRET||null},'@/lib/stripe/server':{getStripe:()=>stripe},'@/lib/payments/fulfill-shift':{fulfillShiftCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA shift failure');}},'@/lib/payments/fulfill-booking':{BOOKING_CHECKOUT_TYPES:fresh.helper.BOOKING_CHECKOUT_TYPES,fulfillBookingCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA failure');}}});
+  const attempts=[];
+  const recovery = {createAdminSupabaseClient:()=>({from: table=>({
+    upsert:async (row,options)=>{attempts.push({table,row,options});return {error:attempts.length>1?{}:null};}
+  })})};
+  const webhook=load('src/app/api/payments/booking-webhook/route.ts',{'@/lib/supabase/admin':recovery,'@/lib/payments/connection-pass':{fulfillPass:async()=>{fulfilled++;}},'@/lib/payments/webhook-secret':{getBookingWebhookSecret:async()=>process.env.STRIPE_BOOKING_WEBHOOK_SECRET||null},'@/lib/stripe/server':{getStripe:()=>stripe},'@/lib/payments/fulfill-shift':{fulfillShiftCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA shift failure');}},'@/lib/payments/fulfill-booking':{BOOKING_CHECKOUT_TYPES:fresh.helper.BOOKING_CHECKOUT_TYPES,fulfillBookingCheckout:async()=>{fulfilled++;if(fail)throw new Error('QA failure');}}});
   const send=async(event,signature)=>{const payload=JSON.stringify(event);return webhook.POST(new NextRequest('http://localhost/api/payments/booking-webhook',{method:'POST',body:payload,headers:{'stripe-signature':signature||stripe.webhooks.generateTestHeaderString({payload,secret})}}));};
   const event={id:'evt_qa',object:'event',type:'checkout.session.completed',data:{object:base}};
   try{
@@ -47,7 +59,11 @@ async function scenario(options={}){
     assert.equal((await send({...event,data:{object:{...base,payment_status:'unpaid'}}})).status,200);assert.equal(fulfilled,0);
     assert.equal((await send(event)).status,200);assert.equal(fulfilled,1);
     assert.equal((await send({...event,type:'checkout.session.async_payment_succeeded'})).status,200);assert.equal(fulfilled,2);
+    assert.equal((await send({...event,data:{object:{...base,metadata:{type:"connection_pass"}}}})).status,200);
+    assert.equal(fulfilled,3);
+    assert.equal(attempts.length,0);
     fail=true;assert.equal((await send(event)).status,500);
+    assert.deepEqual(attempts,[{table:'paid_webhook_failures',row:{session_id:base.id,event_id:event.id},options:{onConflict:'session_id',ignoreDuplicates:true}}]);
   }finally{if(prior===undefined)delete process.env.STRIPE_BOOKING_WEBHOOK_SECRET;else process.env.STRIPE_BOOKING_WEBHOOK_SECRET=prior;}
   let fulfilledRoute=0,currentSession={...base},user={id:id(1)},failRoute=false;
   const route=load('src/app/api/payments/bid-checkout/success/route.ts',{

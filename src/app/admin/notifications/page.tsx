@@ -26,6 +26,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
   const emailQueued = firstParam(params, "email_queued", "");
   const emailSkipped = firstParam(params, "email_skipped", "");
   const emailFailed = firstParam(params, "email_failed", "");
+  const untracked = firstParam(params, "push_untracked", "0");
   const pushSent = firstParam(params, "push_sent", "");
   const pushFailed = firstParam(params, "push_failed", "");
   const [{ notifications, unreadCount }, emailHealth] = await Promise.all([
@@ -52,7 +53,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
       {sentCount ? (
         <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           Sent in-app notification to {sentCount} {sentCount === "1" ? "recipient" : "recipients"}{sentAudience ? ` (${sentAudience})` : ""}.
-          {emailSent ? ` Email sent: ${emailSent}.` : ""}{emailQueued ? ` Email queued: ${emailQueued}.` : ""}{emailSkipped && emailSkipped !== "0" ? ` Email skipped: ${emailSkipped}.` : ""}{emailFailed && emailFailed !== "0" ? ` Email failed: ${emailFailed}.` : ""}{pushSent ? ` Push accepted by Expo: ${pushSent}.` : ""}{pushFailed && pushFailed !== "0" ? ` Push failed: ${pushFailed}.` : ""}
+          {emailSent ? ` Email sent: ${emailSent}.` : ""}{emailQueued ? ` Email queued: ${emailQueued}.` : ""}{emailSkipped && emailSkipped !== "0" ? ` Email skipped: ${emailSkipped}.` : ""}{emailFailed && emailFailed !== "0" ? ` Email failed: ${emailFailed}.` : ""}{untracked !== "0" ? ` Receipt tracking unavailable for ${untracked} tickets.` : ""}{pushSent ? ` Push accepted by Expo: ${pushSent}.` : ""}{pushFailed && pushFailed !== "0" ? ` Push failed: ${pushFailed}.` : ""}
         </div>
       ) : null}
       {broadcastError ? (
@@ -146,14 +147,17 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-slate-500">Email delivery</p>
           <p className={`mt-2 text-lg font-bold ${emailHealth.configured && emailHealth.failed === 0 ? "text-emerald-700" : "text-red-700"}`}>
-            {emailHealth.configured ? "SMTP configured" : "SMTP needs attention"}
+            {emailHealth.configured === null ? "SMTP status unavailable" : emailHealth.configured ? "SMTP configured" : "SMTP needs attention"}
           </p>
-          <p className="mt-1 text-xs text-slate-500">{emailHealth.fromEmail} via {emailHealth.smtpHost}</p>
+          {emailHealth.configured !== null && <p className="mt-1 text-xs text-slate-500">{emailHealth.fromEmail} via {emailHealth.smtpHost}</p>}
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-sm font-medium text-slate-500">Email outbox</p>
-          <p className="mt-2 text-3xl font-bold text-slate-950">{emailHealth.sentLastSevenDays}</p>
-          <p className="mt-1 text-xs text-slate-500">SMTP accepted in 7 days · {emailHealth.pending} pending · {emailHealth.failed} failed</p>
+          <p className="mt-2 text-3xl font-bold text-slate-950">{emailHealth.sentLastSevenDays ?? "Unavailable"}</p>
+          <p className="mt-1 text-xs text-slate-500">SMTP accepted in 7 days · {emailHealth.pending ?? "Unknown"} pending · {emailHealth.failed ?? "Unknown"} failed</p>
+          <p className="mt-1 text-xs text-slate-600">{emailHealth.outbox
+            ? `${emailHealth.outbox.due} due · ${emailHealth.outbox.sending} sending · ${emailHealth.outbox.exhausted} outside retry limits · ${emailHealth.outbox.uncertain} uncertain (check SMTP before retrying)`
+            : "Retry breakdown unavailable"}</p>
         </div>
       </section>
 
@@ -164,6 +168,9 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
             ? "Notification queue unavailable. Check the database migration and worker before releasing."
             : `${emailHealth.dispatchPending} pending · ${emailHealth.dispatchFailed} need attention`}
         </p>
+        {emailHealth.outbox?.push && <p className="mt-2 text-sm text-slate-600">
+          Push provider receipts in 7 days · {emailHealth.outbox.push.accepted} accepted · {emailHealth.outbox.push.rejected} rejected. Device display is unconfirmed.
+        </p>}
         {emailHealth.captureEnabled !== true && (
           <p className="mt-2 text-sm text-amber-800">
             {emailHealth.captureEnabled === null ? "Sitewide capture status is unavailable." : "Sitewide event capture is paused until deployment activation."}
@@ -173,7 +180,7 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
           <form key={event.id} action={retryFailedNotification} className="mt-3 flex items-center justify-between gap-3 text-sm">
             <input type="hidden" name="dispatch_id" value={event.id} />
             <span>{formatNotificationType(event.event_type || event.action)} · {event.attempts} attempts · {notificationTime(event.created_at)}</span>
-            <button type="submit" className="rounded border border-slate-300 px-3 py-1.5">Retry email event</button>
+            <button type="submit" className="rounded border border-slate-300 px-3 py-1.5">{event.action === "expo_receipts" ? "Recheck receipts" : "Retry email event"}</button>
           </form>
         ))}
       </section>

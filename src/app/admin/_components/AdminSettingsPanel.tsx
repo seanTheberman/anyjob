@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { FEE_KEY, feeDraft, feesFromDraft, parseFees } from "@/lib/booking-token";
+import { BookingFeeEditor } from "./BookingFeeEditor";
 import { SOCIAL_LINKS, validSocialLink } from "@/lib/cms/footer";
 import { Link2, Bell, CreditCard, FileText, ListChecks, Plus, Save, Trash2, type LucideIcon } from "lucide-react";
 
@@ -148,6 +150,8 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
     return initial;
   });
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("rules");
+  const [savedFees, setSavedFees] = useState(() => feeDraft(parseFees(saved.get(FEE_KEY))));
+  const [draft, setDraft] = useState(savedFees);
   const [published, setPublished] = useState(() => initialContent(saved));
   const [content, setContent] = useState(published);
   const [policySlug, setPolicySlug] = useState(POLICY_DOCUMENTS[0].slug);
@@ -159,6 +163,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
   }
   const [warningMessages, setWarningMessages] = useState<PlatformWarningMessage[]>(() => initialWarningMessages(saved));
   const [planRules, setPlanRules] = useState(() => parseProviderPlanRules(saved.get(PROVIDER_PLAN_RULES_SETTING_KEY)));
+  const [publishedPlans, setPublishedPlans] = useState(() => JSON.stringify(normalizeProviderPlanRules(planRules)));
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const activeSectionMeta = settingsSections.find((section) => section.id === activeSection) || settingsSections[0];
@@ -344,7 +349,12 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
     }
 
     try {
-      let changes = settings;
+      let changes = activeSection === "pricing"
+        ? settings.filter(row => row.key === PROVIDER_PLAN_RULES_SETTING_KEY && row.value !== publishedPlans)
+        : settings.filter(row => row.key !== PROVIDER_PLAN_RULES_SETTING_KEY);
+      if (activeSection === "pricing" && JSON.stringify(savedFees) !== JSON.stringify(draft)) {
+        changes.push({ key: FEE_KEY, value: JSON.stringify(feesFromDraft(draft)), groupTitle: "Ireland booking fees" });
+      }
       if (editingContent) {
         const fields = activeSection === "social"
           ? SOCIAL_LINKS.map(link => ({ ...link, groupTitle: "Footer social links" }))
@@ -360,6 +370,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
           if (blank) return setMessage(`${blank.groupTitle} — ${blank.label} is required.`);
         }
       }
+      if (!changes.length) return setMessage("No changes to save.");
       const response = await fetch("/api/admin/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -372,6 +383,9 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
         setPublished(current => ({ ...current, ...savedValues }));
         setContent(current => ({ ...current, ...savedValues }));
       }
+      const plans = changes.find(c => c.key === PROVIDER_PLAN_RULES_SETTING_KEY);
+      if (plans) setPublishedPlans(plans.value);
+      if (changes.some(c => c.key === FEE_KEY)) setSavedFees(draft);
       setMessage(payload.message || "Settings saved.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Settings save failed.");
@@ -496,6 +510,7 @@ export function AdminSettingsPanel({ savedSettings }: { savedSettings: SavedSett
       ) : null}
       {activeSection === "pricing" ? (
       <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <BookingFeeEditor value={draft} change={next => { setDraft(next); setMessage(null); }} />
         <div>
           <h2 className="text-lg font-semibold text-slate-950">Pricing plans and payment terms</h2>
           <p className="mt-1 text-sm leading-6 text-slate-500">

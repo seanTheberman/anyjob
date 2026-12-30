@@ -86,7 +86,7 @@ function escapeHtml(value: string) {
     .replaceAll(">", "&gt;");
 }
 
-export async function sendTenantEmail(context: TenantContext, input: OutboxInput) {
+export async function sendTenantEmail(context: TenantContext, input: OutboxInput, outboxId?: string) {
   const config = context.emailConfig;
   const transporter = nodemailer.createTransport({
     host: config.smtp_host,
@@ -102,6 +102,7 @@ export async function sendTenantEmail(context: TenantContext, input: OutboxInput
   });
 
   return transporter.sendMail({
+    ...(outboxId ? { messageId: `<outbox-${outboxId}@${config.from_email.split("@").pop()}>` } : {}),
     from: `"${config.from_name}" <${config.from_email}>`,
     to: input.recipientEmail,
     replyTo: config.reply_to_email || config.from_email,
@@ -157,28 +158,46 @@ async function deliverQueuedEmail(context: TenantContext, id: string, input: Out
   const attempts = previousAttempts + 1;
   // A compare-and-set claim prevents the request handler and retry worker sending together.
   const { data: claimed, error: claimError } = await supabase.from("email_outbox")
-    .update({ status: "sending", attempts, send_after: new Date(Date.now() + 5 * 60_000).toISOString() })
+    // SMTP cannot participate in a database transaction. A crash after handing
+    // mail to SMTP is ambiguous. Hold it for review instead of auto-resending.
+    .update({ status: "sending", attempts, send_after: "infinity", updated_at:new Date().toISOString() })
     .eq("id", id).eq("tenant_id", context.tenant.id)
     .eq("status", previousStatus).eq("attempts", previousAttempts)
     .select("id").maybeSingle();
   if (claimError) throw claimError;
   if (!claimed) return { skipped: true, reason: "already_claimed", id };
   try {
-    await sendTenantEmail(context, input);
-    const { error } = await supabase.from("email_outbox")
-      .update({ status: "sent", sent_at: new Date().toISOString(), last_error: null })
-      .eq("id", id).eq("status", "sending").eq("attempts", attempts);
-    if (error) throw error;
-    return { sent: true, id };
+    await sendTenantEmail(context, input, id);
   } catch (error) {
+    const smtp = error as {code?:string;responseCode?:number;command?:string};
+    // A negative SMTP reply or a failure before message transmission is safe
+    // to retry. A socket loss during DATA may have happened after acceptance.
+    const definite = Number(smtp?.responseCode) >= 400 ||
+      ["ECONNECTION","EDNS","EAUTH","EENVELOPE","ECONNREFUSED"].includes(smtp?.code || "") ||
+      ["CONN","AUTH","EHLO","HELO","MAIL FROM","RCPT TO"].includes(smtp?.command || "");
     const retryMinutes = Math.min(60 * 24, 5 * (2 ** Math.max(attempts - 1, 0)));
-    await supabase.from("email_outbox").update({
+    const {error: saveError} = await supabase.from("email_outbox").update({
       status: "failed",
-      last_error: error instanceof Error ? error.message : "Email send failed",
-      send_after: new Date(Date.now() + retryMinutes * 60_000).toISOString(),
+      last_error: definite ? "SMTP rejected or unavailable" : "SMTP outcome unknown. Review before retry.",
+      send_after: definite ? new Date(Date.now() + retryMinutes * 60_000).toISOString() : "infinity",
     }).eq("id", id).eq("status", "sending").eq("attempts", attempts);
-    throw error;
+    if (saveError) throw new Error("Could not record mail failure");
+    throw new Error(definite ? "Email send failed" : "SMTP outcome unknown");
   }
+
+  // Retry the acknowledgement alone. Never return an accepted message to the
+  // send queue, even if both writes fail or a previous commit lost its reply.
+  const sentAt = new Date().toISOString();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { data, error } = await supabase.from("email_outbox")
+        .update({ status: "sent", sent_at: sentAt, last_error: null })
+        .eq("id", id).eq("status", "sending").eq("attempts", attempts)
+        .select("id").maybeSingle();
+      if (!error && data?.id) return { sent: true, id };
+    } catch { /* only repeat the conditional acknowledgement */ }
+  }
+  throw new Error("SMTP accepted. Could not confirm outbox status.");
 }
 
 export async function emailPreferenceForUser(userId: string | null | undefined, category: EmailCategory) {
@@ -237,7 +256,7 @@ export async function retryPendingEmailOutbox(context: TenantContext, limit = 50
   const startedAt = Date.now();
 
   for (const row of rows || []) {
-    if (Date.now() - startedAt > 90_000) break;
+    if (Date.now() - startedAt > 15_000) break;
     try {
       const result = await deliverQueuedEmail(context, row.id, {
         eventKey: row.event_key,
@@ -259,6 +278,7 @@ export async function retryPendingEmailOutbox(context: TenantContext, limit = 50
   }
 
   return {
+    morePossible: results.length < (rows || []).length || results.length === safeLimit,
     processed: results.length,
     sent: results.filter((result) => result.sent).length,
     failed: results.filter((result) => !result.sent && !result.skipped).length,

@@ -1,3 +1,4 @@
+import { FEE_KEY, parseFees } from "@/lib/booking-token";
 import { SOCIAL_LINKS, validSocialLink } from "@/lib/cms/footer";
 import { getPolicySettingKeys } from "@/lib/cms/policy-definitions";
 import { NextResponse } from "next/server";
@@ -36,6 +37,10 @@ export async function POST(request: Request) {
     }
     const policyKeys = new Set(getPolicySettingKeys());
     for (const row of rows) {
+      if (row.key === FEE_KEY) {
+        try { row.value = JSON.stringify(parseFees(row.value)); }
+        catch (e) { return NextResponse.json({ error: (e as Error).message }, { status: 400 }); }
+      }
       const link = SOCIAL_LINKS.find(link => link.key === row.key);
       if (link) {
         row.value = row.value.trim();

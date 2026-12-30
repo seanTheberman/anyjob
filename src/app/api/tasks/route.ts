@@ -1,3 +1,4 @@
+import { feesFor } from "@/lib/payments/fees";
 import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
 import { getBuyerTrustForUsers } from "@/lib/badges/buyer-trust";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -100,6 +101,7 @@ export async function GET(request: NextRequest) {
     const buyerIds = Array.from(new Set(((inquiriesResult.data || []) as Row[]).map((job) => String(job.user_id || "")).filter(Boolean)));
     const buyerTrustByUser = await getBuyerTrustForUsers(admin, buyerIds);
 
+    const fees = { ...await feesFor(), country: marketCountry };
     const buyerTasks = ((inquiriesResult.data || []) as Row[]).map((job) => {
       const storedDescription = splitStoredJobDescription(job.job_description);
       const bids = bidsByInquiry.get(String(job.id)) || [];
@@ -122,7 +124,7 @@ export async function GET(request: NextRequest) {
         priceMin: Number(job.budget_range_min || 0),
         priceMax: Number(job.budget_range_max || 0),
         quoteCount: bids.length,
-        lowestQuoteTotal: lowestBid ? calculateBookingTokenBreakdown(Number(lowestBid.amount || 0)).buyerTotal : null,
+        lowestQuoteTotal: lowestBid ? calculateBookingTokenBreakdown(Number(lowestBid.amount || 0), fees).buyerTotal : null,
         startsAt: job.preferred_date || null,
         createdAt: job.submitted_at || job.created_at,
         href: `/pro/jobs/${job.id}`,

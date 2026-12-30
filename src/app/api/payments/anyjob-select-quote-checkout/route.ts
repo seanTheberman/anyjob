@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { isAnyJobSelectInquiry, verifyAnyJobSelectToken } from "@/lib/anyjob-select";
-import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
+import { selectFees } from "@/lib/payments/fees";
+import { calculateBookingTokenBreakdown, feeMetadata } from "@/lib/booking-token";
 import { getStripe, getStripeSecretKey } from "@/lib/stripe/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { usersHaveBlockedEachOther } from "@/lib/safety/blocks";
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(fallbackUrl);
     }
 
-    const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0));
+    const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0), await selectFees(selection.recipient_email, inquiry.country_code));
     if (!Number.isFinite(Number(bid.amount)) || Number(bid.amount) <= 0 || breakdown.bookingToken <= 0) {
       fallbackUrl.searchParams.set("status", "invalid_amount");
       fallbackUrl.searchParams.set("token", token);
@@ -79,7 +80,15 @@ export async function GET(request: NextRequest) {
     }
 
     const origin = request.nextUrl.origin;
+    if (breakdown.bookingToken < 0.50) {
+      fallbackUrl.searchParams.set("status", "invalid_amount");
+      fallbackUrl.searchParams.set("token", token);
+      return NextResponse.redirect(fallbackUrl);
+    }
     const stripe = getStripe();
+    // Bound rapid retries without storing a checkout intent in the database.
+    // Stripe rejects conflicting parameters (including a different client URL).
+    const window = Math.floor(Date.now() / 300_000);
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       payment_method_types: ["card"],
@@ -92,7 +101,7 @@ export async function GET(request: NextRequest) {
             unit_amount: Math.round(breakdown.bookingToken * 100),
             product_data: {
               name: "AnyJob Select booking fee",
-              description: `AnyJob fee only. Pay the provider €${breakdown.sellerQuote.toFixed(2)} separately in cash/on-site.`,
+              description: `Platform €${breakdown.platformFee.toFixed(2)} + connection €${breakdown.connectionFee.toFixed(2)}. Pay the provider €${breakdown.sellerQuote.toFixed(2)} separately in cash/on-site.`,
             },
           },
         },
@@ -105,17 +114,18 @@ export async function GET(request: NextRequest) {
         inquiry_id: bid.inquiry_id,
         buyer_email: selection.recipient_email,
         provider_id: bid.provider_id,
+        ...feeMetadata(breakdown),
         seller_quote: String(breakdown.sellerQuote),
         anyjob_fee: String(breakdown.bookingToken),
         buyer_total: String(breakdown.buyerTotal),
       },
       success_url: `${origin}/api/payments/anyjob-select-quote-checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/anyjob-select/thank-you?status=cancelled&token=${encodeURIComponent(token)}`,
-    });
+    }, { idempotencyKey: `anyjob-select-quote-checkout-${selection.id}-${window}` });
 
     return NextResponse.redirect(session.url || fallbackUrl);
-  } catch (error) {
-    console.error("AnyJob Select checkout failed:", error);
+  } catch {
+    console.error("AnyJob Select checkout unavailable");
     fallbackUrl.searchParams.set("status", "failed");
     fallbackUrl.searchParams.set("token", token);
     return NextResponse.redirect(fallbackUrl);

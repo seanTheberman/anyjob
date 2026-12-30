@@ -1,3 +1,4 @@
+import { feesFor, originalFee, paidFees } from "@/lib/payments/fees";
 import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -65,15 +66,21 @@ export async function GET() {
       imagesByInquiry.set(inquiryId, [...(imagesByInquiry.get(inquiryId) || []), image]);
     }
 
+    const [fees, receipts] = await Promise.all([
+      feesFor(user.id), paidFees((bidsResult.data || []).filter((b: LooseRow) => b.status === "accepted").map((b: LooseRow) => b.id)),
+    ]);
     const requests = inquiryRows.map((inquiry) => {
       const id = String(inquiry.id);
       const bids = bidsByInquiry.get(id) || [];
       const images = imagesByInquiry.get(id) || [];
       const pendingBids = bids.filter((bid) => String(bid.status || "").toLowerCase() === "pending");
       const acceptedBid = bids.find((bid) => String(bid.status || "").toLowerCase() === "accepted") || null;
+      const total = (bid: LooseRow) => bid.status === "accepted"
+        ? originalFee(Number(bid.amount), receipts.get(bid.id)).buyerTotal
+        : calculateBookingTokenBreakdown(Number(bid.amount), { ...fees, country: inquiry.country_code }).buyerTotal;
       const lowestBid = bids.reduce<LooseRow | null>((lowest, bid) => {
         if (!lowest) return bid;
-        return Number(bid.amount || 0) < Number(lowest.amount || 0) ? bid : lowest;
+        return total(bid) < total(lowest) ? bid : lowest;
       }, null);
 
       return {
@@ -82,8 +89,8 @@ export async function GET() {
           total: bids.length,
           pending: pendingBids.length,
           accepted: Boolean(acceptedBid),
-          lowestTotal: lowestBid ? calculateBookingTokenBreakdown(Number(lowestBid.amount || 0)).buyerTotal : null,
-          acceptedTotal: acceptedBid ? calculateBookingTokenBreakdown(Number(acceptedBid.amount || 0)).buyerTotal : null,
+          lowestTotal: lowestBid ? total(lowestBid) : null,
+          acceptedTotal: acceptedBid ? total(acceptedBid) : null,
         },
         workImages: images,
       };

@@ -33,6 +33,7 @@ assert.equal(documentSides([id("one"), id("two")]).back.title, "two");
 async function verifyChecklist() {
   // syncKycUpload writes one legacy URL for either side. It cannot count twice.
   const buyer = { kyc_status: "submitted", id_document_url: "legacy", selfie_video_url: "selfie" };
+  let unavailable;
   const rows = { buyers: [buyer], user_images: [] };
   const client = {
     auth: { getUser: async () => ({ data: { user: { id: userId } } }) },
@@ -42,8 +43,8 @@ async function verifyChecklist() {
         eq: () => q,
         in: () => q,
         order: () => q,
-        maybeSingle: async () => ({ data: rows[table]?.[0] }),
-        then: (res, rej) => Promise.resolve({ data: rows[table] || [] }).then(res, rej),
+        maybeSingle: async () => ({ error: table === unavailable, data: rows[table]?.[0] }),
+        then: (res, rej) => Promise.resolve({ error: table === unavailable, data: rows[table] || [] }).then(res, rej),
       };
       return q;
     },
@@ -72,10 +73,29 @@ async function verifyChecklist() {
     assert.equal(verification.approved, false);
     assert.equal((await kyc.getBuyerKycStatus(client, userId)).isComplete, front && back);
   }
+  rows.eloo_profiles = [{is_verified:true}];
   buyer.kyc_status = "rejected";
+  assert.equal((await (await GET()).json()).verification.approved, false);
   assert.equal((await kyc.getBuyerKycStatus(client, userId)).isComplete, false);
+  unavailable = "eloo_profiles";
+  await assert.rejects(kyc.getBuyerKycStatus(client, userId), /unavailable/);
+  assert.equal((await GET()).status,503);
+  unavailable = undefined;
   buyer.kyc_status = "approved";
   assert.equal((await (await GET()).json()).verification.approved, true);
+  const provider = load("src/app/api/provider/verification/route.ts");
+  rows.sellers = [{ status:"pending", selfie_video_url:"fixture", insurance_status:"approved",
+    email_verified:true, phone_verified:true, id_document_url:"fixture" }];
+  const complete = async () => (await (await provider.GET()).json()).verification.kycComplete;
+  assert.equal(await complete(),true);
+  rows.sellers[0].status = "rejected";
+  assert.equal(await complete(),false);
+  rows.sellers[0].status = "pending";
+  rows.user_images = [id("front"),id("front")];
+  assert.equal(await complete(),false);
+  unavailable = "user_images";
+  assert.equal((await provider.GET()).status,503);
+  assert.equal((await GET()).status,503);
 }
 const questions = load("src/lib/questionnaire/questions.ts");
 assert.equal(
@@ -131,38 +151,26 @@ const originalFlag = process.env.ANYJOB_AUTO_PUBLISH_VERIFIED;
     let alerts = [],
       settings = true,
       failSettings = false;
+    await db.exec(`
+      create table notification_dispatch_events(id uuid primary key default gen_random_uuid(),action text,payload jsonb);
+      create table eloo_conversations(id uuid default gen_random_uuid(),client_id uuid,provider_id uuid,inquiry_id uuid,bid_id uuid,is_active boolean,last_message_at timestamptz);
+      create table eloo_messages(conversation_id uuid,sender_id uuid,content text,attachments jsonb);
+    `);
+    await db.exec(migration("20261230100000_atomic_request_submission"));
     const admin = {
-      from(table) {
-        let row;
-        const q = {
-          select: () => q,
-          eq: () => q,
-          maybeSingle: async () => ({ data: {} }),
-          order: async () => ({ data: old }),
-          insert: (value) => {
-            row = value;
-            return q;
-          },
-          single: async () => {
-            assert.equal(table, "service_inquiries");
-            const data = (
-              await db.query(
-                "insert into service_inquiries(user_id,request_visibility,status,auto_published,provider_decision_status,preferred_date,job_description,service_answers) values($1,$2,$3,$4,$5,$6,$7,$8) returning *",
-                [
-                  userId,
-                  row.request_visibility,
-                  row.status,
-                  !!row.auto_published,
-                  row.provider_decision_status,
-                  row.preferred_date,
-                  row.job_description,
-                  JSON.stringify(row.service_answers),
-                ],
-              )
-            ).rows[0];
-            return { data };
-          },
-        };
+      async rpc(name,{p_job,p_key,p_hash,p_alert,p_message,p_provider}) {
+        assert.equal(name,"submit_market_request");
+        const job = Object.fromEntries(Object.entries(p_job).filter(([k])=>
+          ["user_id","request_visibility","status","auto_published","provider_decision_status","preferred_date","job_description","service_answers","target_provider_id"].includes(k)));
+        try {
+          const {rows} = await db.query("select submit_market_request($1,$2,$3,$4,$5,$6) as result",
+            [job,p_key,p_hash,p_alert,p_message,p_provider]);
+          if (rows[0].result.dispatchId) alerts.push((await db.query("select payload from notification_dispatch_events where id=$1",[rows[0].result.dispatchId])).rows[0].payload);
+          return {data:rows[0].result};
+        } catch (error) { return {error}; }
+      },
+      from() {
+        const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{}}),order:async()=>({data:old})};
         return q;
       },
     };
@@ -193,12 +201,12 @@ const originalFlag = process.env.ANYJOB_AUTO_PUBLISH_VERIFIED;
         persistUserMarketLocation: async () => {},
         MarketLocationError: class extends Error {},
       },
-      "@/lib/notifications/email-functions": { scheduleJobEvent: async (event) => alerts.push(event) },
+      "@/lib/notifications/email-functions": { wakeNotification: () => {} },
       "@/lib/private-requests": {},
       "@/lib/safety/blocks": {},
     });
     const { POST } = load("src/app/api/mobile/requests/route.ts");
-    async function post(change = {}, status = "pending") {
+    async function post(change = {}, status = "pending", expected=201) {
       const body = {
         category: "demenagement",
         subcategory: "aide-demenagement",
@@ -222,14 +230,23 @@ const originalFlag = process.env.ANYJOB_AUTO_PUBLISH_VERIFIED;
         }),
       );
       const json = await res.json();
-      assert.equal(res.status, 201, JSON.stringify(json));
+      assert.equal(res.status, expected, JSON.stringify(json));
+      if(expected>=400) return;
       assert.equal(json.inquiry.status, status, JSON.stringify(change));
       return json.inquiry;
     }
     process.env.ANYJOB_AUTO_PUBLISH_VERIFIED = "false";
     await post({ auto_published: true, status: "submitted" });
     process.env.ANYJOB_AUTO_PUBLISH_VERIFIED = "true";
-    const job = await post({}, "submitted");
+    const bodyKey = {submission_key:"example-submission-0001"};
+    const job = await post(bodyKey, "submitted");
+    assert.equal((await post(bodyKey,"submitted",200)).id,job.id);
+    await post({...bodyKey,title:"A changed submission"},"submitted",409);
+    assert.equal((await db.query("select count(*)::int n from job_submission_receipts")).rows[0].n,1);
+    await db.exec("alter table notification_dispatch_events add constraint mock_failure check(false) not valid");
+    await post({submission_key:"failure-submission-0002"},"submitted",503);
+    assert.equal((await db.query("select count(*)::int n from service_inquiries")).rows[0].n,2);
+    await db.exec("alter table notification_dispatch_events drop constraint mock_failure");
     assert.equal(alerts[0].action, "job_marked_live");
     assert.equal(alerts[0].jobId, job.id);
     assert.deepEqual(job.service_answers, []);

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Star, Clock, Calendar, CheckCircle, XCircle, MessageSquare, Loader2, User, ShieldCheck } from "lucide-react";
-import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
+import { type BookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
 
 export interface BidProvider {
   id: string;
@@ -20,6 +20,7 @@ export interface Bid {
   inquiry_id: string;
   provider_id: string;
   amount: number;
+  fees: BookingTokenBreakdown;
   message?: string;
   estimated_duration_hours?: number;
   available_date?: string;
@@ -41,7 +42,7 @@ interface BidCardProps {
 export function BidCard({ bid, isClient, onAccept, onReject, onWithdraw, onChat }: BidCardProps) {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const feeBreakdown = calculateBookingTokenBreakdown(Number(bid.amount));
+  const feeBreakdown = bid.fees;
 
   const handleAction = async (action: string, handler?: (id: string) => void) => {
     setLoading(action);
@@ -51,7 +52,7 @@ export function BidCard({ bid, isClient, onAccept, onReject, onWithdraw, onChat 
         const response = await fetch("/api/payments/bid-checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bid_id: bid.id }),
+          body: JSON.stringify({ bid_id: bid.id, expectedFeeCents: Math.round(feeBreakdown.bookingToken * 100) }),
         });
         const data = await response.json().catch(() => null);
 
@@ -142,6 +143,15 @@ export function BidCard({ bid, isClient, onAccept, onReject, onWithdraw, onChat 
                 {formatMoney(feeBreakdown.buyerTotal)}
               </span>
             </div>
+            <div className="space-y-1 text-sm">
+              <p>Pay provider directly · {formatMoney(feeBreakdown.sellerQuote)}</p>
+              {feeBreakdown.rateBps > 0 && <>
+                <p>Platform fee ({feeBreakdown.rateBps/100}%) · {formatMoney(feeBreakdown.platformFee)}</p>
+                <p>Connection fee · {feeBreakdown.waived ? "Waived with pass" : formatMoney(feeBreakdown.connectionFee)}</p>
+                {!feeBreakdown.waived && bid.status === "pending" && <a className="text-blue-700 underline" href="/pricing">View annual connection pass</a>}
+              </>}
+              <strong>AnyJob online fee · {formatMoney(feeBreakdown.bookingToken)}</strong>
+            </div>
             <p className="text-xs leading-relaxed text-gray-500">
               Accepting the bid confirms this provider and unlocks chat and contact details.
             </p>
@@ -164,7 +174,7 @@ export function BidCard({ bid, isClient, onAccept, onReject, onWithdraw, onChat 
                 <span className="font-bold text-gray-900 dark:text-white">{formatMoney(feeBreakdown.buyerTotal)}</span>
               </div>
               <p className="mt-2 text-xs text-gray-500">
-                AnyJob keeps this fee when the buyer accepts. The buyer only sees the total bid.
+                AnyJob keeps this fee when the buyer accepts. Membership can reduce this estimate.
               </p>
             </div>
           </div>

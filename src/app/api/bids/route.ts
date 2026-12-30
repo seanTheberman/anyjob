@@ -1,3 +1,4 @@
+import { feesFor, originalFee, paidFees, selectFees } from "@/lib/payments/fees";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createAnyJobSelectToken, isAnyJobSelectInquiry } from "@/lib/anyjob-select";
@@ -254,6 +255,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Verify pricing before writing the bid so a failed lookup can be retried.
+    const recipientEmail = String(inquiry.select_quote_recipient_email || inquiry.email || "").trim().toLowerCase();
+    const recipientFees = isAnyJobSelect ? await selectFees(recipientEmail, inquiry.country_code) : null;
+
     // Insert bid
     const { data: bid, error: bidError } = await supabase
       .from("bids")
@@ -370,11 +375,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (isAnyJobSelect) {
+    if (isAnyJobSelect && recipientFees) {
       let token = "";
-      const recipientEmail = String(inquiry.select_quote_recipient_email || inquiry.email || "").trim().toLowerCase();
       const providerName = [provider.first_name, provider.last_name].filter(Boolean).join(" ") || "Provider";
-      const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0));
+      const breakdown = calculateBookingTokenBreakdown(Number(bid.amount || 0), recipientFees);
 
       if (recipientEmail) {
         token = crypto.randomUUID();
@@ -487,7 +491,7 @@ export async function GET(request: NextRequest) {
       .select(`
         *,
         inquiry:service_inquiries!bids_inquiry_id_fkey(
-          id, category_slug, subcategory_slug, job_description, city, preferred_date, budget_range_min, budget_range_max, user_id
+          id, country_code, category_slug, subcategory_slug, job_description, city, preferred_date, budget_range_min, budget_range_max, user_id
         )
       `)
       .order("created_at", { ascending: false });
@@ -542,6 +546,10 @@ export async function GET(request: NextRequest) {
     const profilesById = new Map(((profilesResult.data || []) as Record<string, any>[]).map((profile) => [String(profile.id), profile]));
     const sellersById = new Map(((sellersResult.data || []) as Record<string, any>[]).map((seller) => [String(seller.id), seller]));
 
+    const [fees, receipts] = await Promise.all([
+      feesFor(role === "provider" ? undefined : user.id),
+      paidFees((bids || []).filter(b => b.status === "accepted").map(b => b.id)),
+    ]);
     const bidsWithProviders = await Promise.all(
       (bids || []).map(async (bid) => {
         const providerId = String(bid.provider_id || "");
@@ -551,6 +559,8 @@ export async function GET(request: NextRequest) {
 
         return {
           ...bid,
+          fees: bid.status === "accepted" ? originalFee(Number(bid.amount), receipts.get(bid.id))
+            : calculateBookingTokenBreakdown(Number(bid.amount), { ...fees, country: bid.inquiry?.country_code }),
           provider: {
             id: providerId,
             first_name: seller.first_name || profile.first_name || "Provider",

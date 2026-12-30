@@ -1,3 +1,4 @@
+import { completeRegistration, incompleteRegistration, verificationWarning } from "@/lib/auth/registration";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { upsertCustomAuthUser } from "@/lib/custom-auth/users";
@@ -6,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   MarketLocationError,
   addressForMarket,
-  persistUserMarketLocation,
+  marketLocationRow,
   verifyMarketLocationToken,
 } from "@/lib/location/market-location";
 
@@ -135,11 +136,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if email already exists
-    const { data: existingEmail } = await supabase
+    const { data: existingEmail, error: existingEmailError } = await supabase
       .from('sellers')
       .select('email')
       .eq('email', email.toLowerCase())
-      .single();
+      .maybeSingle();
+    if (existingEmailError) {
+      return NextResponse.json({ error: "Account lookup unavailable. Please retry." }, { status: 503 });
+    }
 
     if (existingEmail) {
       return NextResponse.json(
@@ -150,11 +154,14 @@ export async function POST(request: NextRequest) {
 
     // Check if tax ID already exists (if provided)
     if (siret) {
-      const { data: existingSiret } = await supabase
+      const { data: existingSiret, error: existingSiretError } = await supabase
         .from('sellers')
         .select('siret')
         .eq('siret', siret)
-        .single();
+        .maybeSingle();
+      if (existingSiretError) {
+        return NextResponse.json({ error: "Account lookup unavailable. Please retry." }, { status: 503 });
+      }
 
       if (existingSiret) {
         return NextResponse.json(
@@ -216,11 +223,7 @@ export async function POST(request: NextRequest) {
       workPreferences: workPreferenceList,
     };
 
-    // Insert seller profile data
-    const { error: sellerError } = await profileAdmin
-      .from('sellers')
-      .insert([
-        {
+    const account = {
           id: authData.user.id,
           email: email.toLowerCase(),
           first_name: firstName,
@@ -253,20 +256,8 @@ export async function POST(request: NextRequest) {
           email_verified: Boolean(existingAccount?.email_confirmed_at),
           phone_verified: false,
           background_check_status: 'pending'
-        }
-      ]);
-
-    if (sellerError) {
-      console.error('Seller insert error:', sellerError);
-      return NextResponse.json(
-        { error: "Failed to create seller profile" },
-        { status: 500 }
-      );
-    }
-
-    const { error: profileError } = await profileAdmin
-      .from('eloo_profiles')
-      .upsert({
+        };
+    const profile = {
         id: authData.user.id,
         email: email.toLowerCase(),
         first_name: firstName,
@@ -286,31 +277,8 @@ export async function POST(request: NextRequest) {
         can_work_freelance: providerWorkMode === "freelance" || providerWorkMode === "both",
         can_work_shifts: wantsShiftWork,
         updated_at: new Date().toISOString(),
-      }, { onConflict: 'id' });
-
-    if (profileError) {
-      console.error('Provider profile insert error:', profileError);
-      return NextResponse.json(
-        { error: "Failed to create provider profile" },
-        { status: 500 }
-      );
-    }
-
-    if (wantsShiftWork) {
-      const admin = createAdminSupabaseClient();
-      const adminDb = admin as never as {
-        from: (table: string) => {
-          upsert: (values: Record<string, unknown>, options?: Record<string, unknown>) => {
-            select: (columns?: string) => {
-              single: () => Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }>;
-            };
-          };
-        };
       };
-
-      const { error: shiftProfileError } = await adminDb
-        .from("shift_worker_profiles")
-        .upsert({
+    const shift = wantsShiftWork ? {
           user_id: authData.user.id,
           provider_profile_id: authData.user.id,
           work_mode: providerWorkMode === "both" ? "both" : "shift",
@@ -328,30 +296,14 @@ export async function POST(request: NextRequest) {
           open_to_recurring_shifts: openToRecurringShifts === true,
           status: "available",
           country_code: location.countryCode,
-        }, { onConflict: "user_id" })
-        .select("*")
-        .single();
-
-      if (shiftProfileError) {
-        console.error("Shift worker profile insert error:", shiftProfileError);
-        return NextResponse.json(
-          { error: "Seller account was created, but shift worker profile setup failed" },
-          { status: 500 }
-        );
-      }
+        } : null;
+    try {
+      await completeRegistration(marketLocationRow(authData.user.id, location), account, profile, shift, newsletterAccepted === true);
+    } catch {
+      return NextResponse.json(incompleteRegistration, {status:503});
     }
 
-    await persistUserMarketLocation(authData.user.id, location, addressDetails);
-
-    await (createAdminSupabaseClient() as never as { from(table: string): any })
-      .from("user_notification_preferences")
-      .upsert({
-        user_id: authData.user.id,
-        marketing_emails: newsletterAccepted === true,
-        marketing_consent_at: newsletterAccepted === true ? new Date().toISOString() : null,
-      }, { onConflict: "user_id" });
-
-    if (!existingAccount) await upsertCustomAuthUser({
+    const customAuth = existingAccount ? {ok:true} : await upsertCustomAuthUser({
       supabaseUserId: authData.user.id,
       email: email.toLowerCase(),
       password,
@@ -374,13 +326,11 @@ export async function POST(request: NextRequest) {
       useServiceRole: true,
     });
 
-    if (!verificationEmail.ok) {
-      console.error("Provider verification email failed:", verificationEmail);
-    }
-
+    const warning = !verificationEmail.ok ? verificationWarning :
+      customAuth?.ok === false ? "Account created. Additional account setup needs review. Sign in before continuing." : null;
     return NextResponse.json({
-      success: true,
-      message: "Seller registration successful. Check your email to verify your account. Your provider account is pending KYC verification.",
+      success: true, warning, verificationRequested: !existingAccount && verificationEmail.ok,
+      message: warning || (existingAccount ? "Account setup complete." : "Account created. Check your email for verification."),
       user: {
         id: authData.user.id,
         email: authData.user.email,
@@ -388,7 +338,7 @@ export async function POST(request: NextRequest) {
         status: 'pending'
       },
       session: authData.session
-    }, { status: 201 });
+    }, { status: warning ? 202 : 201 });
 
   } catch (error) {
     if (error instanceof MarketLocationError) {

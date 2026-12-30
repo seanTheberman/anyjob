@@ -19,6 +19,9 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     `);
     const sql = fs.readFileSync('supabase/migrations/20261203231000_atomic_booking_checkout.sql','utf8');
     await db.exec(sql); await db.exec(sql);
+    await db.exec("alter table auth.users add column email text, add column email_confirmed_at timestamptz, add column deleted_at timestamptz");
+    const fees = fs.readFileSync('supabase/migrations/20261222180000_ireland_booking_fees.sql','utf8');
+    await db.exec(fees); await db.exec(fees);
     await db.exec(fs.readFileSync('supabase/migrations/20261203233000_payment_notification_outbox.sql','utf8'));
     await db.exec('grant usage on schema public,auth to service_role,authenticated,anon;grant all on all tables in schema public,auth to service_role;');
     const seed = async (n, {status='approved', visibility='public', decision=null}={}) => {
@@ -69,6 +72,19 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     assert.equal((await call(40,{selection:id(45),token:'qa-token'})).changed,false);
     assert.equal((await db.query('select status from admin_select_quote_acceptances')).rows[0].status,'paid');
     assert.equal((await db.query('select count(*)::int as n from eloo_notifications')).rows[0].n,1);
+    await seed(50);
+    const ie = (n,cents,waived=false) => db.query("select fulfill_booking_checkout_ie1($1,$2,$3,$4,$5,$6,'EUR',150,1500,$7,$8,'0012') as receipt",
+      [id(n+1),id(n),id(1),id(2),'cs_ie_'+n,cents,waived?0:1795,waived]);
+    await db.exec('reset role;set role authenticated');
+    await rejects(()=>ie(50,4045),'permission denied');
+    await rejects(()=>db.query("select booking_fee_account_v1('x')"),'permission denied');
+    await db.exec('reset role;set role service_role');
+    await rejects(()=>ie(50,3000),'BOOKING_PAYMENT_MISMATCH');
+    assert.equal((await ie(50,4045)).rows[0].receipt.changed,true);
+    assert.equal((await ie(50,4045)).rows[0].receipt.changed,false);
+    await seed(60);
+    assert.equal((await ie(60,2250,true)).rows[0].receipt.changed,true);
+    assert.equal((await db.query("select amount::float8 as amount from payment_transactions where stripe_checkout_session_id='cs_ie_60'")).rows[0].amount, 22.5);
     console.log('PASS: booking RPC role gate, ownership/amount/currency/private decision/block guards, ledger failure rolls back bid/job/chat, replay preserves OTP/completion/refund, second session denied, Select paid atomically. Isolated PostgreSQL; no Stripe charges.');
   } finally { await db.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

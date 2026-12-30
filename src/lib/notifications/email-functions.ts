@@ -1,4 +1,5 @@
 import "server-only";
+import { checkExpoReceipts } from "@/lib/notifications/expo-push";
 import { after } from "next/server";
 
 import { notificationFunctionByAction } from "@/lib/notifications/event-catalog";
@@ -31,13 +32,13 @@ export async function invokeEmailFunction({ functionName, payload, useServiceRol
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(payload.action === "process_pending_email_outbox" ? 25000 : 8000),
       cache: "no-store",
     });
 
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok || body?.error) {
-      return { ok: false, status: response.status, error: body?.error || "Function call failed" };
+    const body = await response.json();
+    if (!response.ok || !body || typeof body !== "object" || body.error || body.ok === false || Number(body.failed) > 0) {
+      return { ok: false, status: response.status, error: body?.error || "Function call failed", body };
     }
 
     return { ok: true, body };
@@ -95,6 +96,22 @@ export async function dispatchNotificationEvents(id?: string) {
   // Bound concurrent Edge requests while draining a useful batch each cron run.
   for (let offset = 0; offset < claimed.length; offset += 25) {
     results.push(...await Promise.all(claimed.slice(offset, offset + 25).map(async (event: any) => {
+      if (event.action === "expo_receipts") {
+        const summary=await checkExpoReceipts(event.payload?.tickets);
+        if (summary) {
+          const saved=await admin.from("notification_dispatch_events").update({
+            status:"accepted",accepted_at:new Date().toISOString(),lease_token:null,
+            payload:summary,last_error:null,
+          }).eq("id",event.id).eq("status","processing").eq("lease_token",event.lease_token).select("id").maybeSingle();
+          if (saved.error || !saved.data) throw new Error("Receipt acknowledgement lease lost");
+          return true;
+        }
+        const retry=await admin.rpc("finish_notification_dispatch",{
+          p_id:event.id,p_lease:event.lease_token,p_error:"Expo receipts not available",
+        });
+        if (retry.error || !retry.data) throw new Error("Receipt lease lost");
+        return false;
+      }
       const functionName = notificationFunctionByAction[event.action];
       const result = functionName ? await invokeEmailFunction({ functionName, payload: event.payload })
         : { ok: false, error: "Unknown notification event" };
@@ -113,9 +130,13 @@ export async function scheduleJobEvent(payload: Record<string, unknown>) {
   // Await persistence BEFORE returning the business response. `after` is only
   // the fast path; cron recovers an event if that callback never runs.
   const id = await enqueueNotification(payload);
+  wakeNotification(id);
+  return id;
+}
+
+export function wakeNotification(id: string) {
   after(async () => {
     try { await dispatchNotificationEvents(id); }
     catch { console.error("Notification retained for scheduled retry:", id); }
   });
-  return id;
 }

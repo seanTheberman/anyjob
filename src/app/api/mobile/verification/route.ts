@@ -37,8 +37,12 @@ export async function GET() {
       .in("image_type", ["id_document", "selfie_video"])
       .order("created_at", { ascending: false }),
   ]);
+  if (buyer.error || seller.error || files.error)
+    return NextResponse.json({error:"Verification temporarily unavailable."},{status:503});
   const row = seller.data || buyer.data || {};
-  const buyerApproval = seller.data ? null : await getBuyerKycStatus(admin, user.id);
+  const buyerApproval = seller.data ? null : await getBuyerKycStatus(admin, user.id).catch(() => null);
+  if (!seller.data && !buyerApproval)
+    return NextResponse.json({ error: "Verification temporarily unavailable." }, { status: 503 });
   const approved = seller.data
     ? row.status === "approved"
     : Boolean(buyerApproval?.adminOverride);

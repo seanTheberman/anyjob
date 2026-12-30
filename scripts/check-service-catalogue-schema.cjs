@@ -13,6 +13,11 @@ async function verifyCatalogueSchema({ url, key, fetchImpl = fetch }) {
     });
     if (!response.ok) throw new Error(`Database readiness check failed (HTTP ${response.status}). Apply ${migration} before deploying this version.`);
   }));
+  const ready = await fetchImpl(`${url}/rest/v1/rpc/market_recovery_ready`, {
+    method: "GET", headers: { apikey:key, Authorization:`Bearer ${key}` }, signal:AbortSignal.timeout(15000),
+  });
+  if (!ready.ok || await ready.json() !== true)
+    throw new Error("Required atomic submission, KYC, registration or payment migrations are unavailable. Review docs/incident-recovery-rollout.md.");
 }
 module.exports = { verifyCatalogueSchema };
 if (require.main === module) {

@@ -1,3 +1,5 @@
+import { calculateBookingTokenBreakdown } from "@/lib/booking-token";
+import { useFeeQuery } from "@/components/connection-pass";
 import { ServiceAnswers, type ServiceAnswer } from "@/components/service-answers";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -19,7 +21,7 @@ import {
   Star,
   User,
 } from "lucide-react-native";
-import { cloneElement, useMemo, useState } from "react";
+import { cloneElement, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   Button,
@@ -139,16 +141,6 @@ type JobDetails = {
 
 function money(amount: number, currency = "€") {
   return `${currency}${Number(amount || 0).toFixed(2)}`;
-}
-
-function feeBreakdown(amount: number) {
-  const onsiteDue = Number(amount || 0);
-  const bookingToken = Math.round(onsiteDue * 0.1 * 100) / 100;
-  return {
-    onsiteDue,
-    bookingToken,
-    buyerTotal: Math.round((onsiteDue + bookingToken) * 100) / 100,
-  };
 }
 
 function budgetLabel(job: JobDetails) {
@@ -278,10 +270,8 @@ export default function JobDetailScreen() {
   const job: JobDetails | undefined =
     query.data?.job || query.data?.inquiry || query.data;
   const quoteAmount = Number(amount);
-  const breakdown = useMemo(
-    () => feeBreakdown(Number.isFinite(quoteAmount) ? quoteAmount : 0),
-    [quoteAmount],
-  );
+  const fees = useFeeQuery().data;
+  const breakdown = fees && calculateBookingTokenBreakdown(quoteAmount, { ...fees, expiresAt: null });
   const validationError = !amount.trim()
     ? null
     : !Number.isFinite(quoteAmount) || quoteAmount <= 0
@@ -675,7 +665,7 @@ export default function JobDetailScreen() {
             placeholder={`Buyer budget ${budgetLabel(job)}`}
             error={validationError || undefined}
           />
-          {quoteAmount > 0 && !validationError ? (
+          {breakdown && quoteAmount > 0 && !validationError ? (
             <View
               style={[
                 styles.breakdown,
@@ -692,7 +682,7 @@ export default function JobDetailScreen() {
               />
               <View style={[styles.divider, { backgroundColor: colors.line }]} />
               <StatLine
-                label="Buyer sees total"
+                label="Estimated buyer total"
                 value={money(breakdown.buyerTotal, currency)}
                 strong
               />

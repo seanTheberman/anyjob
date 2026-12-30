@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { MapPin, Calendar, Euro, Clock, Search, Filter, Gavel, ImageIcon, Loader2, ShieldAlert, ArrowUpRight, CheckCircle2, Briefcase, Users, WalletCards } from "lucide-react";
 import { BidForm } from "@/components/bids/BidForm";
+import { useBookingFees } from "@/hooks/useBookingFees";
 import { calculateBookingTokenBreakdown, formatMoney } from "@/lib/booking-token";
 import { useSellerVerification } from "@/hooks/useSellerVerification";
 import { SHIFT_NICHES, getShiftNiche } from "@/lib/shift-work";
@@ -142,6 +143,7 @@ function splitJobDescription(value?: string | null) {
 }
 
 export default function BrowseJobsPage() {
+  const pricing = useBookingFees();
   const [boardMode, setBoardMode] = useState<WorkBoardMode>("day");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [shiftJobs, setShiftJobs] = useState<ShiftJob[]>([]);
@@ -573,8 +575,8 @@ export default function BrowseJobsPage() {
                           <p className="font-black">Your offer is sent</p>
                         </div>
                         <p className="mt-2 text-sm font-semibold text-green-900">{formatMoney(Number(selectedJob.my_bid.amount))} · {selectedJob.my_bid.status}</p>
-                        {selectedJob.my_bid.status === "pending" && (
-                          <p className="mt-1 text-xs text-green-800">Buyer sees total bid: {formatMoney(calculateBookingTokenBreakdown(Number(selectedJob.my_bid.amount)).buyerTotal)}</p>
+                        {pricing && selectedJob.my_bid.status === "pending" && (
+                          <p className="mt-1 text-xs text-green-800">Estimated buyer total: {formatMoney(calculateBookingTokenBreakdown(Number(selectedJob.my_bid.amount), { ...pricing, expiresAt: null }).buyerTotal)}</p>
                         )}
                       </div>
                     ) : showBidForm === selectedJob.id ? (
