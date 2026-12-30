@@ -311,15 +311,25 @@ export function SearchBar() {
                     <Globe className="h-5 w-5 sm:h-4 sm:w-4" />
                     <span className="hidden uppercase sm:inline">{selectedLanguage}</span>
                 </button>
-                <button 
-                    type="button"
-                    onClick={handleSearch}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white transition-colors hover:bg-red-700 sm:m-2 sm:h-auto sm:w-auto sm:px-8 sm:py-4 sm:text-base sm:font-semibold"
-                    aria-label={selectedJobMode === "Hire for Shifts" ? "Find workers" : "Post a job"}
+                {/* Keep the first click usable while the search scripts load. */}
+                <form
+                    action="/questionnaire"
+                    method="get"
+                    className="contents"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        handleSearch();
+                    }}
                 >
-                    <Search className="h-5 w-5 sm:hidden" />
-                    <span className="hidden sm:inline">{selectedJobMode === "Hire for Shifts" ? "Find workers" : "Post a job"}</span>
-                </button>
+                    <button
+                        type="submit"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white transition-colors hover:bg-red-700 sm:m-2 sm:h-auto sm:w-auto sm:px-8 sm:py-4 sm:text-base sm:font-semibold"
+                        aria-label={selectedJobMode === "Hire for Shifts" ? "Find workers" : "Post a job"}
+                    >
+                        <Search className="h-5 w-5 sm:hidden" />
+                        <span className="hidden sm:inline">{selectedJobMode === "Hire for Shifts" ? "Find workers" : "Post a job"}</span>
+                    </button>
+                </form>
 
                 {/* Language Selector Dropdown */}
                 {showLanguageSelector && (

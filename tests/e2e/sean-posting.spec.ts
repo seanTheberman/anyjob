@@ -170,3 +170,12 @@ test.describe("desktop identity capture", () => {
     await expect(page.getByRole("button", { name: "Browse document" }).first()).toBeEnabled();
   });
 });
+
+test.describe("Post a job before hydration", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the server-rendered button navigates even before the scripts load", async ({ page }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Post a job", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/questionnaire\??$/);
+  });
+});
