@@ -365,7 +365,7 @@ export default function RequestDetailPage() {
             <div className="flex items-center gap-3">
               <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium ${getJobStatusColor(inquiry.status)}`}>
                 <StatusIcon className="w-4 h-4" />
-                {getJobStatusLabel(inquiry.status)}
+                {!isPrivateRequest && inquiry.status === "submitted" ? "Live for quotes" : getJobStatusLabel(inquiry.status)}
               </div>
             </div>
             {isPrivateRequest ? (

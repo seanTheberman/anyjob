@@ -17,6 +17,8 @@ async function scenario({ blocked = false, country = 'IE', providerId = 'seller'
   const seed = require('../src/lib/questionnaire/service-catalogue.json');
   const model = load('src/lib/service-catalogue/model.ts', {'../questionnaire/catalogue':{CATEGORIES:seed.categories,SUBCATEGORIES:seed.subcategories},'../questionnaire/questions':questionsModel});
   const mocks = {
+    '@/lib/safety/job-publication':load('src/lib/safety/job-publication.ts',{}),
+    '@/lib/settings/marketplace-runtime-server':{getMarketplaceRuntimeSettings:async()=>({providerJobAlertsEnabled:true})},
     '@/lib/service-catalogue/server':{readServiceCatalogue:async()=>model.bundledCatalogue},
     '@/lib/service-catalogue/model':model,
     "@/lib/questionnaire/questions": load("src/lib/questionnaire/questions.ts", {}),

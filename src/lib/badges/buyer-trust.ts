@@ -1,3 +1,4 @@
+import { documentSides } from "@/lib/kyc/document-sides";
 import "server-only";
 
 type AnyRecord = Record<string, any>;
@@ -154,9 +155,9 @@ export async function getBuyerTrustForUsers(admin: any, buyerIds: string[]) {
     if (!summary || summary.kycVerified) continue;
     const buyer = buyersById.get(userId) || {};
     const documents = images.filter((image) => image.image_type === "id_document");
-    const text = (image: AnyRecord) => `${image.title || ""} ${image.description || ""}`.toLowerCase();
-    const hasFront = Boolean(buyer.id_document_url) || documents.length >= 1 || documents.some((image) => text(image).includes("front"));
-    const hasBack = documents.length >= 2 || documents.some((image) => text(image).includes("back"));
+    const sides = documentSides(documents);
+    const hasFront = !!sides.front || (!documents.length && !!buyer.id_document_url);
+    const hasBack = !!sides.back;
     const hasSelfie = Boolean(buyer.selfie_video_url) || images.some((image) => image.image_type === "selfie_video");
     summary.kycVerified = hasFront && hasBack && hasSelfie;
   }

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ArrowRight, Upload, Check, X, Eye, EyeOff, User, Mail, Phone, MapPin, Calendar, Briefcase, FileText, Shield, AlertCircle, Loader2, Camera } from "lucide-react";
 import { getShiftNiche, SHIFT_NICHES } from "@/lib/shift-work";
+import { VerificationCamera } from "@/components/upload/VerificationCamera";
 import { useMobileCameraCapture } from "@/hooks/useMobileCameraCapture";
 import { VerifiedLocationFields } from "@/components/location/VerifiedLocationFields";
 import { useVerifiedMarketLocation } from "@/hooks/useVerifiedMarketLocation";
@@ -214,7 +215,12 @@ export default function SellerRegisterPage() {
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = Array.from(e.target.files || []);
+    const files = Array.from(e.target.files || []);
+    e.currentTarget.value = "";
+    addDocuments(files);
+  };
+
+  const addDocuments = (selectedFiles: File[]) => {
     if (!selectedFiles.length) return;
 
     const validTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
@@ -236,13 +242,15 @@ export default function SellerRegisterPage() {
       };
       reader.readAsDataURL(firstFile);
     }
-    e.currentTarget.value = "";
   };
 
   const handleSelfieVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.currentTarget.value = "";
+    if (file) addSelfie(file);
+  };
 
+  const addSelfie = (file: File) => {
     const validTypes = ["video/mp4", "video/webm", "video/quicktime"];
     if (!validTypes.includes(file.type)) {
       setErrors(prev => ({ ...prev, selfieVideoUrl: "Invalid video format. MP4, WebM or MOV required." }));
@@ -1060,7 +1068,7 @@ export default function SellerRegisterPage() {
                           Upload front and back
                         </span>
                         <span className="mt-1 block text-xs text-gray-500">
-                          PDF, JPG, PNG or WebP. Select two files, or capture each side with camera.
+                          Choose or capture the front first, then the back. Removing the front resets both sides. PDF, JPG, PNG or WebP.
                         </span>
                       </label>
                       <input
@@ -1078,7 +1086,10 @@ export default function SellerRegisterPage() {
                         <Upload className="h-4 w-4" />
                         Browse files
                       </label>
-	                      {isMobileCamera ? (
+	                      {!isMobileCamera && uploadedIdFiles.length < 2 && (
+                          <VerificationCamera label={uploadedIdFiles.length ? "Capture back" : "Capture front"} onCapture={file => addDocuments([file])} />
+                        )}
+                        {isMobileCamera ? (
 	                        <label
 	                          onClick={(event) => {
 	                            event.preventDefault();
@@ -1109,7 +1120,7 @@ export default function SellerRegisterPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setUploadedIdFiles((files) => files.filter((_, fileIndex) => fileIndex !== index));
+                                setUploadedIdFiles((files) => index === 0 ? [] : files.slice(0, 1));
                                 setUploadedDocumentDataUrl("");
                               }}
                               className="ml-2 text-green-500 hover:text-green-700"
@@ -1158,7 +1169,7 @@ export default function SellerRegisterPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Selfie video *
+                    Selfie video * — Hold your ID beside your face and slowly turn your head left and right.
                   </label>
                   <div className={`rounded-lg border border-dashed p-4 ${errors.selfieVideoUrl ? "border-red-500 bg-red-50" : "border-gray-300 bg-gray-50"}`}>
                     {selfieVideoPreviewUrl ? (
@@ -1190,7 +1201,8 @@ export default function SellerRegisterPage() {
                           <span className="text-xs text-gray-500">MP4, WebM or MOV up to 100MB</span>
                           <input type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleSelfieVideoUpload} />
                         </label>
-	                        {isMobileCamera ? (
+	                        {!isMobileCamera && <VerificationCamera video label="Record with camera" onCapture={addSelfie} />}
+                          {isMobileCamera ? (
 	                          <label
 	                            onClick={(event) => {
 	                              event.preventDefault();

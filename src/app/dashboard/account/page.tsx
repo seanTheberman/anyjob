@@ -3,6 +3,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { User, MapPin, CreditCard, Bell, Shield, ChevronDown, BadgeCheck, LockKeyhole, MailCheck, Star } from "lucide-react";
+import { VerificationPhone } from "@/components/upload/VerificationPhone";
+import { documentSideFiles } from "@/lib/kyc/document-sides";
 import { ImageUploader } from "@/components/upload/ImageUploader";
 import { createClient } from "@/lib/supabase/client";
 import { ReceivedReviewsPanel } from "@/components/reviews/ReceivedReviewsPanel";
@@ -49,15 +51,7 @@ const accountSections: Array<{
 const ID_FRONT_TITLE = "Government ID front";
 const ID_BACK_TITLE = "Government ID back";
 
-function documentSideFiles(files: UploadedFile[], side: "front" | "back"): UploadedFile[] {
-  const documents = files.filter((file) => file.image_type === "id_document");
-  const titled = documents.filter((file) => (file.title || "").toLowerCase().includes(side));
-  if (titled.length) return titled.slice(0, 1);
 
-  if (side === "front") return documents.slice(0, 1);
-  const frontId = documentSideFiles(files, "front")[0]?.id;
-  return documents.filter((file) => file.id !== frontId).slice(0, 1);
-}
 
 export default function AccountPage() {
   const [openSection, setOpenSection] = useState<AccountSection>("personal");
@@ -446,6 +440,8 @@ export default function AccountPage() {
               {profile.kycStatus.replace("_", " ")}
             </span>
           </div>
+          <VerificationPhone role="buyer" />
+          <p className="mb-4 text-sm text-gray-600">For the selfie video, hold your ID beside your face and slowly turn your head left and right. Your files will be reviewed.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <ImageUploader
               imageType="id_document"

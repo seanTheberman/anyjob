@@ -120,7 +120,8 @@ export async function GET(
     const canViewPrivateRequest = Boolean(
       user && (job.user_id === user.id || job.target_provider_id === user.id)
     );
-    if (isPrivateRequest && !canViewPrivateRequest) {
+    const held = ["pending","draft","pending_for_review","more_info_needed","needs_more_info","rejected"].includes(job.status);
+    if ((isPrivateRequest && !canViewPrivateRequest) || (!isPrivateRequest && held && (!user || user.id !== job.user_id))) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
@@ -193,8 +194,8 @@ export async function GET(
         amount: ownBid.amount,
         status: ownBid.status,
         created_at: ownBid.created_at,
-        visit_verification_code: ownBid.visit_verification_code || null,
-        visit_verification_code_created_at: ownBid.visit_verification_code_created_at || null,
+        visit_verification_code: ownBid.status === "accepted" ? ownBid.visit_verification_code || null : null,
+        visit_verification_code_created_at: ownBid.status === "accepted" ? ownBid.visit_verification_code_created_at || null : null,
       } : null;
     }
 
@@ -216,6 +217,7 @@ export async function GET(
     const profilesById = new Map(((providerProfiles || []) as LooseRow[]).map((profile) => [String(profile.id), profile]));
     const sellersById = new Map(((providerSellers || []) as LooseRow[]).map((seller) => [String(seller.id), seller]));
 
+    const canViewVisitCode = Boolean(user && user.id === job.user_id);
     const offerDetails = ((bids || []) as LooseRow[]).filter((bid) => {
       const seller = sellersById.get(String(bid.provider_id || ""));
       return seller && (seller.country_code || countryCodeFromName(seller.country)) === marketCountry;
@@ -235,8 +237,8 @@ export async function GET(
         availableDate: bid.available_date || null,
         status: String(bid.status || "pending"),
         createdAt: bid.created_at,
-        visitVerificationCode: bid.visit_verification_code || null,
-        visitVerificationCodeCreatedAt: bid.visit_verification_code_created_at || null,
+        visitVerificationCode: canViewVisitCode && bid.status === "accepted" ? bid.visit_verification_code || null : null,
+        visitVerificationCodeCreatedAt: canViewVisitCode && bid.status === "accepted" ? bid.visit_verification_code_created_at || null : null,
         provider: {
           name: [seller.first_name || profile.first_name, seller.last_name || profile.last_name].filter(Boolean).join(" ") || "Provider",
           avatar: seller.profile_image_url || profile.avatar_url || null,

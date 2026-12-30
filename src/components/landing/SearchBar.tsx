@@ -120,12 +120,20 @@ export function SearchBar() {
             return;
         }
 
+        if (!query) {
+            router.push("/questionnaire");
+            return;
+        }
         const params = new URLSearchParams({ category: "custom" });
         if (query) params.set("custom_query", query);
         router.push(`/questionnaire?${params.toString()}`);
     }
 
     function handleSearch() {
+        if (!searchQuery.trim() && selectedJobMode !== "Hire for Shifts") {
+            router.push("/questionnaire");
+            return;
+        }
         if (filteredCategories.length > 0) {
             handleCategorySelect(filteredCategories[0]);
             return;
@@ -156,7 +164,7 @@ export function SearchBar() {
                     e.preventDefault();
                     if (selectedIndex >= 0 && selectedIndex < filteredCategories.length) {
                         handleCategorySelect(filteredCategories[selectedIndex]);
-                    } else if (filteredCategories.length > 0) {
+                    } else if (searchQuery.trim() && filteredCategories.length > 0) {
                         handleCategorySelect(filteredCategories[0]);
                     } else {
                         handleCustomService();
@@ -171,7 +179,7 @@ export function SearchBar() {
 
         document.addEventListener("keydown", handleKeyDown);
         return () => document.removeEventListener("keydown", handleKeyDown);
-    }, [showDropdown, selectedIndex, filteredCategories]);
+    }, [showDropdown, selectedIndex, filteredCategories, searchQuery, selectedJobMode]);
 
     // Close dropdowns when clicking outside
     useEffect(() => {
@@ -307,7 +315,7 @@ export function SearchBar() {
                     type="button"
                     onClick={handleSearch}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white transition-colors hover:bg-red-700 sm:m-2 sm:h-auto sm:w-auto sm:px-8 sm:py-4 sm:text-base sm:font-semibold"
-                    aria-label="Search"
+                    aria-label={selectedJobMode === "Hire for Shifts" ? "Find workers" : "Post a job"}
                 >
                     <Search className="h-5 w-5 sm:hidden" />
                     <span className="hidden sm:inline">{selectedJobMode === "Hire for Shifts" ? "Find workers" : "Post a job"}</span>

@@ -200,7 +200,7 @@ export default function VerificationScreen() {
     ["Phone verified", status.approved || status.phoneVerified],
     ["Government ID front", status.approved || status.idFrontUploaded],
     ["Government ID back", status.approved || status.idBackUploaded],
-    ["Selfie video verified", status.approved || status.selfieUploaded],
+    ["Selfie video received", status.approved || status.selfieUploaded],
     ...(typeof status.insuranceUploaded === "boolean"
       ? [
           [
@@ -290,8 +290,7 @@ export default function VerificationScreen() {
           <SectionHeader title="Verification documents" />
           <Card>
             <Text style={[styles.uploadCopy, { color: colors.muted }]}>
-              Upload clear, current files. You can replace a file while your
-              account is under review.
+              Capture both sides of your ID. For the selfie video, hold your ID beside your face and slowly turn your head left and right. Uploads are reviewed before approval.
             </Text>
             <CaptureActions
               title={

@@ -67,10 +67,10 @@ const PENDING_REQUEST_KEY = "anyjob-pending-request-draft";
 const REQUEST_DRAFT_VERSION = 3;
 const REQUEST_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const STEP_COPY = [
-  ["Choose a service", "Start with the type of help you need."],
+  ["What service are you looking for?", "Choose a category to continue."],
   [
     "Specify your need",
-    "Choose the closest match so providers can quote accurately.",
+    "Select all the services you need.",
   ],
   ["Online or at a location", "Choose how the work is delivered and answer the service questions."],
   ["Service and urgency", "Tell us how often and how soon you need help."],
@@ -82,7 +82,7 @@ const STEP_COPY = [
   ["Add the location", "Your exact address stays private until booking."],
   ["Define the scope", "Set the expected effort, budget, and supplies."],
   ["Add work photos", "Photos are optional, but they help providers quote."],
-  ["Review and submit", "Check the request before sending it for approval."],
+  ["Review and submit", "Check the details before posting your job."],
 ] as const;
 
 type Form = {
@@ -468,6 +468,7 @@ export default function NewRequestScreen() {
   const setText = (key: keyof Form) => (value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   const selectCategory = (category: string, subcategory = "") => {
+    setStep(2);
     setForm((current) => {
       if (current.category_slug === category) return current;
       return {
@@ -582,7 +583,7 @@ export default function NewRequestScreen() {
 
   const validationMessage = () => {
     if (step === 1 && !form.category_slug) return "Choose a service category.";
-    if (step === 2 && !selectedServiceSlugs(form).length && form.custom_tags.length === 0)
+    if (step === 2 && (form.category_slug === "custom" ? !form.custom_tags.length : !selectedServiceSlugs(form).length))
       return "Choose a service or add at least one custom job tag.";
     if (step === 3 && !followUpValid) return "Choose online or at-location and complete the service questions.";
     if (step === 4 && (!form.service_type || !form.job_urgency))
@@ -633,13 +634,14 @@ export default function NewRequestScreen() {
         sessionId = makeSessionId();
         await AsyncStorage.setItem("inquiry_session_id", sessionId);
       }
-      const result = await api<{ inquiry: { id: string } }>(
+      const result = await api<{ inquiry: { id: string; status: string } }>(
         "/api/mobile/requests",
         {
           method: "POST",
           ...jsonBody({
             ...form,
-          addressDetails: propertyAddress.details,
+            addressDetails: propertyAddress.details,
+            work_image_count: form.work_images.length,
             work_images: undefined,
             tag_input: undefined,
             session_id: sessionId,
@@ -667,14 +669,19 @@ export default function NewRequestScreen() {
     onSuccess: async (result) => {
       await AsyncStorage.removeItem(PENDING_REQUEST_KEY);
       void client.invalidateQueries({ queryKey: ["requests"] });
+      const live = result.inquiry.status === "submitted";
+      if (live) {
+        void client.invalidateQueries({queryKey:["jobs"]});
+        void client.invalidateQueries({queryKey:["tasks"]});
+      }
       router.replace(`/requests/${result.inquiry.id}`);
       Alert.alert(
-        form.request_visibility === "private" ? "Requirements sent" : "Request submitted",
+        form.request_visibility === "private" ? "Requirements sent" : live ? "Job is live" : "Request submitted",
         result.failedUploads
           ? "Your request was submitted, but one or more photos could not be uploaded."
           : form.request_visibility === "private"
             ? `${params.providerName || "The provider"} will review your requirements. Payment becomes available only after they accept and send a quote.`
-            : "AnyJob will review it before providers can quote.",
+            : live ? "Eligible providers can now quote." : "AnyJob will review it before providers can quote.",
       );
     },
     onError: (error: Error) => Alert.alert("Could not submit", error.message),
@@ -1392,7 +1399,7 @@ export default function NewRequestScreen() {
             onPress={goBack}
           />
         </View>
-        <View style={styles.actionColumn}>
+        {step > 1 && <View style={styles.actionColumn}>
           <Button
             title={
               step === TOTAL_STEPS && !user
@@ -1400,7 +1407,7 @@ export default function NewRequestScreen() {
                 : step === TOTAL_STEPS
                   ? form.request_visibility === "private"
                     ? "Send requirements"
-                    : copy("request.action.submit", "Submit for approval")
+                    : copy("request.action.submit", "Post job")
                   : copy("request.action.continue", "Continue")
             }
             loading={mutation.isPending}
@@ -1411,7 +1418,7 @@ export default function NewRequestScreen() {
             }
             onPress={step === TOTAL_STEPS ? submit : goNext}
           />
-        </View>
+        </View>}
       </View>
     </Screen>
   );

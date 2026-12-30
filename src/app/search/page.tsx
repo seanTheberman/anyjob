@@ -190,7 +190,7 @@ function FocusedFindJobberPage({ providers }: { providers: ProviderCardData[] })
                         <p className="text-xs font-bold uppercase tracking-[0.14em] text-red-600">Popular categories</p>
                         <h2 className="mt-2 text-3xl font-extrabold">Start with the job</h2>
                     </div>
-                    <Link href="/questionnaire?category=custom" className="hidden items-center text-sm font-bold text-red-600 sm:inline-flex">
+                    <Link href="/questionnaire" className="hidden items-center text-sm font-bold text-red-600 sm:inline-flex">
                         Post another job <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                 </div>

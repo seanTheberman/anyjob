@@ -1,3 +1,4 @@
+import { documentSides } from "./document-sides";
 import "server-only";
 
 type SupabaseLike = {
@@ -10,10 +11,6 @@ export type BuyerKycStatus = {
   adminOverride: boolean;
   missing: string[];
 };
-
-function normalizedTitle(row: { title?: string | null; description?: string | null }) {
-  return `${row.title || ""} ${row.description || ""}`.toLowerCase();
-}
 
 export async function getBuyerKycStatus(supabase: SupabaseLike, userId: string): Promise<BuyerKycStatus> {
   const [{ data: files }, { data: buyer }, { data: profile }] = await Promise.all([
@@ -40,8 +37,9 @@ export async function getBuyerKycStatus(supabase: SupabaseLike, userId: string):
   const hasLegacyIdDocument = Boolean(buyer?.id_document_url);
   const hasLegacySelfieVideo = Boolean(buyer?.selfie_video_url);
 
-  const hasFront = idDocuments.some((file) => normalizedTitle(file).includes("front")) || idDocuments.length >= 1 || hasLegacyIdDocument;
-  const hasBack = idDocuments.some((file) => normalizedTitle(file).includes("back")) || idDocuments.length >= 2;
+  const sides = documentSides(idDocuments);
+  const hasFront = !!sides.front || (!idDocuments.length && hasLegacyIdDocument);
+  const hasBack = !!sides.back;
   const hasSelfieVideo = selfieVideos.length >= 1 || hasLegacySelfieVideo;
   const status = String(buyer?.kyc_status || profile?.kyc_status || "not_started").toLowerCase();
   const adminOverride =

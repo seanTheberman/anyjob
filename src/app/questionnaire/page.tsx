@@ -689,6 +689,7 @@ function ServiceQuestionnaireContent() {
           ...formData,
           addressDetails: marketLocation.addressDetails,
           preferred_date: formData.preferred_date ? format(formData.preferred_date, "yyyy-MM-dd") : undefined,
+          work_image_count: formData.work_images.length,
           work_images: undefined,
           tag_input: undefined,
           session_id: sessionId,
@@ -848,8 +849,16 @@ function ServiceQuestionnaireContent() {
         return (
           <Step1Category
             formData={formData}
-            updateFormData={updateFormData}
-            onNext={handleNext}
+            onChoose={(category) => {
+              if (copyLoading) return;
+              setFormData(prev => prev.category_slug === category ? prev : {
+                ...prev, category_slug: category,
+                ...serviceSelection(category === "custom" ? ["custom-job"] : []),
+                service_answers: {}, fulfillment_mode: "", custom_tags: [], tag_input: "",
+              });
+              setCurrentStep(2);
+              setStepKey(2);
+            }}
           />
         );
       case 2:
@@ -1416,16 +1425,11 @@ function ShiftPayRequirementsStep({
 }
 
 // Step 1: Category Selection
-function Step1Category({
-  formData,
-  updateFormData,
-  onNext,
-}: {
+function Step1Category({ formData, onChoose }: {
   formData: FormData;
-  updateFormData: (field: keyof FormData, value: unknown) => void;
-  onNext: () => void;
+  onChoose: (category: string) => void;
 }) {
-  const { CATEGORIES, SUBCATEGORIES } = useServiceCatalogue();
+  const { CATEGORIES } = useServiceCatalogue();
 
   return (
     <div className="space-y-6">
@@ -1442,10 +1446,8 @@ function Step1Category({
         {CATEGORIES.map((category) => (
           <button
             key={category.slug}
-            onClick={() => {
-              updateFormData("category_slug", category.slug);
-              updateFormData("subcategory_slug", "");
-            }}
+            type="button"
+            onClick={() => onChoose(category.slug)}
             className={cn(
               "p-4 rounded-xl border-2 text-left transition-all duration-200",
               formData.category_slug === category.slug
@@ -1467,10 +1469,8 @@ function Step1Category({
       </div>
 
       <button
-        onClick={() => {
-          updateFormData("category_slug", "custom");
-          updateFormData("subcategory_slug", "custom-job");
-        }}
+        type="button"
+        onClick={() => onChoose("custom")}
         className={cn(
           "w-full rounded-2xl border-2 p-5 text-left transition-all duration-200",
           "bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-lg shadow-red-600/20 hover:shadow-xl",
@@ -1495,15 +1495,6 @@ function Step1Category({
         </div>
       </button>
 
-      <div className="flex justify-end pt-4">
-        <Button
-          onClick={onNext}
-          disabled={!formData.category_slug}
-          className="bg-red-600 hover:bg-red-700 text-white px-8"
-        >
-          Continue <ArrowRight className="w-4 h-4 ml-2" />
-        </Button>
-      </div>
     </div>
   );
 }

@@ -6,6 +6,16 @@ import { viewerCountryCode } from "@/lib/location/market-location";
 import { NextRequest, NextResponse } from "next/server";
 import { recordListingImpressions } from "@/lib/analytics/listing-impressions";
 
+// Provider feeds are available before checkout. Do not expose new columns by default.
+const listingFields = [
+  "id", "first_name", "last_name", "category_slug", "subcategory_slug", "subcategory_slugs",
+  "custom_tags", "service_type", "fulfillment_mode", "job_description", "job_urgency",
+  "preferred_date", "preferred_time_start", "preferred_time_end", "flexible_timing",
+  "estimated_duration_hours", "number_of_people_needed", "budget_range_min", "budget_range_max",
+  "materials_provided", "equipment_needed", "request_visibility", "provider_decision_status",
+  "status", "submitted_at", "created_at", "country_code", "country", "region",
+];
+
 function coarsePostalCode(postalCode?: string | null) {
   const prefix = postalCode?.trim().slice(0, 3);
   return prefix ? `${prefix} area` : "";
@@ -156,16 +166,7 @@ export async function GET(request: NextRequest) {
       const workImages = imagesByJob.get(String(job.id)) || [];
 
       const coarseLabel = job.coarse_location_label || [job.city, coarsePostalCode(job.postal_code)].filter(Boolean).join(", ");
-      const safeJob = { ...job };
-      delete safeJob.address;
-      delete safeJob.latitude;
-      delete safeJob.longitude;
-      delete safeJob.postal_code;
-      delete safeJob.user_id;
-      delete safeJob.select_quote_recipient_email;
-      delete safeJob.select_quote_recipient_name;
-      delete safeJob.select_quote_note;
-      delete safeJob.admin_posted_by;
+      const safeJob = Object.fromEntries(listingFields.map(key => [key, job[key]]));
       const buyerRating = buyerRatingsByUser.get(String(job.user_id || ""));
       const isAnyJobSelect = isAnyJobSelectInquiry(job);
 

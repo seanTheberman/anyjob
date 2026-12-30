@@ -36,8 +36,8 @@ const CATEGORY_QUESTIONS: Record<string, QuestionField[]> = {
     demenagement: [
         { key: "pickup_address", label: "Pickup address", type: "text", placeholder: "12 Grafton Street, Dublin", required: true },
         { key: "dropoff_address", label: "Drop-off address", type: "text", placeholder: "45 Patrick Street, Cork", required: true },
-        { key: "pickup_floor", label: "Pickup floor", type: "number", placeholder: "3" },
-        { key: "dropoff_floor", label: "Drop-off floor", type: "number", placeholder: "2" },
+        { key: "pickup_floor", label: "Pickup floor", type: "text", placeholder: "Ground floor or 3A" },
+        { key: "dropoff_floor", label: "Delivery floor", type: "text", placeholder: "Ground floor or 2B" },
         { key: "elevator", label: "Is an elevator available?", type: "toggle" },
         { key: "volume", label: "Estimated volume (m³)", type: "number", placeholder: "20" },
         { key: "heavy_items", label: "Heavy items (piano, safe...)", type: "textarea", placeholder: "Describe any heavy items" },

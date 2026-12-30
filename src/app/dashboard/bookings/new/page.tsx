@@ -158,7 +158,11 @@ export default function NewBookingPage() {
                                     {categories.map((cat) => (
                                         <button
                                             key={cat.id}
-                                            onClick={() => setSelectedCategory(cat)}
+                                            onClick={() => {
+                                                if (selectedCategory?.id !== cat.id) setAnswers({});
+                                                setSelectedCategory(cat);
+                                                setStep(1);
+                                            }}
                                             className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 ${selectedCategory?.id === cat.id
                                                 ? "border-red-500 bg-red-50 dark:bg-red-950/30"
                                                 : "border-gray-200 dark:border-gray-700 hover:border-gray-300"
@@ -369,7 +373,7 @@ export default function NewBookingPage() {
                         <div />
                     )}
 
-                    {step < STEPS.length - 1 ? (
+                    {step === 0 ? null : step < STEPS.length - 1 ? (
                         <Button
                             onClick={() => setStep(step + 1)}
                             disabled={!canProceed()}

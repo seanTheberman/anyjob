@@ -45,15 +45,15 @@ export const MOBILE_CONTENT_CATALOG: MobileContentDefinition[] = [
   entry("home.cta.body", "Home call to action", "Call-to-action subtitle", "Post once and compare local quotes.", "Bottom home call-to-action description.", "textarea"),
   ...Array.from({ length: 9 }, (_, index) => {
     const defaults = [
-      ["Choose a service", "Start with the type of help you need."],
-      ["Specify your need", "Choose the closest match so providers can quote accurately."],
+      ["What service are you looking for?", "Choose a category to continue."],
+      ["Specify your need", "Select all the services you need."],
       ["Service and urgency", "Tell us how often and how soon you need help."],
       ["Describe the job", "Give providers enough detail to prepare a useful quote."],
       ["Choose a schedule", "Set your preferred date and time."],
       ["Add the location", "Your exact address stays private until booking."],
       ["Define the scope", "Set the expected effort, budget, and supplies."],
       ["Add work photos", "Photos are optional, but they help providers quote."],
-      ["Review and submit", "Check the request before sending it for approval."],
+      ["Review and submit", "Check the details before posting your job."],
     ][index];
     const step = index + 1;
     return [
@@ -85,7 +85,7 @@ export const MOBILE_CONTENT_CATALOG: MobileContentDefinition[] = [
   entry("request.schedule.flexible_body", "Request schedule", "Flexible timing description", "Providers can suggest a nearby time.", "Flexible timing toggle supporting copy.", "textarea"),
   entry("request.action.back", "Request actions", "Back button", "Back", "Request wizard secondary action."),
   entry("request.action.continue", "Request actions", "Continue button", "Continue", "Request wizard primary action."),
-  entry("request.action.submit", "Request actions", "Submit button", "Submit for approval", "Signed-in request submit action."),
+  entry("request.action.submit", "Request actions", "Submit button", "Post job", "Signed-in request submit action."),
   entry("explore.buyer.title", "Explore", "Buyer title", "Find a Jobber", "Buyer explore screen title."),
   entry("explore.buyer.subtitle", "Explore", "Buyer subtitle", "Search local Jobbers, compare reviews and find the right fit.", "Buyer explore screen supporting copy.", "textarea"),
   entry("explore.provider.title", "Explore", "Provider title", "Find work", "Provider explore screen title."),

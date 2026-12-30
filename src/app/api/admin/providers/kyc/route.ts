@@ -1,3 +1,4 @@
+import { documentSides } from "@/lib/kyc/document-sides";
 import { NextResponse } from "next/server";
 
 import { notifyJobEvent } from "@/lib/notifications/email-functions";
@@ -27,8 +28,14 @@ function providerDisplayName(provider: KycProviderRow) {
   return [provider.first_name, provider.last_name].filter(Boolean).join(" ").trim() || provider.full_name || "Provider";
 }
 
-function missingKycDocuments(provider: KycProviderRow, idDocumentCount = 0) {
-  const hasId = idDocumentCount >= 2;
+type KycDocument = { user_id: string; image_type: string; title: string | null; description: string | null };
+
+function hasBothSides(rows: KycDocument[], id: string) {
+  const sides = documentSides(rows.filter(file => file.user_id === id));
+  return Boolean(sides.front && sides.back);
+}
+
+function missingKycDocuments(provider: KycProviderRow, hasId: boolean) {
   const hasSelfie = Boolean(provider.selfie_video_url);
   const hasInsurance = Boolean(provider.insurance_document_url || provider.insurance_status === "approved");
 
@@ -55,7 +62,7 @@ async function sendKycDocumentRequestEmails(adminDb: AdminClient, providerIds: s
       .in("id", providerIds),
     adminDb
       .from("user_images")
-      .select("user_id")
+      .select("user_id,image_type,title,description")
       .eq("image_type", "id_document")
       .in("user_id", providerIds),
   ]);
@@ -73,13 +80,7 @@ async function sendKycDocumentRequestEmails(adminDb: AdminClient, providerIds: s
     return { attempted: providerIds.length, sent: 0, failed: providerIds.length, error: lookupErrors.join("; ") };
   }
 
-  const idDocumentCounts = new Map<string, number>();
-  for (const row of ((idDocumentResult.data || []) as Array<{ user_id?: string | null }>)) {
-    const userId = row.user_id;
-    if (!userId) continue;
-    idDocumentCounts.set(userId, (idDocumentCounts.get(userId) || 0) + 1);
-  }
-
+  const documents = (idDocumentResult.data || []) as KycDocument[];
   const providersById = new Map<string, KycProviderRow>();
   for (const providerId of providerIds) {
     providersById.set(providerId, { id: providerId });
@@ -104,7 +105,7 @@ async function sendKycDocumentRequestEmails(adminDb: AdminClient, providerIds: s
         providerUserId: provider.id,
         providerEmail: provider.email || undefined,
         providerName: providerDisplayName(provider),
-        missingKyc: missingKycDocuments(provider, idDocumentCounts.get(provider.id) || 0),
+        missingKyc: missingKycDocuments(provider, hasBothSides(documents, provider.id)),
         requestReason: reason,
         requestedAt,
       });
@@ -190,7 +191,7 @@ export async function POST(request: Request) {
           .in("id", providerIds),
         adminDb
           .from("user_images")
-          .select("user_id")
+          .select("user_id,image_type,title,description")
           .eq("image_type", "id_document")
           .in("user_id", providerIds),
       ]);
@@ -203,16 +204,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: idDocumentResult.error.message }, { status: 500 });
       }
 
-      const idDocumentCounts = new Map<string, number>();
-      for (const row of ((idDocumentResult.data || []) as Array<{ user_id?: string | null }>)) {
-        const userId = row.user_id;
-        if (!userId) continue;
-        idDocumentCounts.set(userId, (idDocumentCounts.get(userId) || 0) + 1);
-      }
-
+      const documents = (idDocumentResult.data || []) as KycDocument[];
       const submittedProviderIds = new Set(
         ((submittedResult.data || []) as KycProviderRow[])
-          .filter((row) => Boolean((idDocumentCounts.get(row.id) || 0) >= 2 && row.selfie_video_url && (row.insurance_document_url || row.insurance_status)))
+          .filter((row) => Boolean(hasBothSides(documents, row.id) && row.selfie_video_url && (row.insurance_document_url || row.insurance_status)))
           .map((row) => row.id)
       );
       const withoutDocs = providerIds.filter((id) => !submittedProviderIds.has(id));

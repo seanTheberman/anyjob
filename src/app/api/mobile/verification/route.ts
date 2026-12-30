@@ -1,3 +1,4 @@
+import { documentSides } from "@/lib/kyc/document-sides";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -31,7 +32,7 @@ export async function GET() {
       .maybeSingle(),
     admin
       .from("user_images")
-      .select("id,image_type,title,created_at")
+      .select("id,image_type,title,description,created_at")
       .eq("user_id", user.id)
       .in("image_type", ["id_document", "selfie_video"])
       .order("created_at", { ascending: false }),
@@ -43,18 +44,7 @@ export async function GET() {
     : Boolean(buyerApproval?.adminOverride);
   const identityFiles =
     files.data?.filter((file: any) => file.image_type === "id_document") || [];
-  const frontFile =
-    identityFiles.find((file: any) =>
-      String(file.title || "")
-        .toLowerCase()
-        .includes("front"),
-    ) || identityFiles[0];
-  const backFile =
-    identityFiles.find((file: any) =>
-      String(file.title || "")
-        .toLowerCase()
-        .includes("back"),
-    ) || identityFiles.find((file: any) => file.id !== frontFile?.id);
+  const { front: frontFile, back: backFile } = documentSides(identityFiles);
   return NextResponse.json({
     verification: {
       approved,
@@ -62,8 +52,8 @@ export async function GET() {
       emailVerified: Boolean(row.email_verified || user.email_confirmed_at),
       phoneVerified: Boolean(row.phone_verified),
       idUploaded: Boolean(row.id_document_url || identityFiles.length),
-      idFrontUploaded: Boolean(row.id_document_url || frontFile),
-      idBackUploaded: Boolean(row.id_document_url || backFile),
+      idFrontUploaded: Boolean(frontFile || (!identityFiles.length && row.id_document_url)),
+      idBackUploaded: Boolean(backFile),
       selfieUploaded: Boolean(
         row.selfie_video_url ||
         files.data?.some((file: any) => file.image_type === "selfie_video"),
@@ -72,7 +62,7 @@ export async function GET() {
         ? Boolean(row.insurance_document_url)
         : undefined,
     },
-    files: files.data || [],
+    files: (files.data || []).map(({ id, image_type, title, created_at }: { id: string; image_type: string; title: string; created_at: string }) => ({ id, image_type, title, created_at })),
   });
 }
 

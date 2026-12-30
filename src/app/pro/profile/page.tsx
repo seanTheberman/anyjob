@@ -3,6 +3,8 @@
 import { ProviderLayout } from "@/components/provider/ProviderLayout";
 import { Edit2, ExternalLink, Lock, Mail, Save, ShieldCheck } from "lucide-react";
 import { useState, useEffect } from "react";
+import { VerificationPhone } from "@/components/upload/VerificationPhone";
+import { documentSideFiles } from "@/lib/kyc/document-sides";
 import { ImageUploader } from "@/components/upload/ImageUploader";
 import { useServiceCatalogue } from "@/hooks/useServiceCatalogue";
 import { ProviderMediaManager } from "./ProviderMediaManager";
@@ -82,15 +84,7 @@ const experienceOptions = ["New provider", "Beginner", "Intermediate", "Experien
 const ID_FRONT_TITLE = "Government ID front";
 const ID_BACK_TITLE = "Government ID back";
 
-function documentSideFiles(files: UploadedFile[], side: "front" | "back"): UploadedFile[] {
-  const documents = files.filter((file) => file.image_type === "id_document");
-  const titled = documents.filter((file) => (file.title || "").toLowerCase().includes(side));
-  if (titled.length) return titled.slice(0, 1);
 
-  if (side === "front") return documents.slice(0, 1);
-  const frontId = documentSideFiles(files, "front")[0]?.id;
-  return documents.filter((file) => file.id !== frontId).slice(0, 1);
-}
 
 function availabilityFields(value: unknown) {
   const data = value && typeof value === "object" ? value as {
@@ -610,6 +604,8 @@ export default function ProfilePage() {
               {profile.kycStatus.replace("_", " ")}
             </span>
           </div>
+          <VerificationPhone role="provider" />
+          <p className="mb-4 text-sm text-gray-600">For the selfie video, hold your ID beside your face and slowly turn your head left and right. Your files will be reviewed.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <ImageUploader
               imageType="id_document"

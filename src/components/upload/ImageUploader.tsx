@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Upload, X, Loader2, ImagePlus, FileText, Video, Camera } from "lucide-react";
+import { VerificationCamera } from "./VerificationCamera";
 import { optimizeBrowserImage } from "@/lib/uploads/optimize-browser-image";
 
 interface UploadedImage {
@@ -241,7 +242,7 @@ export function ImageUploader({
     }
   }, [resolvedCameraCapture, showCameraButton]);
 
-  const handleUpload = useCallback(async (files: FileList) => {
+  const handleUpload = useCallback(async (files: FileList | File[]) => {
     if (images.length + files.length > maxImages) {
       setError(`Maximum ${maxImages} ${maxImages === 1 ? uploadNoun : `${uploadNoun}s`} allowed`);
       return;
@@ -434,6 +435,10 @@ export function ImageUploader({
                   <Upload className="h-4 w-4" />
                   {resolvedFileButtonLabel}
                 </button>
+                {enableCamera && !isMobileCamera && (isDocumentUpload || imageType === "selfie_video") && (
+                  <VerificationCamera video={isVideoUpload} label={resolvedCameraButtonLabel}
+                    onCapture={file => void handleUpload([file])} />
+                )}
                 {showCameraButton ? (
                   <button
                     type="button"

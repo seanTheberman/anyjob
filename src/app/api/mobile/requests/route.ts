@@ -1,3 +1,5 @@
+import { publicationCandidate } from "@/lib/safety/job-publication";
+import { getMarketplaceRuntimeSettings } from "@/lib/settings/marketplace-runtime-server";
 import { readServiceCatalogue } from "@/lib/service-catalogue/server";
 import { allowsOnline, isAvailableService } from "@/lib/service-catalogue/model";
 import { questionsForServices, validateAnswers } from "@/lib/questionnaire/questions";
@@ -205,6 +207,23 @@ export async function POST(request: NextRequest) {
     .filter(Boolean)
     .join(", ");
 
+  let candidate = false;
+  let alertsEnabled = false;
+  if (process.env.ANYJOB_AUTO_PUBLISH_VERIFIED === "true" && publicationCandidate({
+    category, services: subcategories, serviceType, urgency, visibility: requestVisibility, mode,
+    version: body.questionnaire_version, imageCount: body.work_image_count, tags: customTags,
+    hasTarget: !!(preferredProviderId || preferredServiceId || preferredPackageTier),
+    description: storedDescription, equipment: text(body.equipment_needed || body.equipmentNeeded),
+    city, answers: serviceAnswers, date: preferredDate, duration,
+    reviewAccount: !!reviewLocation, emailConfirmed: !!user.email_confirmed_at,
+  })) {
+    try {
+      alertsEnabled = (await getMarketplaceRuntimeSettings(admin)).providerJobAlertsEnabled;
+      candidate = true;
+    } catch {
+      console.error("Publication settings unavailable. Holding request for review.");
+    }
+  }
   const { data, error } = await admin
     .from("service_inquiries")
     .insert({
@@ -261,7 +280,9 @@ export async function POST(request: NextRequest) {
       request_visibility: requestVisibility,
       target_provider_id: requestVisibility === "private" ? preferredProviderId : null,
       provider_decision_status: requestVisibility === "private" ? "pending" : "not_required",
+      // The database can promote this insert only after checking identity and risk.
       status: "pending",
+      ...(candidate ? { auto_published: true } : {}),
       session_id: text(body.session_id) || randomUUID(),
       submitted_at: new Date().toISOString(),
     })
@@ -270,6 +291,14 @@ export async function POST(request: NextRequest) {
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  if (candidate && data.auto_published === true && data.status === "submitted" && alertsEnabled) {
+    try {
+      await scheduleJobEvent({action:"job_marked_live", source:"service_inquiry", jobId:data.id, status:data.status});
+    } catch {
+      // Never ask the customer to resubmit a successfully created job.
+      console.error("Could not queue live job alerts", data.id);
+    }
   }
   let conversation = null;
   if (requestVisibility === "private" && targetProvider) {
